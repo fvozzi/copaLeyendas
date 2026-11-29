@@ -33,6 +33,8 @@ import { TeamCuilPage } from './pages/TeamCuilPage';
 import { MuseumPage } from './pages/MuseumPage';
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage';
 import { AdminCommunityCourtsPage } from './pages/AdminCommunityCourtsPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 
 const CourtsDirectoryPage = lazy(() => import('./pages/CourtsDirectoryPage').then((module) => ({ default: module.CourtsDirectoryPage })));
 const CourtSubmissionPage = lazy(() => import('./pages/CourtSubmissionPage').then((module) => ({ default: module.CourtSubmissionPage })));
@@ -55,6 +57,8 @@ export default function App() {
             <Route path="/canchas/nueva" element={<Suspense fallback={<div className="inline-state">Cargando formulario...</div>}><CourtSubmissionPage /></Suspense>} />
           </Route>
           <Route path="/app/login" element={<AdminLoginPage />} />
+          <Route path="/app/olvide-password" element={<ForgotPasswordPage />} />
+          <Route path="/app/restablecer-password" element={<ResetPasswordPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/app" element={<AdminLayout />}>
               <Route index element={<AdminDashboardPage />} />

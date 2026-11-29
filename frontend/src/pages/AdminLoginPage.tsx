@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 
 export function AdminLoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState('admin@copaleyendas.local');
-  const [password, setPassword] = useState('copa123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -33,16 +33,17 @@ export function AdminLoginPage() {
   return (
     <section className="login-band">
       <form className="login-card" onSubmit={handleSubmit}>
-        <p className="eyebrow">Direccion del Torneo</p>
+        <p className="eyebrow">Dirección del torneo</p>
         <h1>Administrar Copa Leyendas</h1>
         <label>
           Email
-          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
         </label>
         <label>
-          Password
-          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          Contraseña
+          <input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
         </label>
+        <Link className="inline-link login-help-link" to="/app/olvide-password">Olvidé mi contraseña</Link>
         {error ? <p className="form-error">{error}</p> : null}
         <button type="submit" className="primary-button" disabled={loading}>
           {loading ? 'Ingresando...' : 'Ingresar'}

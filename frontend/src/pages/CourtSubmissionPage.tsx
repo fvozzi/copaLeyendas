@@ -15,7 +15,7 @@ const playerAgeBands = [
 const emptyPlayerCounts = (): Record<SimplePlayerGender, string[]> => ({ MALE: ['', '', ''], FEMALE: ['', '', ''] });
 const emptyCourtForm = () => ({
   name: '', organizationType: 'CLUB' as CommunityCourtOrganizationType, country: 'Argentina', province: '', locality: '', address: '', lengthMeters: '', widthMeters: '',
-  frontisFinish: 'HARD' as CommunityFrontisFinish, courtColor: 'WHITE' as CommunityCourtColor, history: '', inaugurationDate: '',
+  frontisFinish: 'TRADITIONAL' as CommunityFrontisFinish, courtColor: 'WHITE' as CommunityCourtColor, history: '', inaugurationDate: '',
   contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', hasSchool: false, hasCourtKeeper: false, currentlyInUse: true,
   courtType: 'TRINQUET' as CommunityCourtType, trinquetShareMaterial: 'WOOD' as TrinquetShareMaterial, trinquetShareMaterialOther: '',
   frontonWallOrientation: 'LEFT_LONG' as FrontonWallOrientation, frontonTambur: 'NONE' as FrontonTambur, frontonHasCacerola: false,
@@ -137,7 +137,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
           <label>Provincia / departamento / estado<input value={form.province} onChange={(event) => change('province', event.target.value)} required /></label>
           <label>Localidad<input value={form.locality} onChange={(event) => change('locality', event.target.value)} required /></label>
           <label>Dirección o referencia <span>(opcional)</span><input value={form.address} onChange={(event) => change('address', event.target.value)} /></label>
-          <label>Frontón<select value={form.frontisFinish} onChange={(event) => change('frontisFinish', event.target.value)}>{Object.entries(frontisFinishLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Tipo de frontis<select value={form.frontisFinish} onChange={(event) => change('frontisFinish', event.target.value)}>{Object.entries(frontisFinishLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>Color<select value={form.courtColor} onChange={(event) => change('courtColor', event.target.value)}>{Object.entries(courtColorLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>Fecha de inauguración <span>(opcional)</span><input type="date" value={form.inaugurationDate} onChange={(event) => change('inaugurationDate', event.target.value)} /></label>
           <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.hasSchool} onChange={(event) => setForm((current) => ({ ...current, hasSchool: event.target.checked }))} /><span>Cuenta con escuelita</span></label>
@@ -196,7 +196,7 @@ function formFromCourt(court: AdminCommunityCourt) {
   return {
     name: court.name, organizationType: court.organizationType ?? 'OTHER', country: court.country, province: court.province, locality: court.locality,
     address: court.address ?? '', lengthMeters: court.lengthMeters === null ? '' : String(court.lengthMeters), widthMeters: court.widthMeters === null ? '' : String(court.widthMeters),
-    frontisFinish: court.frontisFinish ?? 'HARD', courtColor: court.courtColor ?? 'WHITE', history: court.history ?? '', inaugurationDate: court.inaugurationDate ?? '',
+    frontisFinish: court.frontisFinish ?? 'TRADITIONAL', courtColor: court.courtColor ?? 'WHITE', history: court.history ?? '', inaugurationDate: court.inaugurationDate ?? '',
     contactName: court.contactName ?? '', contactPhone: court.contactPhone ?? '', contactEmail: court.contactEmail ?? '', contactUrl: court.contactUrl ?? '',
     hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse, courtType: court.courtType ?? 'TRINQUET',
     trinquetShareMaterial: court.trinquetShareMaterial ?? 'WOOD', trinquetShareMaterialOther: court.trinquetShareMaterialOther ?? '',

@@ -11,10 +11,12 @@ import { JwtStrategy } from './jwt.strategy';
 import { User } from './user.entity';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
+import { PasswordResetToken } from './password-reset-token.entity';
+import { PasswordResetMailerService } from './password-reset-mailer.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User]),
+    TypeOrmModule.forFeature([User, PasswordResetToken]),
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -28,7 +30,7 @@ import { UsersService } from './users.service';
     }),
   ],
   controllers: [AuthController, UsersController],
-  providers: [AuthService, UsersService, JwtStrategy, JwtAuthGuard, DirectorGuard],
+  providers: [AuthService, UsersService, PasswordResetMailerService, JwtStrategy, JwtAuthGuard, DirectorGuard],
   exports: [AuthService, JwtAuthGuard, DirectorGuard, TypeOrmModule],
 })
 export class AuthModule {}

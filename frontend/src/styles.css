@@ -2832,6 +2832,16 @@ textarea {
   padding: 1.5rem;
 }
 
+.login-card > p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.login-help-link {
+  justify-self: start;
+  font-weight: 700;
+}
+
 .admin-shell {
   display: grid;
   grid-template-columns: 290px minmax(0, 1fr);

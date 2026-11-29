@@ -63,7 +63,7 @@ export interface AnalyticsSummary {
 export type CommunityPlayerGender = 'FEMALE' | 'MALE' | 'MIXED' | 'OTHER';
 export type CommunityCourtType = 'TRINQUET' | 'FRONTON';
 export type CommunityCourtOrganizationType = 'CLUB' | 'ASSOCIATION' | 'PRIVATE_ESTABLISHMENT' | 'EDUCATIONAL_INSTITUTION' | 'MUNICIPAL_PUBLIC' | 'UNION_MUTUAL' | 'NEIGHBORHOOD_CENTER' | 'OTHER';
-export type CommunityFrontisFinish = 'HARD' | 'MARBLE';
+export type CommunityFrontisFinish = 'TRADITIONAL' | 'HARD_STONE';
 export type CommunityCourtColor = 'WHITE' | 'BLUE' | 'LIGHT_BLUE' | 'GREEN' | 'YELLOW' | 'GRAY' | 'OTHER';
 export type TrinquetShareMaterial = 'WOOD' | 'MASONRY' | 'OTHER';
 export type FrontonWallOrientation = 'LEFT_LONG' | 'RIGHT_LONG';

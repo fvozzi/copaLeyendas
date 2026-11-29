@@ -7,7 +7,7 @@ describe('community court multipart payload', () => {
   it('transforms JSON player groups and string booleans from FormData', async () => {
     const dto = plainToInstance(CreateCommunityCourtDto, {
       name: 'Club Central', organizationType: 'ASSOCIATION', country: 'Argentina', province: 'Buenos Aires', locality: 'Azul',
-      courtType: 'FRONTON', frontisFinish: 'HARD', courtColor: 'YELLOW', hasSchool: 'false', hasCourtKeeper: 'true', currentlyInUse: 'true',
+      courtType: 'FRONTON', frontisFinish: 'HARD_STONE', courtColor: 'YELLOW', hasSchool: 'false', hasCourtKeeper: 'true', currentlyInUse: 'true',
       inaugurationDate: '1950-05-10',
       contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com',
       frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: 'false', frontonBackType: 'FREE_LIFT',

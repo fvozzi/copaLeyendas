@@ -9,7 +9,7 @@ const court = (overrides = {}) => ({
   id: 1, name: 'Club Paraná', organizationType: CommunityCourtOrganizationType.CLUB, country: 'Argentina', province: 'Entre Ríos', locality: 'Paraná', address: 'Centro',
   latitude: -31.73, longitude: -60.53, lengthMeters: 30, widthMeters: 10, active: true, createdAt: new Date(),
   courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD, trinquetShareMaterialOther: null,
-  frontisFinish: CommunityFrontisFinish.HARD, courtColor: CommunityCourtColor.WHITE, history: 'Fundada por la comunidad local.', inaugurationDate: '1950-05-10',
+  frontisFinish: CommunityFrontisFinish.TRADITIONAL, courtColor: CommunityCourtColor.WHITE, history: 'Fundada por la comunidad local.', inaugurationDate: '1950-05-10',
   contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com',
   hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, photos: [],
   frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null,
@@ -35,7 +35,7 @@ describe('community court directory', () => {
     await expect(service.create({
       name: 'Cancha', organizationType: CommunityCourtOrganizationType.CLUB, country: 'Argentina', province: 'Buenos Aires', locality: 'Azul', latitude: -36.77, longitude: -59.85,
       courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD,
-      frontisFinish: CommunityFrontisFinish.HARD, courtColor: CommunityCourtColor.WHITE,
+      frontisFinish: CommunityFrontisFinish.TRADITIONAL, courtColor: CommunityCourtColor.WHITE,
       hasSchool: false, hasCourtKeeper: false, currentlyInUse: true,
       playerGroups: [{ gender: CommunityPlayerGender.MIXED, minAge: 60, maxAge: 18, playerCount: 10 }],
     })).rejects.toThrow('edad mínima');
@@ -65,7 +65,7 @@ describe('community court directory', () => {
     const result = await service.adminUpdate(1, {
       name: 'Central actualizado', organizationType: CommunityCourtOrganizationType.CLUB, country: 'Argentina', province: 'Buenos Aires', locality: 'Azul',
       courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD,
-      frontisFinish: CommunityFrontisFinish.HARD, courtColor: CommunityCourtColor.WHITE,
+      frontisFinish: CommunityFrontisFinish.TRADITIONAL, courtColor: CommunityCourtColor.WHITE,
       hasSchool: false, hasCourtKeeper: true, currentlyInUse: false, latitude: -36.77, longitude: -59.85, active: false,
       playerGroups: [{ gender: CommunityPlayerGender.FEMALE, minAge: 20, maxAge: 60, playerCount: 30 }],
     });

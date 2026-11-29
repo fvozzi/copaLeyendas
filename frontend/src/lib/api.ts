@@ -182,6 +182,14 @@ export function login(email: string, password: string) {
   });
 }
 
+export function requestPasswordReset(email: string) {
+  return request<{ message: string }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
+}
+
+export function resetPassword(token: string, password: string) {
+  return request<{ message: string }>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) });
+}
+
 export function getCurrentUser() {
   return request<LoginResponse['user']>('/auth/me', {}, true);
 }

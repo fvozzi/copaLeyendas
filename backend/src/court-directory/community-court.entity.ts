@@ -8,7 +8,7 @@ export enum TrinquetShareMaterial { WOOD = 'WOOD', MASONRY = 'MASONRY', OTHER = 
 export enum FrontonWallOrientation { LEFT_LONG = 'LEFT_LONG', RIGHT_LONG = 'RIGHT_LONG' }
 export enum FrontonTambur { LEFT = 'LEFT', RIGHT = 'RIGHT', BOTH = 'BOTH', NONE = 'NONE' }
 export enum FrontonBackType { REBOUND = 'REBOUND', FREE_LIFT = 'FREE_LIFT' }
-export enum CommunityFrontisFinish { HARD = 'HARD', MARBLE = 'MARBLE' }
+export enum CommunityFrontisFinish { TRADITIONAL = 'TRADITIONAL', HARD_STONE = 'HARD_STONE' }
 export enum CommunityCourtColor {
   WHITE = 'WHITE',
   BLUE = 'BLUE',
@@ -36,7 +36,7 @@ export class CommunityCourt {
   @Column({ type: 'boolean', nullable: true }) frontonHasCacerola: boolean | null;
   @Column({ type: 'varchar', length: 12, nullable: true }) frontonBackType: FrontonBackType | null;
   @Column({ type: 'varchar', length: 100, nullable: true }) frontonReboundMaterial: string | null;
-  @Column({ type: 'varchar', length: 10, nullable: true }) frontisFinish: CommunityFrontisFinish | null;
+  @Column({ type: 'varchar', length: 24, nullable: true }) frontisFinish: CommunityFrontisFinish | null;
   @Column({ type: 'varchar', length: 10, nullable: true }) courtColor: CommunityCourtColor | null;
   @Column({ type: 'text', nullable: true }) history: string | null;
   @Column({ type: 'date', nullable: true }) inaugurationDate: string | null;

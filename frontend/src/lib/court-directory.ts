@@ -17,7 +17,10 @@ export const communityCourtOrganizationLabels: Record<CommunityCourtOrganization
   CLUB: 'Club', ASSOCIATION: 'Asociación', PRIVATE_ESTABLISHMENT: 'Establecimiento privado', EDUCATIONAL_INSTITUTION: 'Institución educativa',
   MUNICIPAL_PUBLIC: 'Municipio / espacio público', UNION_MUTUAL: 'Sindicato / mutual', NEIGHBORHOOD_CENTER: 'Sociedad de fomento / centro vecinal', OTHER: 'Otro',
 };
-export const frontisFinishLabels: Record<CommunityFrontisFinish, string> = { HARD: 'Duro', MARBLE: 'Mármol' };
+export const frontisFinishLabels: Record<CommunityFrontisFinish, string> = {
+  TRADITIONAL: 'Tradicional',
+  HARD_STONE: 'Duro / piedra o mármol',
+};
 export const courtColorLabels: Record<CommunityCourtColor, string> = {
   WHITE: 'Blanca',
   BLUE: 'Azul',
@@ -34,7 +37,7 @@ export const frontonBackLabels: Record<FrontonBackType, string> = { REBOUND: 'Co
 
 export function courtFeatureLabels(court: CommunityCourt) {
   const commonFeatures = [
-    `Frontón: ${court.frontisFinish ? frontisFinishLabels[court.frontisFinish] : 'Sin informar'}`,
+    `Frontis: ${court.frontisFinish ? frontisFinishLabels[court.frontisFinish] : 'Sin informar'}`,
     `Color: ${court.courtColor ? courtColorLabels[court.courtColor] : 'Sin informar'}`,
     court.inaugurationDate ? `Inaugurada: ${formatCourtDate(court.inaugurationDate)}` : 'Fecha de inauguración sin informar',
     court.currentlyInUse ? 'Actualmente en uso' : 'Actualmente fuera de uso',
