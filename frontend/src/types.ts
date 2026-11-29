@@ -64,7 +64,7 @@ export type CommunityPlayerGender = 'FEMALE' | 'MALE' | 'MIXED' | 'OTHER';
 export type CommunityCourtType = 'TRINQUET' | 'FRONTON';
 export type CommunityCourtOrganizationType = 'CLUB' | 'ASSOCIATION' | 'PRIVATE_ESTABLISHMENT' | 'EDUCATIONAL_INSTITUTION' | 'MUNICIPAL_PUBLIC' | 'UNION_MUTUAL' | 'NEIGHBORHOOD_CENTER' | 'OTHER';
 export type CommunityFrontisFinish = 'HARD' | 'MARBLE';
-export type CommunityCourtColor = 'WHITE' | 'BLUE' | 'GREEN' | 'GRAY';
+export type CommunityCourtColor = 'WHITE' | 'BLUE' | 'LIGHT_BLUE' | 'GREEN' | 'YELLOW' | 'GRAY' | 'OTHER';
 export type TrinquetShareMaterial = 'WOOD' | 'MASONRY' | 'OTHER';
 export type FrontonWallOrientation = 'LEFT_LONG' | 'RIGHT_LONG';
 export type FrontonTambur = 'LEFT' | 'RIGHT' | 'BOTH' | 'NONE';
@@ -103,6 +103,7 @@ export interface CommunityCourt {
   contactUrl: string | null;
   hasSchool: boolean;
   hasCourtKeeper: boolean;
+  currentlyInUse: boolean;
   trinquetShareMaterial: TrinquetShareMaterial | null;
   trinquetShareMaterialOther: string | null;
   frontonWallOrientation: FrontonWallOrientation | null;
@@ -126,6 +127,10 @@ export interface CommunityCourtPayload extends Omit<CommunityCourt, 'id' | 'tota
   courtColor: CommunityCourtColor;
   history: string | null;
   playerGroups: Omit<CommunityCourtPlayerGroup, 'id'>[];
+}
+
+export interface AdminCommunityCourt extends CommunityCourt {
+  active: boolean;
 }
 
 export interface AdminUser {
@@ -413,7 +418,9 @@ export interface CategoryPayload { name: string; active?: boolean; sortOrder?: n
 export interface VenueLeader { id: number; name: string; email: string; }
 export interface Venue { id: number; name: string; address: string | null; city: string | null; provinceName: string | null; startsAt: string; matchDurationMinutes: number; matchesPerDay: number; active: boolean; leaderIds: number[]; leaders: VenueLeader[]; }
 export interface VenuePayload { name: string; address?: string; city?: string; provinceName?: string; startsAt?: string; matchDurationMinutes?: number; matchesPerDay?: number; active?: boolean; }
-export interface Court { id: number; name: string; venueId: number; venue?: Venue; address: string | null; city: string | null; provinceName: string | null; active: boolean; }
+export interface TournamentCourt { id: number; name: string; venueId: number; venue?: Venue; address: string | null; city: string | null; provinceName: string | null; active: boolean; }
+/** @deprecated Use TournamentCourt for the operational courts used by tournament scheduling. */
+export type Court = TournamentCourt;
 export interface CourtPayload { name: string; venueId: number; active?: boolean; }
 
 export interface Tournament { id: number; name: string; feePerPlayer: number; startsAt: string | null; endsAt: string | null; playingDays: string[]; city: string | null; status: 'DRAFT' | 'ACTIVE' | 'COMPLETED'; }

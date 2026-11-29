@@ -18,7 +18,15 @@ export const communityCourtOrganizationLabels: Record<CommunityCourtOrganization
   MUNICIPAL_PUBLIC: 'Municipio / espacio público', UNION_MUTUAL: 'Sindicato / mutual', NEIGHBORHOOD_CENTER: 'Sociedad de fomento / centro vecinal', OTHER: 'Otro',
 };
 export const frontisFinishLabels: Record<CommunityFrontisFinish, string> = { HARD: 'Duro', MARBLE: 'Mármol' };
-export const courtColorLabels: Record<CommunityCourtColor, string> = { WHITE: 'Blanca', BLUE: 'Azul', GREEN: 'Verde', GRAY: 'Gris' };
+export const courtColorLabels: Record<CommunityCourtColor, string> = {
+  WHITE: 'Blanca',
+  BLUE: 'Azul',
+  LIGHT_BLUE: 'Celeste',
+  GREEN: 'Verde',
+  YELLOW: 'Amarillo',
+  GRAY: 'Gris',
+  OTHER: 'Otro',
+};
 export const shareMaterialLabels: Record<TrinquetShareMaterial, string> = { WOOD: 'Madera', MASONRY: 'Material / mampostería', OTHER: 'Otro' };
 export const frontonWallLabels: Record<FrontonWallOrientation, string> = { LEFT_LONG: 'Pared izquierda larga y derecha corta', RIGHT_LONG: 'Pared derecha larga e izquierda corta' };
 export const frontonTamburLabels: Record<FrontonTambur, string> = { LEFT: 'Tambur izquierda', RIGHT: 'Tambur derecha', BOTH: 'Tambur izquierda y derecha', NONE: 'Sin tambur' };
@@ -29,6 +37,7 @@ export function courtFeatureLabels(court: CommunityCourt) {
     `Frontón: ${court.frontisFinish ? frontisFinishLabels[court.frontisFinish] : 'Sin informar'}`,
     `Color: ${court.courtColor ? courtColorLabels[court.courtColor] : 'Sin informar'}`,
     court.inaugurationDate ? `Inaugurada: ${formatCourtDate(court.inaugurationDate)}` : 'Fecha de inauguración sin informar',
+    court.currentlyInUse ? 'Actualmente en uso' : 'Actualmente fuera de uso',
     court.hasSchool ? 'Con escuelita' : 'Sin escuelita',
   ];
   if (court.courtType === 'TRINQUET') return [

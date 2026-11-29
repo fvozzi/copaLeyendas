@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { Venue } from './venue.entity';
 
 @Entity('courts')
-export class Court {
+export class TournamentCourt {
   @PrimaryGeneratedColumn() id: number;
   @Column() name: string;
   @Column() venueId: number;
@@ -14,3 +14,6 @@ export class Court {
   @CreateDateColumn() createdAt: Date;
   @UpdateDateColumn() updatedAt: Date;
 }
+
+/** @deprecated Use TournamentCourt. This table represents operational courts used by tournament scheduling. */
+export { TournamentCourt as Court };

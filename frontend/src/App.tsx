@@ -32,9 +32,11 @@ import { AdminDistributionPage } from './pages/AdminDistributionPage';
 import { TeamCuilPage } from './pages/TeamCuilPage';
 import { MuseumPage } from './pages/MuseumPage';
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage';
+import { AdminCommunityCourtsPage } from './pages/AdminCommunityCourtsPage';
 
 const CourtsDirectoryPage = lazy(() => import('./pages/CourtsDirectoryPage').then((module) => ({ default: module.CourtsDirectoryPage })));
 const CourtSubmissionPage = lazy(() => import('./pages/CourtSubmissionPage').then((module) => ({ default: module.CourtSubmissionPage })));
+const AdminCommunityCourtEditorPage = lazy(() => import('./pages/CourtSubmissionPage').then((module) => ({ default: module.AdminCommunityCourtEditorPage })));
 
 export default function App() {
   return (
@@ -66,6 +68,8 @@ export default function App() {
               <Route path="categorias" element={<AdminCategoriesPage />} />
               <Route path="canchas" element={<AdminCourtsPage />} />
               <Route path="canchas/internas" element={<AdminPlayingCourtsPage />} />
+              <Route path="directorio-canchas" element={<AdminCommunityCourtsPage />} />
+              <Route path="directorio-canchas/:id/editar" element={<Suspense fallback={<div className="inline-state">Cargando cancha...</div>}><AdminCommunityCourtEditorPage /></Suspense>} />
               <Route path="torneos" element={<AdminTournamentsPage />} />
               <Route path="torneos/:id" element={<AdminTournamentDetailPage />} />
               <Route path="distribucion" element={<AdminDistributionPage />} />

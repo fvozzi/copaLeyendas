@@ -27,7 +27,7 @@ import type {
   Tournament, TournamentPayload, TournamentDetail, TournamentMatch, ZoneDetail, ZoneRegistrationPlacement, AdminUser, AdminUserPayload, CashExpense, CashExpensePayload, CashIncomePayload, CashSummary, RegistrationCashIncomePayload, TournamentScheduleSlot,
   ActivityLogPage, TournamentOperations, VenuePlayerRosterItem, ZoneMethodology,
   AnalyticsSummary,
-  CommunityCourt, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
+  AdminCommunityCourt, CommunityCourt, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
 } from '../types';
 
 const configuredApiUrl = import.meta.env.VITE_API_URL;
@@ -57,13 +57,24 @@ export function searchCommunityCourtLocation(params: { query: string; countryCod
   return request<{ latitude: number; longitude: number; displayName: string }>(`/public/court-directory/geocode${buildQuery(params)}`);
 }
 export function createPublicCourt(payload: CommunityCourtPayload, photos: File[] = []) {
+  const formData = communityCourtFormData(payload, photos);
+  return request<CommunityCourt>('/public/court-directory', { method: 'POST', body: formData });
+}
+export function getAdminCommunityCourts() { return request<AdminCommunityCourt[]>('/court-directory', {}, true); }
+export function getAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}`, {}, true); }
+export function updateAdminCommunityCourt(id: number, payload: CommunityCourtPayload, active: boolean, photos: File[] = []) {
+  const formData = communityCourtFormData(payload, photos); formData.append('active', String(active));
+  return request<AdminCommunityCourt>(`/court-directory/${id}`, { method: 'PATCH', body: formData }, true);
+}
+
+function communityCourtFormData(payload: CommunityCourtPayload, photos: File[]) {
   const formData = new FormData();
   for (const [field, value] of Object.entries(payload)) {
     if (value === null || value === undefined) continue;
     formData.append(field, field === 'playerGroups' ? JSON.stringify(value) : String(value));
   }
   for (const photo of photos) formData.append('photos', photo, photo.name);
-  return request<CommunityCourt>('/public/court-directory', { method: 'POST', body: formData });
+  return formData;
 }
 export function updateBackupSettings(settings: BackupSettings) { return request<BackupOverview>('/backups/settings', { method: 'PATCH', body: JSON.stringify(settings) }, true); }
 export function createBackup() { return request<{ id: number; status: 'RUNNING' }>('/backups', { method: 'POST' }, true); }

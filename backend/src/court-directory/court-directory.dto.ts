@@ -35,12 +35,17 @@ export class CreateCommunityCourtDto {
   @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(300) contactUrl?: string;
   @Transform(({ value }) => value === true || value === 'true') @IsBoolean() hasSchool: boolean;
   @Transform(({ value }) => value === true || value === 'true') @IsBoolean() hasCourtKeeper: boolean;
+  @Transform(({ value }) => value === true || value === 'true') @IsBoolean() currentlyInUse: boolean;
   @Type(() => Number) @IsNumber() @Min(-90) @Max(90) latitude: number;
   @Type(() => Number) @IsNumber() @Min(-180) @Max(180) longitude: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(200) lengthMeters?: number | null;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(200) widthMeters?: number | null;
   @Transform(({ value }) => parsePlayerGroups(value)) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @ValidateNested({ each: true })
   playerGroups: CommunityCourtPlayerGroupDto[];
+}
+
+export class UpdateCommunityCourtDto extends CreateCommunityCourtDto {
+  @Transform(({ value }) => value === true || value === 'true') @IsBoolean() active: boolean;
 }
 
 function parsePlayerGroups(value: unknown) {

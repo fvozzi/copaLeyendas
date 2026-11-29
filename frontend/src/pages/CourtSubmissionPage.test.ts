@@ -30,7 +30,10 @@ it('submits the exact map point and a configurable player group', async () => {
   await act(async () => searchButton.click());
   expect(searchCommunityCourtLocation).toHaveBeenCalledWith({ query: 'Morón, Buenos Aires, Argentina', countryCode: 'ar' });
   setLabelValue('Frontón', 'MARBLE');
-  setLabelValue('Color', 'BLUE');
+  expect(container.textContent).toContain('Amarillo');
+  expect(container.textContent).toContain('Celeste');
+  expect(container.textContent).toContain('Otro');
+  setLabelValue('Color', 'LIGHT_BLUE');
   setLabelValue('Historia de la cancha', 'Construida por vecinos en 1950.');
   setLabelValue('Fecha de inauguración', '1950-05-10');
   setLabelValue('Nombre o institución', 'Secretaría del club');
@@ -55,7 +58,7 @@ it('submits the exact map point and a configurable player group', async () => {
   await act(async () => { (container.querySelector('#choose-location') as HTMLButtonElement).click(); });
   await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 
-  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', locality: 'Morón', latitude: -34.6, longitude: -58.4, frontisFinish: 'MARBLE', courtColor: 'BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com', hasSchool: true, hasCourtKeeper: true, courtType: 'FRONTON', frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo]);
+  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', locality: 'Morón', latitude: -34.6, longitude: -58.4, frontisFinish: 'MARBLE', courtColor: 'LIGHT_BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, courtType: 'FRONTON', frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo]);
 
   function setInputValueByAria(label: string, value: string) {
     const control = container.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;

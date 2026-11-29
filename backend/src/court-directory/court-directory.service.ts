@@ -5,7 +5,7 @@ import { CommunityCourtPlayerGroup } from './community-court-player-group.entity
 import { CommunityCourtPhoto } from './community-court-photo.entity';
 import { readCommunityCourtPhoto, removeCommunityCourtPhoto, storeCommunityCourtPhoto } from './community-court-photo-storage';
 import { CommunityCourt, CommunityCourtType, FrontonBackType, TrinquetShareMaterial } from './community-court.entity';
-import { CreateCommunityCourtDto, QueryCommunityCourtsDto } from './court-directory.dto';
+import { CreateCommunityCourtDto, QueryCommunityCourtsDto, UpdateCommunityCourtDto } from './court-directory.dto';
 
 @Injectable()
 export class CourtDirectoryService {
@@ -34,11 +34,7 @@ export class CourtDirectoryService {
   }
 
   async create(dto: CreateCommunityCourtDto, photoFiles: Express.Multer.File[] = []) {
-    for (const group of dto.playerGroups) {
-      if (group.minAge !== undefined && group.maxAge !== undefined && group.minAge !== null && group.maxAge !== null && group.minAge > group.maxAge) {
-        throw new BadRequestException('La edad mínima no puede ser mayor que la edad máxima.');
-      }
-    }
+    this.validateGroups(dto);
     const storedNames: string[] = [];
     try {
       for (const photo of photoFiles) storedNames.push(await storeCommunityCourtPhoto(photo.buffer));
@@ -60,7 +56,7 @@ export class CourtDirectoryService {
       frontisFinish: dto.frontisFinish, courtColor: dto.courtColor, history: dto.history?.trim() || null, inaugurationDate: dto.inaugurationDate ?? null,
       contactName: dto.contactName?.trim() || null, contactPhone: dto.contactPhone?.trim() || null,
       contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null, contactUrl: dto.contactUrl?.trim() || null,
-      hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper,
+      hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse,
       lengthMeters: dto.lengthMeters ?? null, widthMeters: dto.widthMeters ?? null, active: true,
       playerGroups: dto.playerGroups.map((group) => Object.assign(new CommunityCourtPlayerGroup(), {
         gender: group.gender, minAge: group.minAge ?? null, maxAge: group.maxAge ?? null, playerCount: group.playerCount,
@@ -71,6 +67,62 @@ export class CourtDirectoryService {
     });
     try {
       return publicCourt(await this.courts.save(court));
+    } catch (error) {
+      await Promise.all(storedNames.map(removeCommunityCourtPhoto));
+      throw error;
+    }
+  }
+
+  async adminList() {
+    const courts = await this.courts.find({ relations: { playerGroups: true, photos: true }, order: { country: 'ASC', province: 'ASC', locality: 'ASC', name: 'ASC' } });
+    return courts.map(adminCourt);
+  }
+
+  async adminGet(id: number) {
+    const court = await this.courts.findOne({ where: { id }, relations: { playerGroups: true, photos: true } });
+    if (!court) throw new NotFoundException('Cancha no encontrada.');
+    return adminCourt(court);
+  }
+
+  async adminUpdate(id: number, dto: UpdateCommunityCourtDto, photoFiles: Express.Multer.File[] = []) {
+    this.validateGroups(dto);
+    const court = await this.courts.findOne({ where: { id }, relations: { playerGroups: true, photos: true } });
+    if (!court) throw new NotFoundException('Cancha no encontrada.');
+    const storedNames: string[] = [];
+    try {
+      for (const photo of photoFiles) storedNames.push(await storeCommunityCourtPhoto(photo.buffer));
+    } catch {
+      await Promise.all(storedNames.map(removeCommunityCourtPhoto));
+      throw new BadRequestException('No pudimos procesar una de las fotos. Probá con imágenes JPG, PNG, WebP, HEIC o HEIF.');
+    }
+    Object.assign(court, {
+      name: dto.name.trim(), organizationType: dto.organizationType, country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
+      address: dto.address?.trim() || null, latitude: dto.latitude, longitude: dto.longitude, courtType: dto.courtType,
+      trinquetShareMaterial: dto.courtType === CommunityCourtType.TRINQUET ? dto.trinquetShareMaterial ?? null : null,
+      trinquetShareMaterialOther: dto.courtType === CommunityCourtType.TRINQUET && dto.trinquetShareMaterial === TrinquetShareMaterial.OTHER ? dto.trinquetShareMaterialOther?.trim() || null : null,
+      frontonWallOrientation: dto.courtType === CommunityCourtType.FRONTON ? dto.frontonWallOrientation ?? null : null,
+      frontonTambur: dto.courtType === CommunityCourtType.FRONTON ? dto.frontonTambur ?? null : null,
+      frontonHasCacerola: dto.courtType === CommunityCourtType.FRONTON ? dto.frontonHasCacerola ?? false : null,
+      frontonBackType: dto.courtType === CommunityCourtType.FRONTON ? dto.frontonBackType ?? null : null,
+      frontonReboundMaterial: dto.courtType === CommunityCourtType.FRONTON && dto.frontonBackType === FrontonBackType.REBOUND ? dto.frontonReboundMaterial?.trim() || null : null,
+      frontisFinish: dto.frontisFinish, courtColor: dto.courtColor, history: dto.history?.trim() || null, inaugurationDate: dto.inaugurationDate ?? null,
+      contactName: dto.contactName?.trim() || null, contactPhone: dto.contactPhone?.trim() || null,
+      contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null, contactUrl: dto.contactUrl?.trim() || null,
+      hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse,
+      lengthMeters: dto.lengthMeters ?? null, widthMeters: dto.widthMeters ?? null, active: dto.active,
+    });
+    court.playerGroups = dto.playerGroups.map((group) => Object.assign(new CommunityCourtPlayerGroup(), {
+      courtId: id, gender: group.gender, minAge: group.minAge ?? null, maxAge: group.maxAge ?? null, playerCount: group.playerCount,
+    }));
+    court.photos = [...(court.photos ?? []), ...photoFiles.map((photo, index) => Object.assign(new CommunityCourtPhoto(), {
+      courtId: id, storedName: storedNames[index], originalName: photo.originalname.slice(0, 220), mimeType: 'image/jpeg', sortOrder: (court.photos?.length ?? 0) + index,
+    }))];
+    try {
+      await this.courts.manager.transaction(async (manager) => {
+        await manager.delete(CommunityCourtPlayerGroup, { courtId: id });
+        await manager.save(CommunityCourt, court);
+      });
+      return this.adminGet(id);
     } catch (error) {
       await Promise.all(storedNames.map(removeCommunityCourtPhoto));
       throw error;
@@ -126,6 +178,14 @@ export class CourtDirectoryService {
     this.geocodeQueue = request.then(() => undefined, () => undefined);
     return request;
   }
+
+  private validateGroups(dto: CreateCommunityCourtDto) {
+    for (const group of dto.playerGroups) {
+      if (group.minAge !== undefined && group.maxAge !== undefined && group.minAge !== null && group.maxAge !== null && group.minAge > group.maxAge) {
+        throw new BadRequestException('La edad mínima no puede ser mayor que la edad máxima.');
+      }
+    }
+  }
 }
 
 function publicCourt(court: CommunityCourt) {
@@ -139,7 +199,7 @@ function publicCourt(court: CommunityCourt) {
     frontonBackType: court.frontonBackType, frontonReboundMaterial: court.frontonReboundMaterial,
     frontisFinish: court.frontisFinish, courtColor: court.courtColor, history: court.history, inaugurationDate: court.inaugurationDate,
     contactName: court.contactName, contactPhone: court.contactPhone, contactEmail: court.contactEmail, contactUrl: court.contactUrl,
-    hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper,
+    hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse,
     lengthMeters: court.lengthMeters === null ? null : Number(court.lengthMeters), widthMeters: court.widthMeters === null ? null : Number(court.widthMeters),
     playerGroups: playerGroups.map(({ id, gender, minAge, maxAge, playerCount }) => ({ id, gender, minAge, maxAge, playerCount })),
     photos: [...(court.photos ?? [])].sort((left, right) => left.sortOrder - right.sortOrder || left.id - right.id).map((photo) => ({
@@ -147,6 +207,10 @@ function publicCourt(court: CommunityCourt) {
     })),
     totalPlayers: playerGroups.reduce((total, group) => total + group.playerCount, 0), createdAt: court.createdAt,
   };
+}
+
+function adminCourt(court: CommunityCourt) {
+  return { ...publicCourt(court), active: court.active };
 }
 
 function normalize(value: string) {

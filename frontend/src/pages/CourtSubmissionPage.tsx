@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { CourtMap } from '../components/CourtMap';
-import { createPublicCourt, searchCommunityCourtLocation } from '../lib/api';
+import { createPublicCourt, getAdminCommunityCourt, resolveApiAssetUrl, searchCommunityCourtLocation, updateAdminCommunityCourt } from '../lib/api';
 import { communityCourtOrganizationLabels, communityCourtTypeLabels, courtColorLabels, frontisFinishLabels, frontonBackLabels, frontonTamburLabels, frontonWallLabels, shareMaterialLabels, southAmericanCountries } from '../lib/court-directory';
-import type { CommunityCourt, CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonBackType, FrontonTambur, FrontonWallOrientation, TrinquetShareMaterial } from '../types';
+import { useAuth } from '../lib/auth';
+import type { AdminCommunityCourt, CommunityCourt, CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonBackType, FrontonTambur, FrontonWallOrientation, TrinquetShareMaterial } from '../types';
 
 type SimplePlayerGender = 'MALE' | 'FEMALE';
 const playerAgeBands = [
@@ -15,13 +16,13 @@ const emptyPlayerCounts = (): Record<SimplePlayerGender, string[]> => ({ MALE: [
 const emptyCourtForm = () => ({
   name: '', organizationType: 'CLUB' as CommunityCourtOrganizationType, country: 'Argentina', province: '', locality: '', address: '', lengthMeters: '', widthMeters: '',
   frontisFinish: 'HARD' as CommunityFrontisFinish, courtColor: 'WHITE' as CommunityCourtColor, history: '', inaugurationDate: '',
-  contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', hasSchool: false, hasCourtKeeper: false,
+  contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', hasSchool: false, hasCourtKeeper: false, currentlyInUse: true,
   courtType: 'TRINQUET' as CommunityCourtType, trinquetShareMaterial: 'WOOD' as TrinquetShareMaterial, trinquetShareMaterialOther: '',
   frontonWallOrientation: 'LEFT_LONG' as FrontonWallOrientation, frontonTambur: 'NONE' as FrontonTambur, frontonHasCacerola: false,
   frontonBackType: 'REBOUND' as FrontonBackType, frontonReboundMaterial: '',
 });
 
-export function CourtSubmissionPage() {
+export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = {}) {
   const [form, setForm] = useState(emptyCourtForm);
   const [position, setPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const [playerCounts, setPlayerCounts] = useState(emptyPlayerCounts);
@@ -30,9 +31,20 @@ export function CourtSubmissionPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CommunityCourt | null>(null);
+  const [active, setActive] = useState(true);
+  const [existingPhotos, setExistingPhotos] = useState<CommunityCourt['photos']>([]);
+  const [loadingCourt, setLoadingCourt] = useState(Boolean(editCourtId));
   const photoPreviews = useMemo(() => photos.map((file) => ({ file, url: URL.createObjectURL(file) })), [photos]);
 
   useEffect(() => () => photoPreviews.forEach(({ url }) => URL.revokeObjectURL(url)), [photoPreviews]);
+  useEffect(() => {
+    if (!editCourtId) return;
+    setLoadingCourt(true); setError(null);
+    getAdminCommunityCourt(editCourtId).then((court) => {
+      setForm(formFromCourt(court)); setPosition({ latitude: court.latitude, longitude: court.longitude });
+      setPlayerCounts(playerCountsFromCourt(court)); setExistingPhotos(court.photos); setActive(court.active);
+    }).catch((reason: Error) => setError(reason.message)).finally(() => setLoadingCourt(false));
+  }, [editCourtId]);
 
   const change = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }));
   const changePlayerCount = (gender: SimplePlayerGender, bandIndex: number, value: string) => setPlayerCounts((current) => ({
@@ -79,7 +91,7 @@ export function CourtSubmissionPage() {
     if (parsedGroups.length === 0) { setError('Indicá al menos una cantidad de hombres o mujeres.'); return; }
     setSaving(true);
     try {
-      setCreated(await createPublicCourt({
+      const payload = {
         name: form.name.trim(), organizationType: form.organizationType, country: form.country, province: form.province.trim(), locality: form.locality.trim(), address: form.address.trim() || null,
         courtType: form.courtType,
         frontisFinish: form.frontisFinish,
@@ -92,6 +104,7 @@ export function CourtSubmissionPage() {
         contactUrl: form.contactUrl.trim() || null,
         hasSchool: form.hasSchool,
         hasCourtKeeper: form.hasCourtKeeper,
+        currentlyInUse: form.currentlyInUse,
         trinquetShareMaterial: form.courtType === 'TRINQUET' ? form.trinquetShareMaterial : null,
         trinquetShareMaterialOther: form.courtType === 'TRINQUET' && form.trinquetShareMaterial === 'OTHER' ? form.trinquetShareMaterialOther.trim() || null : null,
         frontonWallOrientation: form.courtType === 'FRONTON' ? form.frontonWallOrientation : null,
@@ -102,16 +115,18 @@ export function CourtSubmissionPage() {
         latitude: position.latitude, longitude: position.longitude,
         lengthMeters: form.lengthMeters === '' ? null : Number(form.lengthMeters), widthMeters: form.widthMeters === '' ? null : Number(form.widthMeters),
         playerGroups: parsedGroups,
-      }, photos));
+      };
+      setCreated(editCourtId ? await updateAdminCommunityCourt(editCourtId, payload, active, photos) : await createPublicCourt(payload, photos));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo guardar la cancha.'); }
     finally { setSaving(false); }
   };
 
-  if (created) return <section className="content-band"><div className="registration-success court-submission-success"><p className="eyebrow">Cancha publicada</p><h1>{created.name} ya forma parte del mapa</h1><p>Gracias por ayudar a construir el directorio de la comunidad pelotari.</p><div className="form-actions"><Link to="/canchas" className="primary-button">Ver todas las canchas</Link><button type="button" className="secondary-button" onClick={() => { setCreated(null); setForm(emptyCourtForm()); setPosition(null); setPlayerCounts(emptyPlayerCounts()); setPhotos([]); }}>Cargar otra cancha</button></div></div></section>;
+  if (loadingCourt) return <div className="inline-state">Cargando cancha...</div>;
+  if (created) return <section className="content-band"><div className="registration-success court-submission-success"><p className="eyebrow">{editCourtId ? 'Cancha actualizada' : 'Cancha publicada'}</p><h1>{created.name} {editCourtId ? 'quedó actualizada' : 'ya forma parte del mapa'}</h1><p>{editCourtId ? 'Los cambios ya están disponibles en el directorio.' : 'Gracias por ayudar a construir el directorio de la comunidad pelotari.'}</p><div className="form-actions"><Link to={editCourtId ? '/app/directorio-canchas' : '/canchas'} className="primary-button">{editCourtId ? 'Volver al directorio' : 'Ver todas las canchas'}</Link>{!editCourtId && <button type="button" className="secondary-button" onClick={() => { setCreated(null); setForm(emptyCourtForm()); setPosition(null); setPlayerCounts(emptyPlayerCounts()); setPhotos([]); }}>Cargar otra cancha</button>}</div></div></section>;
 
   return <section className="content-band court-submission-page">
-    <header className="court-submission-heading"><div><p className="eyebrow">Directorio comunitario</p><h1>Sumá tu cancha al mapa</h1><p>Completá los datos y marcá la ubicación exacta. Las medidas son opcionales.</p></div><Link to="/canchas" className="inline-link">← Volver al mapa</Link></header>
+    <header className="court-submission-heading"><div><p className="eyebrow">Directorio comunitario</p><h1>{editCourtId ? 'Editar cancha' : 'Sumá tu cancha al mapa'}</h1><p>Completá los datos y marcá la ubicación exacta. Las medidas son opcionales.</p></div><Link to={editCourtId ? '/app/directorio-canchas' : '/canchas'} className="inline-link">← {editCourtId ? 'Volver al directorio' : 'Volver al mapa'}</Link></header>
     <form className="court-submission-form" onSubmit={submit}>
       {error && <div className="inline-state court-form-wide" role="alert">{error}</div>}
       <section className="court-form-card"><div className="section-heading"><div><p className="eyebrow">1 · Identificación</p><h2>Datos de la cancha</h2></div></div>
@@ -150,6 +165,7 @@ export function CourtSubmissionPage() {
       </section>
 
       <section className="court-form-card"><div className="section-heading"><div><p className="eyebrow">2 · Fotos</p><h2>Mostrá la cancha</h2><p>Podés sumar hasta 6 fotos. Se aceptan JPG, PNG, WebP, HEIC o HEIF de hasta 8 MB cada una.</p></div></div>
+        {existingPhotos.length > 0 && <div className="community-court-gallery">{existingPhotos.map((photo, index) => <a key={photo.id} href={resolveApiAssetUrl(photo.url) ?? undefined} target="_blank" rel="noreferrer"><img src={resolveApiAssetUrl(photo.url) ?? undefined} alt={`Foto actual ${index + 1}`} /></a>)}</div>}
         <label className="court-photo-picker">Agregar fotos <span>(opcional)</span><input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple onChange={(event) => choosePhotos(event.target.files)} /></label>
         {photoPreviews.length > 0 && <div className="court-photo-previews">{photoPreviews.map(({ file, url }, index) => <figure key={`${file.name}-${file.lastModified}`}><img src={url} alt={`Vista previa ${index + 1} de la cancha`} /><figcaption><span>{file.name}</span><button type="button" className="danger-link" onClick={() => setPhotos((current) => current.filter((_, photoIndex) => photoIndex !== index))}>Quitar</button></figcaption></figure>)}</div>}
       </section>
@@ -160,11 +176,43 @@ export function CourtSubmissionPage() {
       </section>
 
       <section className="court-form-card"><div className="section-heading"><div><p className="eyebrow">4 · Comunidad</p><h2>Cantidad de jugadores/as</h2><p>Completá solamente los casilleros que correspondan. Podés dejar el resto vacío o en cero.</p></div></div>
+        <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.currentlyInUse} onChange={(event) => setForm((current) => ({ ...current, currentlyInUse: event.target.checked }))} /><span>Cancha actualmente en uso</span></label>
         <div className="court-player-matrix"><table><thead><tr><th scope="col">Edad</th><th scope="col">Hombres</th><th scope="col">Mujeres</th></tr></thead><tbody>{playerAgeBands.map((band, bandIndex) => <tr key={band.label}><th scope="row">{band.label}</th>{(['MALE', 'FEMALE'] as const).map((gender) => <td key={gender}><input aria-label={`${gender === 'MALE' ? 'Hombres' : 'Mujeres'}, ${band.label.toLocaleLowerCase('es')}`} type="number" inputMode="numeric" min="0" max="100000" step="1" placeholder="0" value={playerCounts[gender][bandIndex]} onChange={(event) => changePlayerCount(gender, bandIndex, event.target.value)} /></td>)}</tr>)}</tbody></table></div>
       </section>
-      <div className="court-form-submit"><p>Al enviar, la cancha quedará visible en el directorio público.</p><button className="primary-button" disabled={saving}>{saving ? 'Guardando...' : 'Publicar cancha'}</button></div>
+      {editCourtId && <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} /><span>Cancha visible en el directorio público</span></label>}
+      <div className="court-form-submit"><p>{editCourtId ? 'Los cambios se aplicarán al directorio público.' : 'Al enviar, la cancha quedará visible en el directorio público.'}</p><button className="primary-button" disabled={saving}>{saving ? 'Guardando...' : editCourtId ? 'Guardar cambios' : 'Publicar cancha'}</button></div>
     </form>
   </section>;
+}
+
+export function AdminCommunityCourtEditorPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  if (user?.role !== 'DIRECTOR') return <Navigate to="/app" replace />;
+  return <CourtSubmissionPage editCourtId={Number(id)} />;
+}
+
+function formFromCourt(court: AdminCommunityCourt) {
+  return {
+    name: court.name, organizationType: court.organizationType ?? 'OTHER', country: court.country, province: court.province, locality: court.locality,
+    address: court.address ?? '', lengthMeters: court.lengthMeters === null ? '' : String(court.lengthMeters), widthMeters: court.widthMeters === null ? '' : String(court.widthMeters),
+    frontisFinish: court.frontisFinish ?? 'HARD', courtColor: court.courtColor ?? 'WHITE', history: court.history ?? '', inaugurationDate: court.inaugurationDate ?? '',
+    contactName: court.contactName ?? '', contactPhone: court.contactPhone ?? '', contactEmail: court.contactEmail ?? '', contactUrl: court.contactUrl ?? '',
+    hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse, courtType: court.courtType ?? 'TRINQUET',
+    trinquetShareMaterial: court.trinquetShareMaterial ?? 'WOOD', trinquetShareMaterialOther: court.trinquetShareMaterialOther ?? '',
+    frontonWallOrientation: court.frontonWallOrientation ?? 'LEFT_LONG', frontonTambur: court.frontonTambur ?? 'NONE', frontonHasCacerola: court.frontonHasCacerola ?? false,
+    frontonBackType: court.frontonBackType ?? 'REBOUND', frontonReboundMaterial: court.frontonReboundMaterial ?? '',
+  } as ReturnType<typeof emptyCourtForm>;
+}
+
+function playerCountsFromCourt(court: AdminCommunityCourt) {
+  const counts = emptyPlayerCounts();
+  for (const group of court.playerGroups) {
+    if (group.gender !== 'MALE' && group.gender !== 'FEMALE') continue;
+    const index = playerAgeBands.findIndex((band) => band.minAge === group.minAge && band.maxAge === group.maxAge);
+    if (index >= 0) counts[group.gender][index] = String(group.playerCount);
+  }
+  return counts;
 }
 
 function roundCoordinate(value: number) {

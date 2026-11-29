@@ -9,7 +9,15 @@ export enum FrontonWallOrientation { LEFT_LONG = 'LEFT_LONG', RIGHT_LONG = 'RIGH
 export enum FrontonTambur { LEFT = 'LEFT', RIGHT = 'RIGHT', BOTH = 'BOTH', NONE = 'NONE' }
 export enum FrontonBackType { REBOUND = 'REBOUND', FREE_LIFT = 'FREE_LIFT' }
 export enum CommunityFrontisFinish { HARD = 'HARD', MARBLE = 'MARBLE' }
-export enum CommunityCourtColor { WHITE = 'WHITE', BLUE = 'BLUE', GREEN = 'GREEN', GRAY = 'GRAY' }
+export enum CommunityCourtColor {
+  WHITE = 'WHITE',
+  BLUE = 'BLUE',
+  LIGHT_BLUE = 'LIGHT_BLUE',
+  GREEN = 'GREEN',
+  YELLOW = 'YELLOW',
+  GRAY = 'GRAY',
+  OTHER = 'OTHER',
+}
 
 @Entity('community_courts')
 export class CommunityCourt {
@@ -38,6 +46,7 @@ export class CommunityCourt {
   @Column({ type: 'varchar', length: 300, nullable: true }) contactUrl: string | null;
   @Column({ type: 'boolean', default: false }) hasSchool: boolean;
   @Column({ type: 'boolean', default: false }) hasCourtKeeper: boolean;
+  @Column({ type: 'boolean', default: true }) currentlyInUse: boolean;
   @Column({ type: 'double precision' }) latitude: number;
   @Column({ type: 'double precision' }) longitude: number;
   @Column({ type: 'real', nullable: true }) lengthMeters: number | null;

@@ -44,7 +44,8 @@ export function AdminLayout() {
           </NavLink>}
           {isDirector && <NavLink to="/app/categorias" className="admin-nav-link">Categorias</NavLink>}
           {isDirector && <NavLink to="/app/canchas" className="admin-nav-link">Sedes</NavLink>}
-          {isDirector && <NavLink to="/app/canchas/internas" className="admin-nav-link">Canchas</NavLink>}
+          {isDirector && <NavLink to="/app/canchas/internas" className="admin-nav-link">Canchas del torneo</NavLink>}
+          {isDirector && <NavLink to="/app/directorio-canchas" className="admin-nav-link">Directorio de canchas</NavLink>}
           {isDirector && <NavLink to="/app/torneos" className="admin-nav-link">Torneos</NavLink>}
           {isDirector && <NavLink to="/app/distribucion" className="admin-nav-link">Armado de zonas</NavLink>}
           {isDirector && <NavLink to="/app/programa" className="admin-nav-link">Programación</NavLink>}

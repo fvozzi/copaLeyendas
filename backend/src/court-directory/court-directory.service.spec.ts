@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CommunityPlayerGender } from './community-court-player-group.entity';
+import { CommunityCourtPlayerGroup, CommunityPlayerGender } from './community-court-player-group.entity';
 import { CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonTambur, TrinquetShareMaterial } from './community-court.entity';
 import { CourtDirectoryService } from './court-directory.service';
 
@@ -11,7 +11,7 @@ const court = (overrides = {}) => ({
   courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD, trinquetShareMaterialOther: null,
   frontisFinish: CommunityFrontisFinish.HARD, courtColor: CommunityCourtColor.WHITE, history: 'Fundada por la comunidad local.', inaugurationDate: '1950-05-10',
   contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com',
-  hasSchool: true, hasCourtKeeper: true, photos: [],
+  hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, photos: [],
   frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null,
   playerGroups: [{ id: 1, gender: CommunityPlayerGender.FEMALE, minAge: 18, maxAge: 59, playerCount: 24 }],
   ...overrides,
@@ -36,7 +36,7 @@ describe('community court directory', () => {
       name: 'Cancha', organizationType: CommunityCourtOrganizationType.CLUB, country: 'Argentina', province: 'Buenos Aires', locality: 'Azul', latitude: -36.77, longitude: -59.85,
       courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD,
       frontisFinish: CommunityFrontisFinish.HARD, courtColor: CommunityCourtColor.WHITE,
-      hasSchool: false, hasCourtKeeper: false,
+      hasSchool: false, hasCourtKeeper: false, currentlyInUse: true,
       playerGroups: [{ gender: CommunityPlayerGender.MIXED, minAge: 60, maxAge: 18, playerCount: 10 }],
     })).rejects.toThrow('edad mínima');
     expect(repository.save).not.toHaveBeenCalled();
@@ -54,5 +54,23 @@ describe('community court directory', () => {
     const [url, options] = fetchMock.mock.calls[0];
     expect(String(url)).toContain('countrycodes=ar');
     expect((options?.headers as Record<string, string>)['User-Agent']).toContain('CopaLeyendas');
+  });
+
+  it('lets directors replace the public court data and visibility without touching tournament courts', async () => {
+    const item = court();
+    const manager = { delete: vi.fn(), save: vi.fn(async () => item), transaction: vi.fn(async (work: (transaction: unknown) => unknown) => work(manager)) };
+    const repository = { findOne: vi.fn(async () => item), manager };
+    const service = new CourtDirectoryService(repository as never, {} as never);
+
+    const result = await service.adminUpdate(1, {
+      name: 'Central actualizado', organizationType: CommunityCourtOrganizationType.CLUB, country: 'Argentina', province: 'Buenos Aires', locality: 'Azul',
+      courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD,
+      frontisFinish: CommunityFrontisFinish.HARD, courtColor: CommunityCourtColor.WHITE,
+      hasSchool: false, hasCourtKeeper: true, currentlyInUse: false, latitude: -36.77, longitude: -59.85, active: false,
+      playerGroups: [{ gender: CommunityPlayerGender.FEMALE, minAge: 20, maxAge: 60, playerCount: 30 }],
+    });
+
+    expect(manager.delete).toHaveBeenCalledWith(CommunityCourtPlayerGroup, { courtId: 1 });
+    expect(result).toMatchObject({ name: 'Central actualizado', active: false, hasCourtKeeper: true, currentlyInUse: false, playerGroups: [{ playerCount: 30 }] });
   });
 });
