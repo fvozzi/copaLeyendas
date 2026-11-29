@@ -16,11 +16,11 @@ export class HttpExceptionLogFilter implements ExceptionFilter {
       const error = exception instanceof Error ? exception : new Error(String(exception));
       this.logger.error(`requestId=${requestId} ${request.method} ${request.originalUrl} status=${statusCode} ${error.message}`, error.stack);
     }
-    if (statusCode >= 500) {
+    if (statusCode >= 500 && !(exception instanceof HttpException)) {
       response.status(statusCode).json({ statusCode, message: 'Internal server error', requestId });
       return;
     }
-    const body = exception instanceof HttpException ? exception.getResponse() : { message: 'Request failed' };
+    const body = exception instanceof HttpException ? exception.getResponse() : { statusCode, message: 'Request failed' };
     response.status(statusCode).json(typeof body === 'string' ? { statusCode, message: body } : body);
   }
 }

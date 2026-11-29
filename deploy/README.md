@@ -55,6 +55,10 @@ Backend recomendado:
 PORT=3000
 JWT_SECRET=cambia-esto
 JWT_EXPIRES_IN=7d
+PUBLIC_SITE_URL=https://copaleyendas.com.ar
+# Recupero de contraseña. El dominio del remitente debe estar validado en Resend.
+RESEND_API_KEY=tu_api_key_de_resend
+PASSWORD_RESET_FROM_EMAIL="Copa Leyendas <acceso@copaleyendas.com.ar>"
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=copa_leyendas
