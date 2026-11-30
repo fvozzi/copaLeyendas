@@ -262,22 +262,80 @@
 
 .court-map-marker > span {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   place-items: center;
-  border: 3px solid var(--white);
+  border: 2px solid var(--white);
   border-radius: 50% 50% 50% 8px;
-  background: var(--clay);
+  background: #71807d;
   box-shadow: 0 5px 12px rgba(12, 37, 34, 0.35);
   color: var(--white);
-  font-size: 0.75rem;
   transform: rotate(-45deg);
 }
 
+.court-map-marker.is-trinquet > span { background: var(--forest); }
+.court-map-marker.is-fronton > span { background: var(--clay); }
+.court-map-marker.is-location > span { background: #246a96; }
+
+.court-map-marker svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(45deg);
+}
+
 .court-map-marker.is-selected > span {
-  width: 33px;
-  height: 33px;
+  width: 35px;
+  height: 35px;
+  border-width: 3px;
+  box-shadow: 0 0 0 3px rgba(18, 35, 40, 0.2), 0 7px 16px rgba(12, 37, 34, 0.4);
+}
+
+.court-map-marker.is-selected svg { width: 22px; height: 22px; }
+
+.court-map-legend {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(18, 35, 40, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 5px 16px rgba(12, 37, 34, 0.14);
+  color: var(--ink);
+  font: 700 0.68rem/1.2 'Sora', sans-serif;
+}
+
+.court-map-legend > div {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.court-legend-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 7px;
   background: var(--forest);
+  color: var(--white);
+}
+
+.court-legend-icon.is-fronton { background: var(--clay); }
+
+.court-legend-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .community-court-grid {

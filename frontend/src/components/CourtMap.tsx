@@ -6,8 +6,8 @@ import type { CommunityCourt } from '../types';
 import { communityCourtTypeLabels } from '../lib/court-directory';
 
 const southAmericaCenter: LatLngExpression = [-22, -59];
-const courtIcon = L.divIcon({ className: 'court-map-marker', html: '<span aria-hidden="true">●</span>', iconSize: [30, 38], iconAnchor: [15, 35], popupAnchor: [0, -34] });
-const selectedIcon = L.divIcon({ className: 'court-map-marker is-selected', html: '<span aria-hidden="true">●</span>', iconSize: [34, 42], iconAnchor: [17, 39], popupAnchor: [0, -38] });
+const iconCache = new Map<string, L.DivIcon>();
+const locationIcon = markerIcon('LOCATION', true);
 
 interface CourtMapProps {
   courts?: CommunityCourt[];
@@ -24,11 +24,51 @@ export function CourtMap({ courts = [], position = null, selectedCourtId = null,
     <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
     {onPositionChange && <MapClick onChange={onPositionChange} />}
     <MapFocus position={focus} />
-    {position && <Marker position={[position.latitude, position.longitude]} icon={selectedIcon}><Popup>Ubicación seleccionada</Popup></Marker>}
-    {courts.map((court) => <Marker key={court.id} position={[court.latitude, court.longitude]} icon={court.id === selectedCourtId ? selectedIcon : courtIcon} eventHandlers={{ click: () => onCourtSelect?.(court) }}>
+    {courts.length > 0 && <MapLegend />}
+    {position && <Marker position={[position.latitude, position.longitude]} icon={locationIcon}><Popup>Ubicación seleccionada</Popup></Marker>}
+    {courts.map((court) => <Marker key={court.id} position={[court.latitude, court.longitude]} icon={markerIcon(court.courtType, court.id === selectedCourtId)} eventHandlers={{ click: () => onCourtSelect?.(court) }}>
       <Popup><strong>{court.name}</strong><br />{court.courtType ? communityCourtTypeLabels[court.courtType] : 'Tipo sin informar'}<br />{court.locality}, {court.province}<br />{court.totalPlayers} jugadores/as registrados</Popup>
     </Marker>)}
   </MapContainer>;
+}
+
+function MapLegend() {
+  const map = useMap();
+  useEffect(() => {
+    const legend = new L.Control({ position: 'topright' });
+    legend.onAdd = () => {
+      const container = L.DomUtil.create('div', 'court-map-legend');
+      container.innerHTML = `<div><span class="court-legend-icon is-trinquet">${markerDrawing('TRINQUET')}</span>Trinquete</div><div><span class="court-legend-icon is-fronton">${markerDrawing('FRONTON')}</span>Frontón</div>`;
+      L.DomEvent.disableClickPropagation(container);
+      return container;
+    };
+    legend.addTo(map);
+    return () => { legend.remove(); };
+  }, [map]);
+  return null;
+}
+
+function markerIcon(type: CommunityCourt['courtType'] | 'LOCATION', selected: boolean) {
+  const normalizedType = type ?? 'UNKNOWN';
+  const key = `${normalizedType}-${selected ? 'selected' : 'default'}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
+  const icon = L.divIcon({
+    className: `court-map-marker is-${normalizedType.toLocaleLowerCase('en')}${selected ? ' is-selected' : ''}`,
+    html: `<span aria-hidden="true">${markerDrawing(normalizedType)}</span>`,
+    iconSize: selected ? [38, 46] : [32, 40],
+    iconAnchor: selected ? [19, 43] : [16, 37],
+    popupAnchor: selected ? [0, -42] : [0, -36],
+  });
+  iconCache.set(key, icon);
+  return icon;
+}
+
+function markerDrawing(type: NonNullable<CommunityCourt['courtType']> | 'LOCATION' | 'UNKNOWN') {
+  if (type === 'TRINQUET') return '<svg viewBox="0 0 24 24" focusable="false"><path d="M7 5h10v8H7zM7 5 3.5 8.5v10L7 13m10-8 3.5 3.5v10L17 13M3.5 18.5h17M7 13h10"/></svg>';
+  if (type === 'FRONTON') return '<svg viewBox="0 0 24 24" focusable="false"><path d="M5 5h13v9H5zM5 5 2.5 8v11M5 14l-2.5 5h16M5 9h13"/><circle cx="11" cy="17" r="1.2"/></svg>';
+  if (type === 'LOCATION') return '<svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 4v3m0 10v3M4 12h3m10 0h3"/></svg>';
+  return '<svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="3"/></svg>';
 }
 
 function MapClick({ onChange }: { onChange: (position: { latitude: number; longitude: number }) => void }) {
