@@ -189,6 +189,29 @@
   font-size: 0.82rem;
 }
 
+.court-directory-result-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.court-directory-result-tools label {
+  display: grid;
+  width: min(100%, 340px);
+  gap: 0.35rem;
+  color: var(--forest);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.court-directory-result-tools select {
+  min-height: 46px;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--ink);
+}
+
 .court-directory-active-filters {
   display: flex;
   flex-wrap: wrap;
@@ -402,6 +425,11 @@
   color: var(--ink-soft);
 }
 
+.community-court-card .community-court-institution {
+  color: var(--forest);
+  font-weight: 700;
+}
+
 .community-court-measures {
   display: flex;
   flex-wrap: wrap;
@@ -500,6 +528,49 @@
 .court-submission-form {
   display: grid;
   gap: 1rem;
+}
+
+.court-form-error-summary {
+  padding: 1rem 1.1rem;
+  border: 2px solid #a63d23;
+  border-radius: 12px;
+  background: #fff3ef;
+  color: #792b19;
+  box-shadow: 0 10px 30px rgba(121, 43, 25, 0.12);
+}
+
+.court-form-error-summary strong {
+  display: block;
+  font-size: 1.1rem;
+}
+
+.court-form-error-summary p,
+.court-form-error-summary ul {
+  margin: 0.45rem 0 0;
+}
+
+.court-form-error-summary > span {
+  display: block;
+  margin-top: 0.7rem;
+  font-weight: 800;
+}
+
+.court-form-error-summary ul {
+  padding-left: 1.25rem;
+}
+
+.court-submission-form.has-validation-errors input:invalid,
+.court-submission-form.has-validation-errors select:invalid,
+.court-submission-form.has-validation-errors textarea:invalid {
+  border: 2px solid #a63d23;
+  background: #fff7f4;
+  box-shadow: 0 0 0 3px rgba(166, 61, 35, 0.1);
+}
+
+.court-form-section-error {
+  border: 2px solid #a63d23;
+  background: #fffaf8;
+  box-shadow: 0 0 0 3px rgba(166, 61, 35, 0.08);
 }
 
 .court-photo-picker {
@@ -724,6 +795,7 @@
   .court-map { height: 62vh; min-height: 420px; border-radius: 10px; }
   .court-picker-map { height: 52vh; min-height: 360px; }
   .court-directory-summary span + strong { margin-left: 0; }
+  .court-directory-result-tools label { width: 100%; }
   .court-location-actions > button,
   .court-form-submit > button,
   .court-form-submit > a { width: 100%; }

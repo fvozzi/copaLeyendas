@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { CourtMap } from '../components/CourtMap';
 import { createPublicCourt, getAdminCommunityCourt, resolveApiAssetUrl, searchCommunityCourtLocation, updateAdminCommunityCourt } from '../lib/api';
-import { communityCourtOrganizationLabels, communityCourtTypeLabels, courtColorLabels, frontisFinishLabels, frontonBackLabels, frontonTamburLabels, frontonWallLabels, shareMaterialLabels, southAmericanCountries } from '../lib/court-directory';
+import { communityCourtInstitutionNameLabels, communityCourtOrganizationLabels, communityCourtTypeLabels, courtColorLabels, frontisFinishLabels, frontonBackLabels, frontonTamburLabels, frontonWallLabels, shareMaterialLabels, southAmericanCountries } from '../lib/court-directory';
 import { useAuth } from '../lib/auth';
 import type { AdminCommunityCourt, CommunityCourt, CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonBackType, FrontonTambur, FrontonWallOrientation, TrinquetShareMaterial } from '../types';
 
@@ -14,13 +14,19 @@ const playerAgeBands = [
 ] as const;
 const emptyPlayerCounts = (): Record<SimplePlayerGender, string[]> => ({ MALE: ['', '', ''], FEMALE: ['', '', ''] });
 const emptyCourtForm = () => ({
-  name: '', organizationType: 'CLUB' as CommunityCourtOrganizationType, country: 'Argentina', province: '', locality: '', address: '', lengthMeters: '', widthMeters: '',
+  name: '', organizationType: 'CLUB' as CommunityCourtOrganizationType, institutionName: '', country: 'Argentina', province: '', locality: '', address: '', lengthMeters: '', widthMeters: '',
   frontisFinish: 'TRADITIONAL' as CommunityFrontisFinish, courtColor: 'WHITE' as CommunityCourtColor, history: '', inaugurationDate: '',
   contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', hasSchool: false, hasCourtKeeper: false, currentlyInUse: true,
   courtType: 'TRINQUET' as CommunityCourtType, trinquetShareMaterial: 'WOOD' as TrinquetShareMaterial, trinquetShareMaterialOther: '',
   frontonWallOrientation: 'LEFT_LONG' as FrontonWallOrientation, frontonTambur: 'NONE' as FrontonTambur, frontonHasCacerola: false,
   frontonBackType: 'REBOUND' as FrontonBackType, frontonReboundMaterial: '',
 });
+
+const validationFieldLabels: Record<string, string> = {
+  name: 'Nombre de la cancha', institutionName: 'Nombre de la institución', country: 'País', province: 'Provincia / departamento / estado', locality: 'Localidad',
+  contactEmail: 'Correo electrónico', contactUrl: 'Web o red social', lengthMeters: 'Largo en metros', widthMeters: 'Ancho en metros',
+  trinquetShareMaterialOther: 'Otro material del share', frontonReboundMaterial: 'Material del rebote',
+};
 
 export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = {}) {
   const [form, setForm] = useState(emptyCourtForm);
@@ -30,10 +36,13 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [validationFields, setValidationFields] = useState<string[]>([]);
+  const [invalidSections, setInvalidSections] = useState<string[]>([]);
   const [created, setCreated] = useState<CommunityCourt | null>(null);
   const [active, setActive] = useState(true);
   const [existingPhotos, setExistingPhotos] = useState<CommunityCourt['photos']>([]);
   const [loadingCourt, setLoadingCourt] = useState(Boolean(editCourtId));
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
   const photoPreviews = useMemo(() => photos.map((file) => ({ file, url: URL.createObjectURL(file) })), [photos]);
 
   useEffect(() => () => photoPreviews.forEach(({ url }) => URL.revokeObjectURL(url)), [photoPreviews]);
@@ -47,9 +56,10 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
   }, [editCourtId]);
 
   const change = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }));
-  const changePlayerCount = (gender: SimplePlayerGender, bandIndex: number, value: string) => setPlayerCounts((current) => ({
-    ...current, [gender]: current[gender].map((count, index) => index === bandIndex ? value : count),
-  }));
+  const changePlayerCount = (gender: SimplePlayerGender, bandIndex: number, value: string) => {
+    setPlayerCounts((current) => ({ ...current, [gender]: current[gender].map((count, index) => index === bandIndex ? value : count) }));
+    setInvalidSections((current) => current.filter((section) => section !== 'players'));
+  };
   const choosePhotos = (files: FileList | null) => {
     const selected = Array.from(files ?? []);
     if (selected.length > 6) { setError('Podés agregar hasta 6 fotos de la cancha.'); return; }
@@ -66,6 +76,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
       const countryCode = southAmericanCountries.find((country) => country.name === form.country)?.code;
       const result = await searchCommunityCourtLocation({ query, countryCode });
       setPosition({ latitude: result.latitude, longitude: result.longitude });
+      setInvalidSections((current) => current.filter((section) => section !== 'location'));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo ubicar la cancha.'); }
     finally { setLocating(false); }
   };
@@ -74,25 +85,39 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
     if (!navigator.geolocation) { setError('Este dispositivo no permite obtener la ubicación.'); return; }
     setLocating(true); setError(null);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { setPosition({ latitude: roundCoordinate(coords.latitude), longitude: roundCoordinate(coords.longitude) }); setLocating(false); },
+      ({ coords }) => { setPosition({ latitude: roundCoordinate(coords.latitude), longitude: roundCoordinate(coords.longitude) }); setInvalidSections((current) => current.filter((section) => section !== 'location')); setLocating(false); },
       () => { setError('No pudimos obtener tu ubicación. Podés marcarla manualmente en el mapa.'); setLocating(false); },
       { enableHighAccuracy: true, timeout: 12_000 },
     );
   };
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault(); setError(null);
-    if (!position) { setError('Ubicá la cancha en el mapa antes de enviarla.'); return; }
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setError(null); setValidationFields([]); setInvalidSections([]);
+    const formElement = event.currentTarget;
     const enteredCounts = playerAgeBands.flatMap((band, bandIndex) => (['MALE', 'FEMALE'] as const).map((gender) => ({
       gender, minAge: band.minAge, maxAge: band.maxAge, playerCount: Number(playerCounts[gender][bandIndex]), rawValue: playerCounts[gender][bandIndex],
     })));
-    if (enteredCounts.some((group) => group.rawValue !== '' && (!Number.isInteger(group.playerCount) || group.playerCount < 0 || group.playerCount > 100_000))) { setError('Las cantidades deben ser números enteros entre 0 y 100.000.'); return; }
     const parsedGroups = enteredCounts.filter((group) => group.playerCount > 0).map(({ gender, minAge, maxAge, playerCount }) => ({ gender, minAge, maxAge, playerCount }));
-    if (parsedGroups.length === 0) { setError('Indicá al menos una cantidad de hombres o mujeres.'); return; }
+    const invalidControls = Array.from(formElement.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')).filter((control) => !control.validity.valid);
+    const fieldLabels = invalidControls.map((control) => control.name === 'institutionName' ? communityCourtInstitutionNameLabels[form.organizationType] : validationFieldLabels[control.name] ?? control.getAttribute('aria-label') ?? 'Campo obligatorio');
+    const sectionErrors: string[] = [];
+    if (!position) { fieldLabels.push('Ubicación exacta en el mapa'); sectionErrors.push('location'); }
+    if (parsedGroups.length === 0) { fieldLabels.push('Cantidad de jugadores/as'); sectionErrors.push('players'); }
+    if (invalidControls.length || sectionErrors.length) {
+      setValidationFields([...new Set(fieldLabels)]); setInvalidSections(sectionErrors);
+      setError('La cancha todavía no fue guardada. Revisá los campos señalados y volvé a presionar Guardar.');
+      window.requestAnimationFrame(() => {
+        const firstInvalid = invalidControls[0];
+        if (firstInvalid) { firstInvalid.focus(); firstInvalid.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); }
+        else { errorSummaryRef.current?.focus(); errorSummaryRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); }
+      });
+      return;
+    }
+    if (!position) return;
     setSaving(true);
     try {
       const payload = {
-        name: form.name.trim(), organizationType: form.organizationType, country: form.country, province: form.province.trim(), locality: form.locality.trim(), address: form.address.trim() || null,
+        name: form.name.trim(), organizationType: form.organizationType, institutionName: form.institutionName.trim(), country: form.country, province: form.province.trim(), locality: form.locality.trim(), address: form.address.trim() || null,
         courtType: form.courtType,
         frontisFinish: form.frontisFinish,
         courtColor: form.courtColor,
@@ -127,39 +152,43 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
 
   return <section className="content-band court-submission-page">
     <header className="court-submission-heading"><div><p className="eyebrow">Directorio comunitario</p><h1>{editCourtId ? 'Editar cancha' : 'Sumá tu cancha al mapa'}</h1><p>Completá los datos y marcá la ubicación exacta. Las medidas son opcionales.</p></div><Link to={editCourtId ? '/app/directorio-canchas' : '/canchas'} className="inline-link">← {editCourtId ? 'Volver al directorio' : 'Volver al mapa'}</Link></header>
-    <form className="court-submission-form" onSubmit={submit}>
-      {error && <div className="inline-state court-form-wide" role="alert">{error}</div>}
+    <form className={`court-submission-form${validationFields.length || invalidSections.length ? ' has-validation-errors' : ''}`} onSubmit={submit} noValidate>
+      {error && <div className="court-form-error-summary court-form-wide" role="alert" tabIndex={-1} ref={errorSummaryRef}>
+        <strong>No pudimos guardar la cancha</strong><p>{error}</p>
+        {validationFields.length > 0 && <><span>Falta revisar:</span><ul>{validationFields.map((field) => <li key={field}>{field}</li>)}</ul></>}
+      </div>}
       <section className="court-form-card"><div className="section-heading"><div><p className="eyebrow">1 · Identificación</p><h2>Datos de la cancha</h2></div></div>
-        <div className="court-form-grid"><label>Nombre<input value={form.name} onChange={(event) => change('name', event.target.value)} minLength={2} maxLength={140} required /></label>
-          <label>Tipo de institución<select value={form.organizationType} onChange={(event) => change('organizationType', event.target.value)}>{Object.entries(communityCourtOrganizationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <div className="court-form-grid"><label>Nombre de la cancha<input name="name" value={form.name} onChange={(event) => change('name', event.target.value)} minLength={2} maxLength={140} pattern=".*\S.*" required /></label>
+          <label>Tipo de institución<select name="organizationType" value={form.organizationType} onChange={(event) => change('organizationType', event.target.value)}>{Object.entries(communityCourtOrganizationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>{communityCourtInstitutionNameLabels[form.organizationType]}<input name="institutionName" value={form.institutionName} onChange={(event) => change('institutionName', event.target.value)} minLength={2} maxLength={160} pattern=".*\S.*" required /></label>
           <label>Tipo de cancha<select value={form.courtType} onChange={(event) => change('courtType', event.target.value)}>{Object.entries(communityCourtTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label>País<select value={form.country} onChange={(event) => change('country', event.target.value)} required>{southAmericanCountries.map((country) => <option key={country.code}>{country.name}</option>)}</select></label>
-          <label>Provincia / departamento / estado<input value={form.province} onChange={(event) => change('province', event.target.value)} required /></label>
-          <label>Localidad<input value={form.locality} onChange={(event) => change('locality', event.target.value)} required /></label>
+          <label>País<select name="country" value={form.country} onChange={(event) => change('country', event.target.value)} required>{southAmericanCountries.map((country) => <option key={country.code}>{country.name}</option>)}</select></label>
+          <label>Provincia / departamento / estado<input name="province" value={form.province} onChange={(event) => change('province', event.target.value)} minLength={2} maxLength={120} pattern=".*\S.*" required /></label>
+          <label>Localidad<input name="locality" value={form.locality} onChange={(event) => change('locality', event.target.value)} minLength={2} maxLength={120} pattern=".*\S.*" required /></label>
           <label>Dirección o referencia <span>(opcional)</span><input value={form.address} onChange={(event) => change('address', event.target.value)} /></label>
           <label>Tipo de frontis<select value={form.frontisFinish} onChange={(event) => change('frontisFinish', event.target.value)}>{Object.entries(frontisFinishLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>Color<select value={form.courtColor} onChange={(event) => change('courtColor', event.target.value)}>{Object.entries(courtColorLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>Fecha de inauguración <span>(opcional)</span><input type="date" value={form.inaugurationDate} onChange={(event) => change('inaugurationDate', event.target.value)} /></label>
           <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.hasSchool} onChange={(event) => setForm((current) => ({ ...current, hasSchool: event.target.checked }))} /><span>Cuenta con escuelita</span></label>
-          <label>Largo en metros <span>(opcional)</span><input type="number" min="1" max="200" step="0.01" value={form.lengthMeters} onChange={(event) => change('lengthMeters', event.target.value)} /></label>
-          <label>Ancho en metros <span>(opcional)</span><input type="number" min="1" max="200" step="0.01" value={form.widthMeters} onChange={(event) => change('widthMeters', event.target.value)} /></label>
+          <label>Largo en metros <span>(opcional)</span><input name="lengthMeters" type="number" min="1" max="200" step="0.01" value={form.lengthMeters} onChange={(event) => change('lengthMeters', event.target.value)} /></label>
+          <label>Ancho en metros <span>(opcional)</span><input name="widthMeters" type="number" min="1" max="200" step="0.01" value={form.widthMeters} onChange={(event) => change('widthMeters', event.target.value)} /></label>
           <label className="court-form-wide">Historia de la cancha <span>(opcional)</span><textarea rows={5} maxLength={3000} value={form.history} onChange={(event) => change('history', event.target.value)} placeholder="Contanos cuándo nació, quiénes la impulsaron o algún hecho importante de su historia." /></label>
           <fieldset className="court-contact-fields court-form-wide"><legend>Datos de contacto <span>(opcionales y públicos)</span></legend>
             <label>Nombre o institución<input maxLength={120} value={form.contactName} onChange={(event) => change('contactName', event.target.value)} /></label>
             <label>Teléfono / WhatsApp<input type="tel" maxLength={40} value={form.contactPhone} onChange={(event) => change('contactPhone', event.target.value)} placeholder="Ej. +54 9 11 1234-5678" /></label>
-            <label>Correo electrónico<input type="email" maxLength={160} value={form.contactEmail} onChange={(event) => change('contactEmail', event.target.value)} /></label>
-            <label>Web o red social<input type="url" maxLength={300} value={form.contactUrl} onChange={(event) => change('contactUrl', event.target.value)} placeholder="https://..." /></label>
+            <label>Correo electrónico<input name="contactEmail" type="email" maxLength={160} value={form.contactEmail} onChange={(event) => change('contactEmail', event.target.value)} /></label>
+            <label>Web o red social<input name="contactUrl" type="url" maxLength={300} value={form.contactUrl} onChange={(event) => change('contactUrl', event.target.value)} placeholder="https://..." /></label>
             <label className="checkbox-row court-feature-checkbox court-contact-keeper"><input type="checkbox" checked={form.hasCourtKeeper} onChange={(event) => setForm((current) => ({ ...current, hasCourtKeeper: event.target.checked }))} /><span>Tiene canchero</span></label>
           </fieldset>
           {form.courtType === 'TRINQUET' ? <>
             <label>Material del share<select value={form.trinquetShareMaterial} onChange={(event) => change('trinquetShareMaterial', event.target.value)}>{Object.entries(shareMaterialLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            {form.trinquetShareMaterial === 'OTHER' && <label>Otro material del share<input value={form.trinquetShareMaterialOther} onChange={(event) => change('trinquetShareMaterialOther', event.target.value)} minLength={2} maxLength={100} required /></label>}
+            {form.trinquetShareMaterial === 'OTHER' && <label>Otro material del share<input name="trinquetShareMaterialOther" value={form.trinquetShareMaterialOther} onChange={(event) => change('trinquetShareMaterialOther', event.target.value)} minLength={2} maxLength={100} required /></label>}
           </> : <>
             <label className="court-form-wide">Orientación de las paredes<select value={form.frontonWallOrientation} onChange={(event) => change('frontonWallOrientation', event.target.value)}>{Object.entries(frontonWallLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label>Tambur<select value={form.frontonTambur} onChange={(event) => change('frontonTambur', event.target.value)}>{Object.entries(frontonTamburLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.frontonHasCacerola} onChange={(event) => setForm((current) => ({ ...current, frontonHasCacerola: event.target.checked }))} /><span>Tiene cacerola</span></label>
             <label>Fondo<select value={form.frontonBackType} onChange={(event) => change('frontonBackType', event.target.value)}>{Object.entries(frontonBackLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            {form.frontonBackType === 'REBOUND' && <label>Material del rebote<input value={form.frontonReboundMaterial} onChange={(event) => change('frontonReboundMaterial', event.target.value)} minLength={2} maxLength={100} placeholder="Ej. material, madera, chapa" required /></label>}
+            {form.frontonBackType === 'REBOUND' && <label>Material del rebote<input name="frontonReboundMaterial" value={form.frontonReboundMaterial} onChange={(event) => change('frontonReboundMaterial', event.target.value)} minLength={2} maxLength={100} placeholder="Ej. material, madera, chapa" required /></label>}
           </>}
         </div>
       </section>
@@ -170,12 +199,12 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
         {photoPreviews.length > 0 && <div className="court-photo-previews">{photoPreviews.map(({ file, url }, index) => <figure key={`${file.name}-${file.lastModified}`}><img src={url} alt={`Vista previa ${index + 1} de la cancha`} /><figcaption><span>{file.name}</span><button type="button" className="danger-link" onClick={() => setPhotos((current) => current.filter((_, photoIndex) => photoIndex !== index))}>Quitar</button></figcaption></figure>)}</div>}
       </section>
 
-      <section className="court-form-card"><div className="section-heading"><div><p className="eyebrow">3 · Ubicación</p><h2>Marcá el punto exacto</h2><p>Buscá la localidad y después tocá el lugar preciso dentro del mapa.</p></div></div>
+      <section className={`court-form-card${invalidSections.includes('location') ? ' court-form-section-error' : ''}`}><div className="section-heading"><div><p className="eyebrow">3 · Ubicación</p><h2>Marcá el punto exacto</h2><p>Buscá la localidad y después tocá el lugar preciso dentro del mapa.</p></div></div>
         <div className="court-location-actions"><button type="button" className="secondary-button" onClick={() => void searchLocation()} disabled={locating}>{locating ? 'Buscando...' : 'Buscar localidad'}</button><button type="button" className="secondary-button" onClick={useMyLocation} disabled={locating}>Usar mi ubicación</button>{position && <span>{position.latitude.toFixed(6)}, {position.longitude.toFixed(6)}</span>}<small>Búsqueda y mapa provistos por OpenStreetMap.</small></div>
-        <CourtMap position={position} onPositionChange={setPosition} className="court-picker-map" />
+        <CourtMap position={position} onPositionChange={(nextPosition) => { setPosition(nextPosition); setInvalidSections((current) => current.filter((section) => section !== 'location')); }} className="court-picker-map" />
       </section>
 
-      <section className="court-form-card"><div className="section-heading"><div><p className="eyebrow">4 · Comunidad</p><h2>Cantidad de jugadores/as</h2><p>Completá solamente los casilleros que correspondan. Podés dejar el resto vacío o en cero.</p></div></div>
+      <section className={`court-form-card${invalidSections.includes('players') ? ' court-form-section-error' : ''}`}><div className="section-heading"><div><p className="eyebrow">4 · Comunidad</p><h2>Cantidad de jugadores/as</h2><p>Completá solamente los casilleros que correspondan. Podés dejar el resto vacío o en cero.</p></div></div>
         <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.currentlyInUse} onChange={(event) => setForm((current) => ({ ...current, currentlyInUse: event.target.checked }))} /><span>Cancha actualmente en uso</span></label>
         <div className="court-player-matrix"><table><thead><tr><th scope="col">Edad</th><th scope="col">Hombres</th><th scope="col">Mujeres</th></tr></thead><tbody>{playerAgeBands.map((band, bandIndex) => <tr key={band.label}><th scope="row">{band.label}</th>{(['MALE', 'FEMALE'] as const).map((gender) => <td key={gender}><input aria-label={`${gender === 'MALE' ? 'Hombres' : 'Mujeres'}, ${band.label.toLocaleLowerCase('es')}`} type="number" inputMode="numeric" min="0" max="100000" step="1" placeholder="0" value={playerCounts[gender][bandIndex]} onChange={(event) => changePlayerCount(gender, bandIndex, event.target.value)} /></td>)}</tr>)}</tbody></table></div>
       </section>
@@ -194,7 +223,7 @@ export function AdminCommunityCourtEditorPage() {
 
 function formFromCourt(court: AdminCommunityCourt) {
   return {
-    name: court.name, organizationType: court.organizationType ?? 'OTHER', country: court.country, province: court.province, locality: court.locality,
+    name: court.name, organizationType: court.organizationType ?? 'OTHER', institutionName: court.institutionName ?? court.name, country: court.country, province: court.province, locality: court.locality,
     address: court.address ?? '', lengthMeters: court.lengthMeters === null ? '' : String(court.lengthMeters), widthMeters: court.widthMeters === null ? '' : String(court.widthMeters),
     frontisFinish: court.frontisFinish ?? 'TRADITIONAL', courtColor: court.courtColor ?? 'WHITE', history: court.history ?? '', inaugurationDate: court.inaugurationDate ?? '',
     contactName: court.contactName ?? '', contactPhone: court.contactPhone ?? '', contactEmail: court.contactEmail ?? '', contactUrl: court.contactUrl ?? '',

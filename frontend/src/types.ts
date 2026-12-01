@@ -88,6 +88,7 @@ export interface CommunityCourt {
   id: number;
   name: string;
   organizationType: CommunityCourtOrganizationType | null;
+  institutionName: string;
   country: string;
   province: string;
   locality: string;

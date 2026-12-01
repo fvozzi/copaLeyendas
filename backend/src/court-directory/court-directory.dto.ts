@@ -11,11 +11,12 @@ export class CommunityCourtPlayerGroupDto {
 }
 
 export class CreateCommunityCourtDto {
-  @IsString() @MinLength(2) @MaxLength(140) name: string;
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @MinLength(2) @MaxLength(140) name: string;
   @IsEnum(CommunityCourtOrganizationType) organizationType: CommunityCourtOrganizationType;
-  @IsString() @MinLength(2) @MaxLength(80) country: string;
-  @IsString() @MinLength(2) @MaxLength(120) province: string;
-  @IsString() @MinLength(2) @MaxLength(120) locality: string;
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @MinLength(2) @MaxLength(160) institutionName: string;
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @MinLength(2) @MaxLength(80) country: string;
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @MinLength(2) @MaxLength(120) province: string;
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @MinLength(2) @MaxLength(120) locality: string;
   @IsOptional() @IsString() @MaxLength(220) address?: string;
   @IsEnum(CommunityCourtType) courtType: CommunityCourtType;
   @ValidateIf((dto: CreateCommunityCourtDto) => dto.courtType === CommunityCourtType.TRINQUET) @IsEnum(TrinquetShareMaterial) trinquetShareMaterial?: TrinquetShareMaterial;

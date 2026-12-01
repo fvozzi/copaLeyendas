@@ -24,6 +24,7 @@ export class CommunityCourt {
   @PrimaryGeneratedColumn() id: number;
   @Column({ type: 'varchar', length: 140 }) name: string;
   @Column({ type: 'varchar', length: 32, nullable: true }) organizationType: CommunityCourtOrganizationType | null;
+  @Column({ type: 'varchar', length: 160 }) institutionName: string;
   @Column({ type: 'varchar', length: 80 }) country: string;
   @Column({ type: 'varchar', length: 120 }) province: string;
   @Column({ type: 'varchar', length: 120 }) locality: string;

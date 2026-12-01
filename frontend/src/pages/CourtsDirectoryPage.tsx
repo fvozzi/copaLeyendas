@@ -5,6 +5,8 @@ import { getPublicCourts, resolveApiAssetUrl } from '../lib/api';
 import { ageRangeLabel, communityCourtOrganizationLabels, communityCourtTypeLabels, communityGenderLabels, courtFeatureLabels, southAmericanCountries } from '../lib/court-directory';
 import type { CommunityCourt, CommunityCourtType, CommunityPlayerGender } from '../types';
 
+export type CommunityCourtSort = 'DEFAULT' | 'NAME' | 'LOCALITY' | 'DISTANCE' | 'PLAYERS' | 'OLDEST' | 'NEWEST';
+
 export function CourtsDirectoryPage() {
   const [courts, setCourts] = useState<CommunityCourt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,6 +23,7 @@ export function CourtsDirectoryPage() {
   const [userPosition, setUserPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<CommunityCourtSort>('DEFAULT');
   const [selectedCourtId, setSelectedCourtId] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(() => !isMobileViewport());
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
@@ -41,29 +44,31 @@ export function CourtsDirectoryPage() {
     search, country, courtType, gender, age: age === '' ? undefined : Number(age), currentlyInUse, hasSchool, hasPhotos, hasContact,
   }), [courts, search, country, courtType, gender, age, currentlyInUse, hasSchool, hasPhotos, hasContact]);
   const distances = useMemo(() => new Map(courts.map((court) => [court.id, userPosition ? distanceInKilometers(userPosition, court) : null])), [courts, userPosition]);
-  const visible = useMemo(() => userPosition
-    ? [...filtered].sort((left, right) => (distances.get(left.id) ?? Infinity) - (distances.get(right.id) ?? Infinity))
-    : filtered, [filtered, distances, userPosition]);
+  const visible = useMemo(() => sortCommunityCourts(filtered, sortBy, distances), [filtered, sortBy, distances]);
   const stats = useMemo(() => calculateDirectoryStats(courts), [courts]);
   const totalPlayers = visible.reduce((total, court) => total + court.totalPlayers, 0);
-  const activeFilterCount = [search, country, courtType, gender, age, currentlyInUse, hasSchool, hasPhotos, hasContact, userPosition].filter(Boolean).length;
+  const activeFilterCount = [search, country, courtType, gender, age, currentlyInUse, hasSchool, hasPhotos, hasContact].filter(Boolean).length;
   const selectCourt = (court: CommunityCourt) => {
     setSelectedCourtId(court.id); setMobileView('map');
     window.setTimeout(() => document.getElementById('court-directory-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   };
   const locate = () => {
-    if (userPosition) { setUserPosition(null); setLocationError(null); return; }
+    if (userPosition) { setSortBy(sortBy === 'DISTANCE' ? 'DEFAULT' : 'DISTANCE'); setLocationError(null); return; }
     if (!navigator.geolocation) { setLocationError('Tu navegador no permite obtener la ubicación.'); return; }
     setLocating(true); setLocationError(null);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { setUserPosition({ latitude: coords.latitude, longitude: coords.longitude }); setLocating(false); },
-      () => { setLocationError('No pudimos obtener tu ubicación. Revisá el permiso del navegador.'); setLocating(false); },
+      ({ coords }) => { setUserPosition({ latitude: coords.latitude, longitude: coords.longitude }); setSortBy('DISTANCE'); setLocating(false); },
+      () => { setLocationError('No pudimos obtener tu ubicación. Revisá el permiso del navegador.'); setSortBy('DEFAULT'); setLocating(false); },
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 300_000 },
     );
   };
+  const changeSort = (nextSort: CommunityCourtSort) => {
+    if (nextSort === 'DISTANCE' && !userPosition) { locate(); return; }
+    setSortBy(nextSort); setLocationError(null);
+  };
   const clearFilters = () => {
     setSearch(''); setCountry(''); setCourtType(''); setGender(''); setAge(''); setCurrentlyInUse(false); setHasSchool(false);
-    setHasPhotos(false); setHasContact(false); setUserPosition(null); setLocationError(null);
+    setHasPhotos(false); setHasContact(false); setUserPosition(null); setSortBy('DEFAULT'); setLocationError(null);
   };
   const activeFilters = [
     search && { label: `Búsqueda: ${search}`, clear: () => setSearch('') },
@@ -75,7 +80,6 @@ export function CourtsDirectoryPage() {
     hasSchool && { label: 'Con escuelita', clear: () => setHasSchool(false) },
     hasPhotos && { label: 'Con fotos', clear: () => setHasPhotos(false) },
     hasContact && { label: 'Con contacto', clear: () => setHasContact(false) },
-    userPosition && { label: 'Por distancia', clear: () => setUserPosition(null) },
   ].filter(Boolean) as { label: string; clear: () => void }[];
 
   return <section className="content-band court-directory-page">
@@ -99,7 +103,7 @@ export function CourtsDirectoryPage() {
         </button>
       </div>
       <div className="court-directory-quick-filters" aria-label="Filtros rápidos">
-        <button type="button" className={userPosition ? 'is-active' : ''} aria-pressed={Boolean(userPosition)} onClick={locate} disabled={locating}>{locating ? 'Ubicando...' : 'Cerca mío'}</button>
+        <button type="button" className={sortBy === 'DISTANCE' ? 'is-active' : ''} aria-pressed={sortBy === 'DISTANCE'} onClick={locate} disabled={locating}>{locating ? 'Ubicando...' : 'Cerca mío'}</button>
         <button type="button" className={currentlyInUse ? 'is-active' : ''} aria-pressed={currentlyInUse} onClick={() => setCurrentlyInUse((current) => !current)}>En uso</button>
         <button type="button" className={hasSchool ? 'is-active' : ''} aria-pressed={hasSchool} onClick={() => setHasSchool((current) => !current)}>Con escuelita</button>
         <button type="button" className={hasPhotos ? 'is-active' : ''} aria-pressed={hasPhotos} onClick={() => setHasPhotos((current) => !current)}>Con fotos</button>
@@ -116,13 +120,14 @@ export function CourtsDirectoryPage() {
 
     {activeFilters.length > 0 && <div className="court-directory-active-filters"><span>Filtros activos</span>{activeFilters.map((filter) => <button type="button" key={filter.label} onClick={filter.clear}>{filter.label}<span aria-hidden="true">×</span></button>)}<button type="button" className="clear-all" onClick={clearFilters}>Limpiar todo</button></div>}
     <div className="court-directory-summary"><strong>{visible.length}</strong><span>{visible.length === 1 ? 'cancha encontrada' : 'canchas encontradas'}</span><strong>{totalPlayers}</strong><span>jugadores/as registrados</span></div>
+    {(activeFilterCount > 0 || sortBy !== 'DEFAULT') && <div className="court-directory-result-tools"><label>Ordenar resultados<select value={sortBy} onChange={(event) => changeSort(event.target.value as CommunityCourtSort)}><option value="DEFAULT">Orden predeterminado</option><option value="NAME">Nombre (A–Z)</option><option value="LOCALITY">Localidad (A–Z)</option><option value="DISTANCE">Distancia a mi ubicación</option><option value="PLAYERS">Más jugadores/as</option><option value="OLDEST">Inauguración más antigua</option><option value="NEWEST">Inauguración más reciente</option></select></label></div>}
     {error && <div className="inline-state" role="alert">{error}</div>}
     <div className="court-directory-view-toggle" aria-label="Vista de resultados"><button type="button" aria-pressed={mobileView === 'map'} className={mobileView === 'map' ? 'is-active' : ''} onClick={() => setMobileView('map')}>Mapa</button><button type="button" aria-pressed={mobileView === 'list'} className={mobileView === 'list' ? 'is-active' : ''} onClick={() => setMobileView('list')}>Listado</button></div>
     {loading ? <div className="inline-state">Cargando mapa de canchas...</div> : !visible.length ? <div className="edition-empty"><p className="eyebrow">Sin coincidencias</p><h2>No encontramos canchas con esos filtros</h2><p>Probá otra búsqueda o sumá una cancha que todavía no figure.</p><button type="button" className="secondary-button" onClick={clearFilters}>Limpiar filtros</button><Link to="/canchas/nueva" className="primary-button">Agregar cancha</Link></div> : <>
       <div id="court-directory-map" className={`court-directory-map-view${mobileView === 'map' ? ' is-mobile-active' : ''}`}><CourtMap courts={visible} selectedCourtId={selectedCourtId} onCourtSelect={(court) => setSelectedCourtId(court.id)} className="court-directory-map" /></div>
       <div className={`court-directory-list-view${mobileView === 'list' ? ' is-mobile-active' : ''}`}><div className="community-court-grid">{visible.map((court) => <article className={`community-court-card${court.id === selectedCourtId ? ' is-selected' : ''}`} key={court.id}>
       {(court.photos ?? []).length > 0 && <div className={`community-court-gallery${court.photos.length === 1 ? ' is-single' : ''}`}>{court.photos.map((photo, index) => <a key={photo.id} href={resolveApiAssetUrl(photo.url) ?? undefined} target="_blank" rel="noreferrer"><img src={resolveApiAssetUrl(photo.url) ?? undefined} alt={`${court.name}, foto ${index + 1}`} loading="lazy" decoding="async" /></a>)}</div>}
-      <div><p className="eyebrow">{court.organizationType ? `${communityCourtOrganizationLabels[court.organizationType]} · ` : ''}{court.courtType ? `${communityCourtTypeLabels[court.courtType]} · ` : ''}{court.country}</p><h2>{court.name}</h2><p>{court.locality}, {court.province}</p>{court.address && <small>{court.address}</small>}</div>
+      <div><p className="eyebrow">{court.organizationType ? `${communityCourtOrganizationLabels[court.organizationType]} · ` : ''}{court.courtType ? `${communityCourtTypeLabels[court.courtType]} · ` : ''}{court.country}</p><h2>{court.name}</h2>{court.institutionName !== court.name && <p className="community-court-institution">{court.institutionName}</p>}<p>{court.locality}, {court.province}</p>{court.address && <small>{court.address}</small>}</div>
       <div className="community-court-measures"><span><strong>{court.totalPlayers}</strong> jugadores/as</span>{distances.get(court.id) !== null && <span><strong>{formatDistance(distances.get(court.id)!)}</strong> de distancia</span>}{court.lengthMeters && <span><strong>{court.lengthMeters} m</strong> de largo</span>}{court.widthMeters && <span><strong>{court.widthMeters} m</strong> de ancho</span>}</div>
       <div className="community-court-features">{courtFeatureLabels(court).map((feature) => <span key={feature}>{feature}</span>)}</div>
       {court.history && <details className="community-court-history"><summary>Historia de la cancha</summary><p>{court.history}</p></details>}
@@ -136,7 +141,7 @@ export function CourtsDirectoryPage() {
 export function filterCommunityCourts(courts: CommunityCourt[], filters: { search: string; country: string; courtType?: CommunityCourtType | ''; gender: CommunityPlayerGender | ''; age?: number; currentlyInUse?: boolean; hasSchool?: boolean; hasPhotos?: boolean; hasContact?: boolean }) {
   const term = normalize(filters.search);
   return courts.filter((court) => {
-    if (term && !normalize([court.name, court.organizationType, court.locality, court.province, court.country, court.address, court.history, court.inaugurationDate, court.contactName].filter(Boolean).join(' ')).includes(term)) return false;
+    if (term && !normalize([court.name, court.institutionName, court.organizationType, court.locality, court.province, court.country, court.address, court.history, court.inaugurationDate, court.contactName].filter(Boolean).join(' ')).includes(term)) return false;
     if (filters.country && court.country !== filters.country) return false;
     if (filters.courtType && court.courtType !== filters.courtType) return false;
     if (filters.currentlyInUse && !court.currentlyInUse) return false;
@@ -148,6 +153,23 @@ export function filterCommunityCourts(courts: CommunityCourt[], filters: { searc
       && (filters.age === undefined || ((group.minAge === null || group.minAge <= filters.age) && (group.maxAge === null || group.maxAge >= filters.age)))
     ))) return false;
     return true;
+  });
+}
+
+export function sortCommunityCourts(courts: CommunityCourt[], sortBy: CommunityCourtSort, distances: Map<number, number | null> = new Map()) {
+  if (sortBy === 'DEFAULT') return courts;
+  const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+  return [...courts].sort((left, right) => {
+    if (sortBy === 'NAME') return collator.compare(left.name, right.name);
+    if (sortBy === 'LOCALITY') return collator.compare(left.locality, right.locality) || collator.compare(left.province, right.province) || collator.compare(left.name, right.name);
+    if (sortBy === 'DISTANCE') return (distances.get(left.id) ?? Infinity) - (distances.get(right.id) ?? Infinity);
+    if (sortBy === 'PLAYERS') return right.totalPlayers - left.totalPlayers || collator.compare(left.name, right.name);
+    const leftDate = left.inaugurationDate ? Date.parse(left.inaugurationDate) : null;
+    const rightDate = right.inaugurationDate ? Date.parse(right.inaugurationDate) : null;
+    if (leftDate === null && rightDate === null) return collator.compare(left.name, right.name);
+    if (leftDate === null) return 1;
+    if (rightDate === null) return -1;
+    return sortBy === 'OLDEST' ? leftDate - rightDate : rightDate - leftDate;
   });
 }
 

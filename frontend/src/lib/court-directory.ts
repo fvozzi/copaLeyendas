@@ -17,6 +17,10 @@ export const communityCourtOrganizationLabels: Record<CommunityCourtOrganization
   CLUB: 'Club', ASSOCIATION: 'Asociación', PRIVATE_ESTABLISHMENT: 'Establecimiento privado', EDUCATIONAL_INSTITUTION: 'Institución educativa',
   MUNICIPAL_PUBLIC: 'Municipio / espacio público', UNION_MUTUAL: 'Sindicato / mutual', NEIGHBORHOOD_CENTER: 'Sociedad de fomento / centro vecinal', OTHER: 'Otro',
 };
+export const communityCourtInstitutionNameLabels: Record<CommunityCourtOrganizationType, string> = {
+  CLUB: 'Nombre del club', ASSOCIATION: 'Nombre de la asociación', PRIVATE_ESTABLISHMENT: 'Nombre del establecimiento privado', EDUCATIONAL_INSTITUTION: 'Nombre de la institución educativa',
+  MUNICIPAL_PUBLIC: 'Nombre del municipio o espacio público', UNION_MUTUAL: 'Nombre del sindicato o mutual', NEIGHBORHOOD_CENTER: 'Nombre de la sociedad de fomento o centro vecinal', OTHER: 'Nombre de la institución',
+};
 export const frontisFinishLabels: Record<CommunityFrontisFinish, string> = {
   TRADITIONAL: 'Tradicional',
   HARD_STONE: 'Duro / piedra o mármol',

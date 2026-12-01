@@ -15,7 +15,7 @@ afterEach(async () => { if (root) await act(async () => root.unmount()); contain
 
 it('lists public directory courts with a director edit action', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  vi.mocked(getAdminCommunityCourts).mockResolvedValue([{ id: 7, name: 'Central', organizationType: 'CLUB', country: 'Argentina', province: 'Buenos Aires', locality: 'Azul', courtType: 'TRINQUET', active: true } as AdminCommunityCourt]);
+  vi.mocked(getAdminCommunityCourts).mockResolvedValue([{ id: 7, name: 'Central', organizationType: 'CLUB', institutionName: 'Club Central', country: 'Argentina', province: 'Buenos Aires', locality: 'Azul', courtType: 'TRINQUET', active: true } as AdminCommunityCourt]);
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(AdminCommunityCourtsPage))));
 

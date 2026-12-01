@@ -6,7 +6,7 @@ import { CourtDirectoryService } from './court-directory.service';
 afterEach(() => vi.unstubAllGlobals());
 
 const court = (overrides = {}) => ({
-  id: 1, name: 'Club Paraná', organizationType: CommunityCourtOrganizationType.CLUB, country: 'Argentina', province: 'Entre Ríos', locality: 'Paraná', address: 'Centro',
+  id: 1, name: 'Cancha principal', organizationType: CommunityCourtOrganizationType.CLUB, institutionName: 'Club Paraná', country: 'Argentina', province: 'Entre Ríos', locality: 'Paraná', address: 'Centro',
   latitude: -31.73, longitude: -60.53, lengthMeters: 30, widthMeters: 10, active: true, createdAt: new Date(),
   courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD, trinquetShareMaterialOther: null,
   frontisFinish: CommunityFrontisFinish.TRADITIONAL, courtColor: CommunityCourtColor.WHITE, history: 'Fundada por la comunidad local.', inaugurationDate: '1950-05-10',
@@ -33,7 +33,7 @@ describe('community court directory', () => {
     const repository = { create: vi.fn(), save: vi.fn() };
     const service = new CourtDirectoryService(repository as never, {} as never);
     await expect(service.create({
-      name: 'Cancha', organizationType: CommunityCourtOrganizationType.CLUB, country: 'Argentina', province: 'Buenos Aires', locality: 'Azul', latitude: -36.77, longitude: -59.85,
+      name: 'Cancha', organizationType: CommunityCourtOrganizationType.CLUB, institutionName: 'Club Central', country: 'Argentina', province: 'Buenos Aires', locality: 'Azul', latitude: -36.77, longitude: -59.85,
       courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD,
       frontisFinish: CommunityFrontisFinish.TRADITIONAL, courtColor: CommunityCourtColor.WHITE,
       hasSchool: false, hasCourtKeeper: false, currentlyInUse: true,
@@ -63,7 +63,7 @@ describe('community court directory', () => {
     const service = new CourtDirectoryService(repository as never, {} as never);
 
     const result = await service.adminUpdate(1, {
-      name: 'Central actualizado', organizationType: CommunityCourtOrganizationType.CLUB, country: 'Argentina', province: 'Buenos Aires', locality: 'Azul',
+      name: 'Central actualizado', organizationType: CommunityCourtOrganizationType.CLUB, institutionName: 'Club Central', country: 'Argentina', province: 'Buenos Aires', locality: 'Azul',
       courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD,
       frontisFinish: CommunityFrontisFinish.TRADITIONAL, courtColor: CommunityCourtColor.WHITE,
       hasSchool: false, hasCourtKeeper: true, currentlyInUse: false, latitude: -36.77, longitude: -59.85, active: false,

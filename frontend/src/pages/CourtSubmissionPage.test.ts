@@ -12,6 +12,22 @@ let root: Root;
 let container: HTMLDivElement;
 afterEach(async () => { if (root) await act(async () => root.unmount()); container?.remove(); vi.resetAllMocks(); });
 
+it('explains clearly when required fields prevent saving', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  Object.defineProperty(window, 'requestAnimationFrame', { value: (callback: FrameRequestCallback) => { callback(0); return 1; }, configurable: true });
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtSubmissionPage))));
+
+  await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+
+  expect(createPublicCourt).not.toHaveBeenCalled();
+  expect(container.textContent).toContain('No pudimos guardar la cancha');
+  expect(container.textContent).toContain('La cancha todavía no fue guardada');
+  expect(container.textContent).toContain('Nombre de la cancha');
+  expect(container.textContent).toContain('Ubicación exacta en el mapa');
+  expect(container.querySelector('.court-form-section-error')).not.toBeNull();
+});
+
 it('submits the exact map point and a configurable player group', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   Object.defineProperty(window, 'scrollTo', { value: vi.fn(), configurable: true });
@@ -22,8 +38,9 @@ it('submits the exact map point and a configurable player group', async () => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtSubmissionPage))));
 
-  setLabelValue('Nombre', 'Central');
+  setLabelValue('Nombre de la cancha', 'Central');
   setLabelValue('Tipo de institución', 'ASSOCIATION');
+  setLabelValue('Nombre de la asociación', 'Asociación Central');
   setLabelValue('Provincia / departamento / estado', 'Buenos Aires');
   setLabelValue('Localidad', 'Morón');
   const searchButton = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Buscar localidad') as HTMLButtonElement;
@@ -60,7 +77,7 @@ it('submits the exact map point and a configurable player group', async () => {
   await act(async () => { (container.querySelector('#choose-location') as HTMLButtonElement).click(); });
   await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 
-  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', locality: 'Morón', latitude: -34.6, longitude: -58.4, frontisFinish: 'HARD_STONE', courtColor: 'LIGHT_BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, courtType: 'FRONTON', frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo]);
+  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', institutionName: 'Asociación Central', locality: 'Morón', latitude: -34.6, longitude: -58.4, frontisFinish: 'HARD_STONE', courtColor: 'LIGHT_BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, courtType: 'FRONTON', frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo]);
 
   function setInputValueByAria(label: string, value: string) {
     const control = container.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;

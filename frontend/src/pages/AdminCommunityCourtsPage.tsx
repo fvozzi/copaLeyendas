@@ -27,7 +27,7 @@ export function AdminCommunityCourtsPage() {
     {error && <div className="inline-state" role="alert">{error}</div>}
     <section className="data-card"><AdminDataGrid rows={items} emptyMessage={loading ? 'Cargando canchas...' : 'No hay canchas en el directorio.'} columns={[
       { label: 'Nombre', render: (item) => <strong>{item.name}</strong> },
-      { label: 'Institución', render: (item) => item.organizationType ? communityCourtOrganizationLabels[item.organizationType] : 'Sin informar' },
+      { label: 'Institución', render: (item) => <><strong>{item.institutionName}</strong><br /><small>{item.organizationType ? communityCourtOrganizationLabels[item.organizationType] : 'Sin informar'}</small></> },
       { label: 'Tipo', render: (item) => item.courtType ? communityCourtTypeLabels[item.courtType] : 'Sin informar' },
       { label: 'Ubicación', render: (item) => `${item.locality}, ${item.province}` },
       { label: 'Estado', render: (item) => <span className={`status-chip ${item.active ? 'status-live' : 'status-draft'}`}>{item.active ? 'Visible' : 'Oculta'}</span> },

@@ -3,14 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import type { CommunityCourt } from '../types';
-import { calculateDirectoryStats, CourtsDirectoryPage, distanceInKilometers, filterCommunityCourts } from './CourtsDirectoryPage';
+import { calculateDirectoryStats, CourtsDirectoryPage, distanceInKilometers, filterCommunityCourts, sortCommunityCourts } from './CourtsDirectoryPage';
 
 vi.mock('../components/CourtMap', () => ({ CourtMap: () => null }));
 vi.mock('../lib/api', () => ({ getPublicCourts: vi.fn(async () => []), resolveApiAssetUrl: (path: string) => path }));
 
 const courts: CommunityCourt[] = [
-  { id: 1, name: 'Club Paraná', organizationType: 'CLUB', country: 'Argentina', province: 'Entre Ríos', locality: 'Paraná', address: null, courtType: 'TRINQUET', frontisFinish: 'TRADITIONAL', courtColor: 'WHITE', history: 'Sede del primer torneo barrial.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, photos: [{ id: 1, url: '/foto.jpg', originalName: 'foto.jpg' }], trinquetShareMaterial: 'WOOD', trinquetShareMaterialOther: null, frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -31, longitude: -60, lengthMeters: null, widthMeters: null, totalPlayers: 20, createdAt: '', playerGroups: [{ gender: 'FEMALE', minAge: 18, maxAge: 59, playerCount: 20 }] },
-  { id: 2, name: 'Frontón Sur', organizationType: 'ASSOCIATION', country: 'Uruguay', province: 'Montevideo', locality: 'Montevideo', address: null, courtType: 'FRONTON', frontisFinish: 'HARD_STONE', courtColor: 'BLUE', history: null, inaugurationDate: null, contactName: null, contactPhone: null, contactEmail: null, contactUrl: null, hasSchool: false, hasCourtKeeper: false, currentlyInUse: false, photos: [], trinquetShareMaterial: null, trinquetShareMaterialOther: null, frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', latitude: -34, longitude: -56, lengthMeters: null, widthMeters: null, totalPlayers: 12, createdAt: '', playerGroups: [{ gender: 'MALE', minAge: 60, maxAge: 80, playerCount: 12 }] },
+  { id: 1, name: 'Cancha principal', organizationType: 'CLUB', institutionName: 'Club Paraná', country: 'Argentina', province: 'Entre Ríos', locality: 'Paraná', address: null, courtType: 'TRINQUET', frontisFinish: 'TRADITIONAL', courtColor: 'WHITE', history: 'Sede del primer torneo barrial.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, photos: [{ id: 1, url: '/foto.jpg', originalName: 'foto.jpg' }], trinquetShareMaterial: 'WOOD', trinquetShareMaterialOther: null, frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -31, longitude: -60, lengthMeters: null, widthMeters: null, totalPlayers: 20, createdAt: '', playerGroups: [{ gender: 'FEMALE', minAge: 18, maxAge: 59, playerCount: 20 }] },
+  { id: 2, name: 'Frontón Sur', organizationType: 'ASSOCIATION', institutionName: 'Asociación Sur', country: 'Uruguay', province: 'Montevideo', locality: 'Montevideo', address: null, courtType: 'FRONTON', frontisFinish: 'HARD_STONE', courtColor: 'BLUE', history: null, inaugurationDate: null, contactName: null, contactPhone: null, contactEmail: null, contactUrl: null, hasSchool: false, hasCourtKeeper: false, currentlyInUse: false, photos: [], trinquetShareMaterial: null, trinquetShareMaterialOther: null, frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', latitude: -34, longitude: -56, lengthMeters: null, widthMeters: null, totalPlayers: 12, createdAt: '', playerGroups: [{ gender: 'MALE', minAge: 60, maxAge: 80, playerCount: 12 }] },
 ];
 
 it('filters public courts by location, sex and age range', () => {
@@ -31,6 +31,15 @@ it('filters public courts by location, sex and age range', () => {
 it('calculates compact public indicators and geographic distance', () => {
   expect(calculateDirectoryStats(courts)).toEqual({ courts: 2, localities: 2, players: 32, withSchool: 1 });
   expect(distanceInKilometers({ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 1 })).toBeCloseTo(111.19, 1);
+});
+
+it('orders filtered results by name, players, age and distance without mutating the source', () => {
+  const originalIds = courts.map((court) => court.id);
+  expect(sortCommunityCourts(courts, 'NAME').map((court) => court.id)).toEqual([1, 2]);
+  expect(sortCommunityCourts(courts, 'PLAYERS').map((court) => court.id)).toEqual([1, 2]);
+  expect(sortCommunityCourts(courts, 'OLDEST').map((court) => court.id)).toEqual([1, 2]);
+  expect(sortCommunityCourts(courts, 'DISTANCE', new Map([[1, 20], [2, 5]])).map((court) => court.id)).toEqual([2, 1]);
+  expect(courts.map((court) => court.id)).toEqual(originalIds);
 });
 
 it('starts with collapsed filters on mobile and lets the user expand them', async () => {

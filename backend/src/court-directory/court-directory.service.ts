@@ -22,7 +22,7 @@ export class CourtDirectoryService {
     const courts = await this.courts.find({ where: { active: true }, relations: { playerGroups: true, photos: true }, order: { country: 'ASC', province: 'ASC', locality: 'ASC', name: 'ASC' } });
     const search = normalize(query.search ?? '');
     return courts.filter((court) => {
-      if (search && !normalize([court.name, court.organizationType, court.locality, court.province, court.country, court.address, court.history, court.inaugurationDate, court.contactName].filter(Boolean).join(' ')).includes(search)) return false;
+      if (search && !normalize([court.name, court.institutionName, court.organizationType, court.locality, court.province, court.country, court.address, court.history, court.inaugurationDate, court.contactName].filter(Boolean).join(' ')).includes(search)) return false;
       if (query.country && court.country !== query.country) return false;
       if (query.courtType && court.courtType !== query.courtType) return false;
       if ((query.gender || query.age !== undefined) && !court.playerGroups.some((group) => (
@@ -43,7 +43,7 @@ export class CourtDirectoryService {
       throw new BadRequestException('No pudimos procesar una de las fotos. Probá con imágenes JPG, PNG, WebP, HEIC o HEIF.');
     }
     const court = this.courts.create({
-      name: dto.name.trim(), organizationType: dto.organizationType, country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
+      name: dto.name.trim(), organizationType: dto.organizationType, institutionName: dto.institutionName.trim(), country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
       address: dto.address?.trim() || null, latitude: dto.latitude, longitude: dto.longitude,
       courtType: dto.courtType,
       trinquetShareMaterial: dto.courtType === CommunityCourtType.TRINQUET ? dto.trinquetShareMaterial ?? null : null,
@@ -96,7 +96,7 @@ export class CourtDirectoryService {
       throw new BadRequestException('No pudimos procesar una de las fotos. Probá con imágenes JPG, PNG, WebP, HEIC o HEIF.');
     }
     Object.assign(court, {
-      name: dto.name.trim(), organizationType: dto.organizationType, country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
+      name: dto.name.trim(), organizationType: dto.organizationType, institutionName: dto.institutionName.trim(), country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
       address: dto.address?.trim() || null, latitude: dto.latitude, longitude: dto.longitude, courtType: dto.courtType,
       trinquetShareMaterial: dto.courtType === CommunityCourtType.TRINQUET ? dto.trinquetShareMaterial ?? null : null,
       trinquetShareMaterialOther: dto.courtType === CommunityCourtType.TRINQUET && dto.trinquetShareMaterial === TrinquetShareMaterial.OTHER ? dto.trinquetShareMaterialOther?.trim() || null : null,
@@ -191,7 +191,7 @@ export class CourtDirectoryService {
 function publicCourt(court: CommunityCourt) {
   const playerGroups = [...(court.playerGroups ?? [])].sort((left, right) => left.gender.localeCompare(right.gender) || (left.minAge ?? -1) - (right.minAge ?? -1));
   return {
-    id: court.id, name: court.name, organizationType: court.organizationType, country: court.country, province: court.province, locality: court.locality,
+    id: court.id, name: court.name, organizationType: court.organizationType, institutionName: court.institutionName, country: court.country, province: court.province, locality: court.locality,
     address: court.address, latitude: Number(court.latitude), longitude: Number(court.longitude),
     courtType: court.courtType,
     trinquetShareMaterial: court.trinquetShareMaterial, trinquetShareMaterialOther: court.trinquetShareMaterialOther,
