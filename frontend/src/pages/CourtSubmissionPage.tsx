@@ -16,7 +16,7 @@ const emptyPlayerCounts = (): Record<SimplePlayerGender, string[]> => ({ MALE: [
 const emptyCourtForm = () => ({
   name: '', organizationType: 'CLUB' as CommunityCourtOrganizationType, institutionName: '', country: 'Argentina', province: '', locality: '', address: '', lengthMeters: '', widthMeters: '',
   frontisFinish: 'TRADITIONAL' as CommunityFrontisFinish, courtColor: 'WHITE' as CommunityCourtColor, history: '', inaugurationDate: '',
-  contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', hasSchool: false, hasCourtKeeper: false, currentlyInUse: true,
+  contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', contactInstagram: '', hasSchool: false, hasCourtKeeper: false, currentlyInUse: true,
   courtType: 'TRINQUET' as CommunityCourtType, trinquetShareMaterial: 'WOOD' as TrinquetShareMaterial, trinquetShareMaterialOther: '',
   frontonWallOrientation: 'LEFT_LONG' as FrontonWallOrientation, frontonTambur: 'NONE' as FrontonTambur, frontonHasCacerola: false,
   frontonBackType: 'REBOUND' as FrontonBackType, frontonReboundMaterial: '',
@@ -24,7 +24,7 @@ const emptyCourtForm = () => ({
 
 const validationFieldLabels: Record<string, string> = {
   name: 'Nombre de la cancha', institutionName: 'Nombre de la institución', country: 'País', province: 'Provincia / departamento / estado', locality: 'Localidad',
-  contactEmail: 'Correo electrónico', contactUrl: 'Web o red social', lengthMeters: 'Largo en metros', widthMeters: 'Ancho en metros',
+  contactEmail: 'Correo electrónico', contactUrl: 'Web', contactInstagram: 'Instagram', lengthMeters: 'Largo en metros', widthMeters: 'Ancho en metros',
   trinquetShareMaterialOther: 'Otro material del share', frontonReboundMaterial: 'Material del rebote',
 };
 
@@ -127,6 +127,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
         contactPhone: form.contactPhone.trim() || null,
         contactEmail: form.contactEmail.trim() || null,
         contactUrl: form.contactUrl.trim() || null,
+        contactInstagram: form.contactInstagram.trim() || null,
         hasSchool: form.hasSchool,
         hasCourtKeeper: form.hasCourtKeeper,
         currentlyInUse: form.currentlyInUse,
@@ -177,7 +178,8 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
             <label>Nombre o institución<input maxLength={120} value={form.contactName} onChange={(event) => change('contactName', event.target.value)} /></label>
             <label>Teléfono / WhatsApp<input type="tel" maxLength={40} value={form.contactPhone} onChange={(event) => change('contactPhone', event.target.value)} placeholder="Ej. +54 9 11 1234-5678" /></label>
             <label>Correo electrónico<input name="contactEmail" type="email" maxLength={160} value={form.contactEmail} onChange={(event) => change('contactEmail', event.target.value)} /></label>
-            <label>Web o red social<input name="contactUrl" type="url" maxLength={300} value={form.contactUrl} onChange={(event) => change('contactUrl', event.target.value)} placeholder="https://..." /></label>
+            <label>Web<input name="contactUrl" type="text" inputMode="url" maxLength={300} value={form.contactUrl} onChange={(event) => change('contactUrl', event.target.value)} placeholder="Ej. club.com.ar" autoCapitalize="none" spellCheck={false} /></label>
+            <label>Instagram<input name="contactInstagram" type="text" maxLength={300} value={form.contactInstagram} onChange={(event) => change('contactInstagram', event.target.value)} placeholder="Ej. @club" autoCapitalize="none" spellCheck={false} /></label>
             <label className="checkbox-row court-feature-checkbox court-contact-keeper"><input type="checkbox" checked={form.hasCourtKeeper} onChange={(event) => setForm((current) => ({ ...current, hasCourtKeeper: event.target.checked }))} /><span>Tiene canchero</span></label>
           </fieldset>
           {form.courtType === 'TRINQUET' ? <>
@@ -226,7 +228,7 @@ function formFromCourt(court: AdminCommunityCourt) {
     name: court.name, organizationType: court.organizationType ?? 'OTHER', institutionName: court.institutionName ?? court.name, country: court.country, province: court.province, locality: court.locality,
     address: court.address ?? '', lengthMeters: court.lengthMeters === null ? '' : String(court.lengthMeters), widthMeters: court.widthMeters === null ? '' : String(court.widthMeters),
     frontisFinish: court.frontisFinish ?? 'TRADITIONAL', courtColor: court.courtColor ?? 'WHITE', history: court.history ?? '', inaugurationDate: court.inaugurationDate ?? '',
-    contactName: court.contactName ?? '', contactPhone: court.contactPhone ?? '', contactEmail: court.contactEmail ?? '', contactUrl: court.contactUrl ?? '',
+    contactName: court.contactName ?? '', contactPhone: court.contactPhone ?? '', contactEmail: court.contactEmail ?? '', contactUrl: court.contactUrl ?? '', contactInstagram: court.contactInstagram ?? '',
     hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse, courtType: court.courtType ?? 'TRINQUET',
     trinquetShareMaterial: court.trinquetShareMaterial ?? 'WOOD', trinquetShareMaterialOther: court.trinquetShareMaterialOther ?? '',
     frontonWallOrientation: court.frontonWallOrientation ?? 'LEFT_LONG', frontonTambur: court.frontonTambur ?? 'NONE', frontonHasCacerola: court.frontonHasCacerola ?? false,

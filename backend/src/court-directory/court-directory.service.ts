@@ -22,7 +22,7 @@ export class CourtDirectoryService {
     const courts = await this.courts.find({ where: { active: true }, relations: { playerGroups: true, photos: true }, order: { country: 'ASC', province: 'ASC', locality: 'ASC', name: 'ASC' } });
     const search = normalize(query.search ?? '');
     return courts.filter((court) => {
-      if (search && !normalize([court.name, court.institutionName, court.organizationType, court.locality, court.province, court.country, court.address, court.history, court.inaugurationDate, court.contactName].filter(Boolean).join(' ')).includes(search)) return false;
+      if (search && !normalize([court.name, court.institutionName, court.organizationType, court.locality, court.province, court.country, court.address, court.history, court.inaugurationDate, court.contactName, court.contactUrl, court.contactInstagram].filter(Boolean).join(' ')).includes(search)) return false;
       if (query.country && court.country !== query.country) return false;
       if (query.courtType && court.courtType !== query.courtType) return false;
       if ((query.gender || query.age !== undefined) && !court.playerGroups.some((group) => (
@@ -55,7 +55,8 @@ export class CourtDirectoryService {
       frontonReboundMaterial: dto.courtType === CommunityCourtType.FRONTON && dto.frontonBackType === FrontonBackType.REBOUND ? dto.frontonReboundMaterial?.trim() || null : null,
       frontisFinish: dto.frontisFinish, courtColor: dto.courtColor, history: dto.history?.trim() || null, inaugurationDate: dto.inaugurationDate ?? null,
       contactName: dto.contactName?.trim() || null, contactPhone: dto.contactPhone?.trim() || null,
-      contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null, contactUrl: dto.contactUrl?.trim() || null,
+      contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null,
+      contactUrl: normalizeContactWebsite(dto.contactUrl), contactInstagram: normalizeInstagramProfile(dto.contactInstagram),
       hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse,
       lengthMeters: dto.lengthMeters ?? null, widthMeters: dto.widthMeters ?? null, active: true,
       playerGroups: dto.playerGroups.map((group) => Object.assign(new CommunityCourtPlayerGroup(), {
@@ -107,7 +108,8 @@ export class CourtDirectoryService {
       frontonReboundMaterial: dto.courtType === CommunityCourtType.FRONTON && dto.frontonBackType === FrontonBackType.REBOUND ? dto.frontonReboundMaterial?.trim() || null : null,
       frontisFinish: dto.frontisFinish, courtColor: dto.courtColor, history: dto.history?.trim() || null, inaugurationDate: dto.inaugurationDate ?? null,
       contactName: dto.contactName?.trim() || null, contactPhone: dto.contactPhone?.trim() || null,
-      contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null, contactUrl: dto.contactUrl?.trim() || null,
+      contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null,
+      contactUrl: normalizeContactWebsite(dto.contactUrl), contactInstagram: normalizeInstagramProfile(dto.contactInstagram),
       hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse,
       lengthMeters: dto.lengthMeters ?? null, widthMeters: dto.widthMeters ?? null, active: dto.active,
     });
@@ -198,7 +200,7 @@ function publicCourt(court: CommunityCourt) {
     frontonWallOrientation: court.frontonWallOrientation, frontonTambur: court.frontonTambur, frontonHasCacerola: court.frontonHasCacerola,
     frontonBackType: court.frontonBackType, frontonReboundMaterial: court.frontonReboundMaterial,
     frontisFinish: court.frontisFinish, courtColor: court.courtColor, history: court.history, inaugurationDate: court.inaugurationDate,
-    contactName: court.contactName, contactPhone: court.contactPhone, contactEmail: court.contactEmail, contactUrl: court.contactUrl,
+    contactName: court.contactName, contactPhone: court.contactPhone, contactEmail: court.contactEmail, contactUrl: court.contactUrl, contactInstagram: court.contactInstagram,
     hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse,
     lengthMeters: court.lengthMeters === null ? null : Number(court.lengthMeters), widthMeters: court.widthMeters === null ? null : Number(court.widthMeters),
     playerGroups: playerGroups.map(({ id, gender, minAge, maxAge, playerCount }) => ({ id, gender, minAge, maxAge, playerCount })),
@@ -215,4 +217,35 @@ function adminCourt(court: CommunityCourt) {
 
 function normalize(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
+}
+
+export function normalizeContactWebsite(value?: string | null) {
+  const entered = value?.trim();
+  if (!entered) return null;
+  const candidate = /^https?:\/\//i.test(entered) ? entered : `https://${entered}`;
+  try {
+    const url = new URL(candidate);
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.')) throw new Error('invalid');
+    return url.toString();
+  } catch {
+    throw new BadRequestException('La web no parece válida. Ingresá algo como club.com.ar, sin necesidad de agregar https://.');
+  }
+}
+
+export function normalizeInstagramProfile(value?: string | null) {
+  const entered = value?.trim();
+  if (!entered) return null;
+  let username = entered.replace(/^@/, '');
+  if (/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i.test(username)) {
+    try {
+      const url = new URL(/^https?:\/\//i.test(username) ? username : `https://${username}`);
+      username = url.pathname.split('/').filter(Boolean)[0] ?? '';
+    } catch {
+      username = '';
+    }
+  }
+  if (!/^[a-zA-Z0-9._]{1,30}$/.test(username)) {
+    throw new BadRequestException('El Instagram no parece válido. Ingresá solamente el usuario, por ejemplo museopelotari.');
+  }
+  return `https://www.instagram.com/${username}/`;
 }

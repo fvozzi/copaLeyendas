@@ -45,6 +45,7 @@ export class CommunityCourt {
   @Column({ type: 'varchar', length: 40, nullable: true }) contactPhone: string | null;
   @Column({ type: 'varchar', length: 160, nullable: true }) contactEmail: string | null;
   @Column({ type: 'varchar', length: 300, nullable: true }) contactUrl: string | null;
+  @Column({ type: 'varchar', length: 300, nullable: true }) contactInstagram: string | null;
   @Column({ type: 'boolean', default: false }) hasSchool: boolean;
   @Column({ type: 'boolean', default: false }) hasCourtKeeper: boolean;
   @Column({ type: 'boolean', default: true }) currentlyInUse: boolean;

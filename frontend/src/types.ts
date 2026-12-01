@@ -102,6 +102,7 @@ export interface CommunityCourt {
   contactPhone: string | null;
   contactEmail: string | null;
   contactUrl: string | null;
+  contactInstagram?: string | null;
   hasSchool: boolean;
   hasCourtKeeper: boolean;
   currentlyInUse: boolean;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommunityCourtPlayerGroup, CommunityPlayerGender } from './community-court-player-group.entity';
 import { CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonTambur, TrinquetShareMaterial } from './community-court.entity';
-import { CourtDirectoryService } from './court-directory.service';
+import { CourtDirectoryService, normalizeContactWebsite, normalizeInstagramProfile } from './court-directory.service';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -40,6 +40,15 @@ describe('community court directory', () => {
       playerGroups: [{ gender: CommunityPlayerGender.MIXED, minAge: 60, maxAge: 18, playerCount: 10 }],
     })).rejects.toThrow('edad mínima');
     expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it('accepts web and Instagram data without requiring a protocol', () => {
+    expect(normalizeContactWebsite('club.com.ar')).toBe('https://club.com.ar/');
+    expect(normalizeContactWebsite('https://club.com.ar/contacto')).toBe('https://club.com.ar/contacto');
+    expect(normalizeInstagramProfile('@museopelotari')).toBe('https://www.instagram.com/museopelotari/');
+    expect(normalizeInstagramProfile('instagram.com/museopelotari')).toBe('https://www.instagram.com/museopelotari/');
+    expect(() => normalizeContactWebsite('esto no es una web')).toThrow('web no parece válida');
+    expect(() => normalizeInstagramProfile('usuario con espacios')).toThrow('Instagram no parece válido');
   });
 
   it('geocodes through the identified backend request and caches repeated searches', async () => {

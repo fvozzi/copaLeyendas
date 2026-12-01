@@ -1,5 +1,5 @@
 import { plainToInstance, Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { CommunityPlayerGender } from './community-court-player-group.entity';
 import { CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonBackType, FrontonTambur, FrontonWallOrientation, TrinquetShareMaterial } from './community-court.entity';
 
@@ -33,7 +33,8 @@ export class CreateCommunityCourtDto {
   @IsOptional() @IsString() @MaxLength(120) contactName?: string;
   @IsOptional() @IsString() @MaxLength(40) contactPhone?: string;
   @IsOptional() @IsEmail() @MaxLength(160) contactEmail?: string;
-  @IsOptional() @IsUrl({ require_protocol: true }) @MaxLength(300) contactUrl?: string;
+  @IsOptional() @IsString() @MaxLength(300) contactUrl?: string;
+  @IsOptional() @IsString() @MaxLength(300) contactInstagram?: string;
   @Transform(({ value }) => value === true || value === 'true') @IsBoolean() hasSchool: boolean;
   @Transform(({ value }) => value === true || value === 'true') @IsBoolean() hasCourtKeeper: boolean;
   @Transform(({ value }) => value === true || value === 'true') @IsBoolean() currentlyInUse: boolean;
