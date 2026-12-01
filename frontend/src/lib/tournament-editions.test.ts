@@ -31,4 +31,18 @@ describe('tournament editions archive', () => {
     expect(getTournamentEdition('2025')?.legendContent.interview?.url).toContain('WA8mIbbOJzs');
     expect(getTournamentEdition('2025')?.legendContent.interview?.embedUrl).toContain('youtube-nocookie.com/embed/WA8mIbbOJzs?start=114');
   });
+
+  it('publishes a curated official gallery for the Silvina Cimadamore edition', () => {
+    const gallery = getTournamentEdition('femme-2026')?.officialGallery;
+    expect(gallery?.photos).toHaveLength(56);
+    expect(gallery?.albumUrl).toContain('drive.google.com/drive/folders/1wFCm00fnlf1jzdPDQVarL8qTPrHULfwt');
+    expect(gallery?.photos[0]).toMatchObject({
+      src: '/torneos/femme-2026/galeria-oficial/foto-330.webp',
+      thumbnailSrc: '/torneos/femme-2026/galeria-oficial/miniaturas/foto-330.webp',
+    });
+    expect(gallery?.photos[gallery.photos.length - 1]).toMatchObject({
+      src: '/torneos/femme-2026/galeria-oficial/foto-657.webp',
+      thumbnailSrc: '/torneos/femme-2026/galeria-oficial/miniaturas/foto-657.webp',
+    });
+  });
 });

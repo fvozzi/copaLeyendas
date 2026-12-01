@@ -13,7 +13,15 @@ export interface TournamentFinal {
 
 export interface TournamentPhoto {
   src: string;
+  thumbnailSrc?: string;
   alt: string;
+}
+
+export interface TournamentOfficialGallery {
+  title: string;
+  description: string;
+  albumUrl: string;
+  photos: TournamentPhoto[];
 }
 
 export interface TournamentLegendContent {
@@ -40,6 +48,7 @@ export interface TournamentEdition {
   status: TournamentEditionStatus;
   specialEdition?: boolean;
   usesLiveTournament?: boolean;
+  officialGallery?: TournamentOfficialGallery;
   photos: TournamentPhoto[];
   finals: TournamentFinal[];
 }
@@ -63,6 +72,14 @@ function createTournamentPhotos(year: number, count: number): TournamentPhoto[] 
       alt: `Foto ${photoNumber} de la Copa Leyendas ${year}`,
     };
   });
+}
+
+function createFemmeOfficialPhotos(numbers: number[]): TournamentPhoto[] {
+  return numbers.map((number) => ({
+    src: `/torneos/femme-2026/galeria-oficial/foto-${number}.webp`,
+    thumbnailSrc: `/torneos/femme-2026/galeria-oficial/miniaturas/foto-${number}.webp`,
+    alt: `Galería oficial de la Copa Leyendas Femme 2026, foto ${number}`,
+  }));
 }
 
 export const tournamentEditions: TournamentEdition[] = [
@@ -94,6 +111,17 @@ export const tournamentEditions: TournamentEdition[] = [
     status: 'upcoming',
     specialEdition: true,
     usesLiveTournament: true,
+    officialGallery: {
+      title: 'Galería oficial',
+      description: 'Una selección del juego, los equipos, el público y la premiación de la edición Silvina Cimadamore.',
+      albumUrl: 'https://drive.google.com/drive/folders/1wFCm00fnlf1jzdPDQVarL8qTPrHULfwt',
+      photos: createFemmeOfficialPhotos([
+        330, 332, 333, 335, 343, 348, 352, 360, 375, 403, 405, 406, 408, 411,
+        419, 420, 422, 435, 438, 440, 441, 445, 447, 453, 456, 461, 465, 478,
+        480, 484, 490, 491, 500, 505, 525, 526, 532, 535, 546, 553, 554, 560,
+        567, 568, 576, 581, 590, 609, 610, 611, 620, 636, 644, 647, 652, 657,
+      ]),
+    },
     photos: [],
     finals: [],
   },

@@ -55,6 +55,10 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(container.querySelector('#court-directory-filters')).toBeNull();
   expect(container.querySelector('.court-directory-filter-primary input[type="search"]')).not.toBeNull();
+  const sortSelect = container.querySelector('.court-directory-result-tools select') as HTMLSelectElement;
+  expect(sortSelect).not.toBeNull();
+  expect(sortSelect.options).toHaveLength(7);
+  expect([...sortSelect.options].map((option) => option.textContent)).toContain('Distancia a mi ubicación');
   expect(container.querySelector('.court-directory-view-toggle button[aria-pressed="true"]')?.textContent).toBe('Mapa');
 
   await act(async () => toggle.click());

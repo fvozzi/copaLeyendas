@@ -72,7 +72,7 @@ export function TournamentEditionPage() {
 
       <div className="edition-tab-panel">
         {tab === 'legend' && <LegendSection edition={edition} post={legendPost} loading={legendLoading} />}
-        {tab === 'photos' && <PhotoSection name={edition.name} photos={edition.photos} current={edition.usesLiveTournament ? currentTournament : undefined} />}
+        {tab === 'photos' && <PhotoSection edition={edition} current={edition.usesLiveTournament ? currentTournament : undefined} />}
         {tab === 'results' && (edition.usesLiveTournament
           ? <LiveResults current={currentTournament} error={tournamentError} />
           : <HistoricalResults editionName={edition.name} finals={edition.finals} />)}
@@ -109,28 +109,52 @@ type MatchGalleryPhoto = {
   venue: string;
 };
 
-function PhotoSection({ name, photos, current }: { name: string; photos: { src: string; alt: string }[]; current?: PublicCurrentTournament | null }) {
-  if (current !== undefined) {
-    if (!current) return <div className="inline-state">Cargando fotos del torneo...</div>;
-    const gallery = tournamentMatchPhotos(current);
-    if (!gallery.length) return <div className="edition-empty"><p className="eyebrow">Archivo fotográfico</p><h2>Fotos de {name}</h2><p>Las fotos de los partidos aparecerán aquí a medida que se carguen los resultados.</p></div>;
-    const categories = [...new Set(gallery.map((photo) => photo.category))];
-    return <section className="match-photo-gallery">
-      <div className="edition-panel-heading"><p className="eyebrow">Archivo fotográfico</p><h2>Fotos de {name}</h2><p>{gallery.length} {gallery.length === 1 ? 'partido fotografiado' : 'partidos fotografiados'}, ordenados por categoría e instancia.</p></div>
+function PhotoSection({ edition, current }: { edition: TournamentEdition; current?: PublicCurrentTournament | null }) {
+  const [selectedOfficialPhoto, setSelectedOfficialPhoto] = useState<number | null>(null);
+  const official = edition.officialGallery;
+  const officialPhotos = official?.photos ?? [];
+  useEffect(() => {
+    if (selectedOfficialPhoto === null) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedOfficialPhoto(null);
+      if (event.key === 'ArrowLeft') setSelectedOfficialPhoto((currentIndex) => currentIndex === null ? null : (currentIndex - 1 + officialPhotos.length) % officialPhotos.length);
+      if (event.key === 'ArrowRight') setSelectedOfficialPhoto((currentIndex) => currentIndex === null ? null : (currentIndex + 1) % officialPhotos.length);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedOfficialPhoto, officialPhotos.length]);
+
+  const matchGallery = current ? tournamentMatchPhotos(current) : [];
+  const categories = [...new Set(matchGallery.map((photo) => photo.category))];
+  const selectedPhoto = selectedOfficialPhoto === null ? null : officialPhotos[selectedOfficialPhoto];
+
+  return <section className="tournament-photo-sections">
+    {official && officialPhotos.length > 0 && <section className="official-photo-gallery" aria-labelledby="official-gallery-heading">
+      <div className="edition-panel-heading official-gallery-heading"><div><p className="eyebrow">Fotografía de la edición</p><h2 id="official-gallery-heading">{official.title}</h2><p>{official.description}</p></div><a className="secondary-button" href={official.albumUrl} target="_blank" rel="noreferrer">Ver álbum completo en Drive ↗</a></div>
+      <div className="edition-photo-grid official-photo-grid">{officialPhotos.map((photo, index) => <figure key={photo.src}><button type="button" onClick={() => setSelectedOfficialPhoto(index)} aria-label={`Abrir ${photo.alt}`}><img src={photo.thumbnailSrc ?? photo.src} alt={photo.alt} loading="lazy" decoding="async" /></button><figcaption>Foto {index + 1} de {officialPhotos.length}</figcaption></figure>)}</div>
+    </section>}
+
+    {current !== undefined && !current && <div className="inline-state">Cargando fotos de los partidos...</div>}
+    {current && matchGallery.length === 0 && <div className="edition-empty"><p className="eyebrow">Fotos de los partidos</p><h2>Resultados fotografiados</h2><p>Las fotos de los partidos aparecerán aquí a medida que se carguen los resultados.</p></div>}
+    {current && matchGallery.length > 0 && <section className="match-photo-gallery">
+      <div className="edition-panel-heading"><p className="eyebrow">Fotos de los partidos</p><h2>Resultados fotografiados</h2><p>{matchGallery.length} {matchGallery.length === 1 ? 'partido fotografiado' : 'partidos fotografiados'}, ordenados por categoría e instancia.</p></div>
       {categories.map((category) => {
-        const categoryPhotos = gallery.filter((photo) => photo.category === category);
+        const categoryPhotos = matchGallery.filter((photo) => photo.category === category);
         const headingId = `fotos-${normalizeSearchText(category).replace(/\s+/g, '-')}`;
         return <section className="match-photo-category" aria-labelledby={headingId} key={category}>
           <header className="match-photo-category-heading"><div><p className="eyebrow">Categoría</p><h3 id={headingId}>{category}</h3></div><span>{categoryPhotos.length} {categoryPhotos.length === 1 ? 'foto' : 'fotos'}</span></header>
-          <div className="edition-photo-grid match-photo-grid">
-            {categoryPhotos.map((photo) => <MatchPhotoCard photo={photo} key={`${photo.stage}-${photo.id}`} />)}
-          </div>
+          <div className="edition-photo-grid match-photo-grid">{categoryPhotos.map((photo) => <MatchPhotoCard photo={photo} key={`${photo.stage}-${photo.id}`} />)}</div>
         </section>;
       })}
-    </section>;
-  }
-  if (!photos.length) return <div className="edition-empty"><p className="eyebrow">Archivo fotográfico</p><h2>Fotos de {name}</h2><p>La galería está preparada y se completará cuando estén seleccionadas las fotos de esta edición.</p></div>;
-  return <section><div className="edition-panel-heading"><p className="eyebrow">Archivo fotográfico</p><h2>Fotos de {name}</h2><p>{photos.length} fotos de esta edición. Abrí una foto para verla en tamaño completo.</p></div><div className="edition-photo-grid">{photos.map((photo) => <figure key={photo.src}><a href={photo.src} target="_blank" rel="noreferrer"><img src={photo.src} alt={photo.alt} loading="lazy" /></a><figcaption>{photo.alt}</figcaption></figure>)}</div></section>;
+    </section>}
+
+    {current === undefined && edition.photos.length > 0 && <section><div className="edition-panel-heading"><p className="eyebrow">Archivo fotográfico</p><h2>Fotos de {edition.name}</h2><p>{edition.photos.length} fotos de esta edición. Abrí una foto para verla en tamaño completo.</p></div><div className="edition-photo-grid">{edition.photos.map((photo) => <figure key={photo.src}><a href={photo.src} target="_blank" rel="noreferrer"><img src={photo.thumbnailSrc ?? photo.src} alt={photo.alt} loading="lazy" /></a><figcaption>{photo.alt}</figcaption></figure>)}</div></section>}
+    {current === undefined && !edition.photos.length && !officialPhotos.length && <div className="edition-empty"><p className="eyebrow">Archivo fotográfico</p><h2>Fotos de {edition.name}</h2><p>La galería está preparada y se completará cuando estén seleccionadas las fotos de esta edición.</p></div>}
+
+    {selectedPhoto && selectedOfficialPhoto !== null && <div className="official-photo-lightbox" role="dialog" aria-modal="true" aria-label={`Foto ${selectedOfficialPhoto + 1} de la galería oficial`} onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedOfficialPhoto(null); }}>
+      <div className="official-photo-lightbox-content"><button type="button" className="official-photo-lightbox-close" onClick={() => setSelectedOfficialPhoto(null)} autoFocus aria-label="Cerrar visor">×</button><img src={selectedPhoto.src} alt={selectedPhoto.alt} /><div className="official-photo-lightbox-controls"><button type="button" onClick={() => setSelectedOfficialPhoto((selectedOfficialPhoto - 1 + officialPhotos.length) % officialPhotos.length)} aria-label="Foto anterior">← Anterior</button><span>{selectedOfficialPhoto + 1} / {officialPhotos.length}</span><button type="button" onClick={() => setSelectedOfficialPhoto((selectedOfficialPhoto + 1) % officialPhotos.length)} aria-label="Foto siguiente">Siguiente →</button></div></div>
+    </div>}
+  </section>;
 }
 
 function MatchPhotoCard({ photo }: { photo: MatchGalleryPhoto }) {
