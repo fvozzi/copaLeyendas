@@ -83,4 +83,13 @@ describe('community court directory', () => {
     expect(manager.delete).toHaveBeenCalledWith(CommunityCourtPlayerGroup, { courtId: 1 });
     expect(result).toMatchObject({ name: 'Central actualizado', active: false, hasCourtKeeper: true, currentlyInUse: false, playerGroups: [{ playerCount: 30 }] });
   });
+
+  it('lets directors delete a duplicate from the public directory', async () => {
+    const repository = { findOne: vi.fn(async () => court()), delete: vi.fn(async () => ({ affected: 1 })) };
+    const service = new CourtDirectoryService(repository as never, {} as never);
+
+    await expect(service.adminDelete(1)).resolves.toEqual({ id: 1 });
+    expect(repository.findOne).toHaveBeenCalledWith({ where: { id: 1 }, relations: { photos: true } });
+    expect(repository.delete).toHaveBeenCalledWith(1);
+  });
 });

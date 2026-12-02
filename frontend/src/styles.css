@@ -413,12 +413,21 @@
   gap: 0.4rem;
 }
 
-.community-court-gallery a {
+.community-court-gallery a,
+.community-court-gallery button {
   min-width: 0;
   overflow: hidden;
   border-radius: 8px;
   aspect-ratio: 4 / 3;
   background: rgba(23, 63, 57, 0.08);
+}
+
+.community-court-gallery button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
 }
 
 .community-court-gallery.is-single {
@@ -5167,4 +5176,77 @@ textarea {
   .faq-heading aside { padding: 1.1rem; }
   .faq-list summary { align-items: flex-start; padding: 1.05rem 0; }
   .faq-list details > div { padding-right: 0; }
+}
+
+.court-photo-carousel-backdrop {
+  position: fixed;
+  z-index: 4000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(3, 20, 22, 0.94);
+  backdrop-filter: blur(8px);
+}
+
+.court-photo-carousel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1120px, 100%);
+  height: min(88dvh, 860px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 22px;
+  color: white;
+  background: #071d1f;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+}
+
+.court-photo-carousel header,
+.court-photo-carousel footer { padding: 0.85rem 1rem; }
+.court-photo-carousel header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+.court-photo-carousel header div { display: grid; gap: 0.15rem; }
+.court-photo-carousel header strong { font-size: 1.08rem; }
+.court-photo-carousel header span,
+.court-photo-carousel footer p { color: rgba(255, 255, 255, 0.72); }
+.court-photo-carousel-close { width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 50%; color: white; background: transparent; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+.court-photo-carousel-stage { display: grid; min-height: 0; place-items: center; overflow: hidden; touch-action: pan-y; background: #020b0c; }
+.court-photo-carousel-stage img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.court-photo-carousel footer { border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.court-photo-carousel footer p { margin: 0 0 0.55rem; text-align: center; font-size: 0.86rem; }
+.court-photo-carousel footer p strong { color: white; }
+.court-photo-carousel-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.75rem; }
+.court-photo-carousel-controls button { min-height: 44px; padding: 0.55rem 0.85rem; border: 1px solid rgba(255, 255, 255, 0.32); border-radius: 10px; color: white; background: rgba(255, 255, 255, 0.08); cursor: pointer; }
+.court-photo-carousel-controls button:first-child { justify-self: start; }
+.court-photo-carousel-controls button:last-child { justify-self: end; }
+.court-photo-carousel-hint { color: rgba(255, 255, 255, 0.58); font-size: 0.8rem; text-align: center; }
+
+.court-duplicate-warning {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.2fr) auto;
+  align-items: start;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #d69a2d;
+  border-radius: 14px;
+  color: #54380a;
+  background: #fff7df;
+}
+.court-duplicate-warning p { margin: 0.25rem 0 0; }
+.court-duplicate-warning ul { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.court-duplicate-warning li { display: grid; gap: 0.05rem; }
+.court-duplicate-warning li span { font-size: 0.86rem; }
+.court-duplicate-warning a { color: inherit; font-weight: 800; white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .court-photo-carousel-backdrop { padding: 0; }
+  .court-photo-carousel { width: 100%; height: 100dvh; border: 0; border-radius: 0; }
+  .court-photo-carousel header { padding-top: max(0.85rem, env(safe-area-inset-top)); }
+  .court-photo-carousel footer { padding-bottom: max(0.85rem, env(safe-area-inset-bottom)); }
+  .court-photo-carousel-hint { display: none; }
+  .court-photo-carousel-controls { grid-template-columns: 1fr 1fr; }
+  .court-photo-carousel-controls button { width: 100%; }
+  .court-photo-carousel-controls button span { font-size: 0.82rem; }
+  .court-duplicate-warning { grid-template-columns: 1fr; }
+  .court-duplicate-warning a { white-space: normal; }
 }

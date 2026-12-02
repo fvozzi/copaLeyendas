@@ -140,6 +140,15 @@ export class CourtDirectoryService {
     }
   }
 
+  async adminDelete(id: number) {
+    const court = await this.courts.findOne({ where: { id }, relations: { photos: true } });
+    if (!court) throw new NotFoundException('Cancha no encontrada.');
+    const storedNames = [court.crestStoredName, ...(court.photos ?? []).map((photo) => photo.storedName)].filter((name): name is string => Boolean(name));
+    await this.courts.delete(id);
+    await Promise.all(storedNames.map(removeCommunityCourtPhoto));
+    return { id };
+  }
+
   async crest(courtId: number) {
     const court = await this.courts.findOne({ where: { id: courtId, active: true } });
     if (!court?.crestStoredName) throw new NotFoundException('Escudo no encontrado.');

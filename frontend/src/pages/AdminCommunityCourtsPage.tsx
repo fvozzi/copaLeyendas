@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { AdminDataGrid } from '../components/AdminDataGrid';
-import { getAdminCommunityCourts } from '../lib/api';
+import { deleteAdminCommunityCourt, getAdminCommunityCourts } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { communityCourtOrganizationLabels, communityCourtTypeLabels } from '../lib/court-directory';
 import type { AdminCommunityCourt } from '../types';
@@ -11,6 +11,7 @@ export function AdminCommunityCourtsPage() {
   const [items, setItems] = useState<AdminCommunityCourt[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
     if (user?.role !== 'DIRECTOR') {
@@ -19,6 +20,17 @@ export function AdminCommunityCourtsPage() {
     }
     getAdminCommunityCourts().then(setItems).catch((reason: Error) => setError(reason.message)).finally(() => setLoading(false));
   }, [user?.role]);
+
+  const remove = async (item: AdminCommunityCourt) => {
+    if (!window.confirm(`¿Eliminar definitivamente “${item.name}”?\n\nTambién se borrarán sus fotos y su escudo. Esta acción no se puede deshacer.`)) return;
+    setError(null); setDeletingId(item.id);
+    try {
+      await deleteAdminCommunityCourt(item.id);
+      setItems((current) => current.filter((court) => court.id !== item.id));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar la cancha.');
+    } finally { setDeletingId(null); }
+  };
 
   if (user?.role !== 'DIRECTOR') return <Navigate to="/app" replace />;
   return <div className="admin-panel">
@@ -31,6 +43,6 @@ export function AdminCommunityCourtsPage() {
       { label: 'Tipo', render: (item) => item.courtType ? communityCourtTypeLabels[item.courtType] : 'Sin informar' },
       { label: 'Ubicación', render: (item) => `${item.locality}, ${item.province}` },
       { label: 'Estado', render: (item) => <span className={`status-chip ${item.active ? 'status-live' : 'status-draft'}`}>{item.active ? 'Visible' : 'Oculta'}</span> },
-    ]} renderActions={(item) => <Link className="inline-link" to={`/app/directorio-canchas/${item.id}/editar`}>Editar</Link>} /></section>
+    ]} renderActions={(item) => <><Link className="inline-link" to={`/app/directorio-canchas/${item.id}/editar`}>Editar</Link><button type="button" className="danger-link" disabled={deletingId === item.id} onClick={() => void remove(item)}>{deletingId === item.id ? 'Eliminando...' : 'Eliminar'}</button></>} /></section>
   </div>;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { CourtMap } from '../components/CourtMap';
-import { createPublicCourt, getAdminCommunityCourt, resolveApiAssetUrl, searchCommunityCourtLocation, updateAdminCommunityCourt } from '../lib/api';
+import { createPublicCourt, getAdminCommunityCourt, getPublicCourts, resolveApiAssetUrl, searchCommunityCourtLocation, updateAdminCommunityCourt } from '../lib/api';
 import { communityCourtInstitutionNameLabels, communityCourtOrganizationLabels, communityCourtTypeLabels, courtColorLabels, frontisFinishLabels, frontonBackLabels, frontonTamburLabels, frontonWallLabels, pelotaCountries, shareMaterialLabels } from '../lib/court-directory';
 import { useAuth } from '../lib/auth';
 import type { AdminCommunityCourt, CommunityCourt, CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonBackType, FrontonTambur, FrontonWallOrientation, TrinquetShareMaterial } from '../types';
@@ -44,12 +44,15 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
   const [active, setActive] = useState(true);
   const [existingPhotos, setExistingPhotos] = useState<CommunityCourt['photos']>([]);
   const [loadingCourt, setLoadingCourt] = useState(Boolean(editCourtId));
+  const [directoryCourts, setDirectoryCourts] = useState<CommunityCourt[]>([]);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const photoPreviews = useMemo(() => photos.map((file) => ({ file, url: URL.createObjectURL(file) })), [photos]);
   const crestPreview = useMemo(() => crest ? URL.createObjectURL(crest) : null, [crest]);
+  const similarCourts = useMemo(() => findSimilarCommunityCourts(directoryCourts, form.name, form.institutionName, editCourtId), [directoryCourts, form.name, form.institutionName, editCourtId]);
 
   useEffect(() => () => photoPreviews.forEach(({ url }) => URL.revokeObjectURL(url)), [photoPreviews]);
   useEffect(() => () => { if (crestPreview) URL.revokeObjectURL(crestPreview); }, [crestPreview]);
+  useEffect(() => { getPublicCourts().then(setDirectoryCourts).catch(() => undefined); }, []);
   useEffect(() => {
     if (!editCourtId) return;
     setLoadingCourt(true); setError(null);
@@ -173,6 +176,11 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
         <div className="court-form-grid"><label>Nombre de la cancha<input name="name" value={form.name} onChange={(event) => change('name', event.target.value)} minLength={2} maxLength={140} pattern=".*\S.*" required /></label>
           <label>Tipo de institución<select name="organizationType" value={form.organizationType} onChange={(event) => change('organizationType', event.target.value)}>{Object.entries(communityCourtOrganizationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>{communityCourtInstitutionNameLabels[form.organizationType]}<input name="institutionName" value={form.institutionName} onChange={(event) => change('institutionName', event.target.value)} minLength={2} maxLength={160} pattern=".*\S.*" required /></label>
+          {similarCourts.length > 0 && <aside className="court-duplicate-warning court-form-wide" role="status">
+            <div><strong>Encontramos canchas con nombres parecidos</strong><p>Revisá si alguna ya es la que querés cargar. Es solo una advertencia: podés continuar y publicar igualmente.</p></div>
+            <ul>{similarCourts.map((court) => <li key={court.id}><strong>{court.name}</strong><span>{court.institutionName !== court.name ? `${court.institutionName} · ` : ''}{court.locality}, {court.province}</span></li>)}</ul>
+            <Link to="/canchas" target="_blank" rel="noreferrer">Abrir el directorio ↗</Link>
+          </aside>}
           <div className="court-crest-field court-form-wide">
             <div>{(crestPreview || existingCrestUrl) ? <img src={crestPreview ?? resolveApiAssetUrl(existingCrestUrl) ?? undefined} alt={crest ? 'Vista previa del nuevo escudo' : 'Escudo actual de la institución'} /> : <span aria-hidden="true">Sin escudo</span>}</div>
             <label>Escudo del club o institución <span>(opcional)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => chooseCrest(event.target.files)} /><small>JPG, PNG o WebP de hasta 5 MB. Se mostrará junto al nombre.</small></label>
@@ -264,4 +272,42 @@ function playerCountsFromCourt(court: AdminCommunityCourt) {
 
 function roundCoordinate(value: number) {
   return Math.round(value * 1_000_000) / 1_000_000;
+}
+
+export function findSimilarCommunityCourts(courts: CommunityCourt[], courtName: string, institutionName: string, excludedId?: number) {
+  const candidates = [courtName, institutionName].map(normalizeCourtName).filter((value) => value.length >= 4);
+  if (!candidates.length) return [];
+  return courts.filter((court) => court.id !== excludedId).map((court) => {
+    const existingNames = [court.name, court.institutionName].map(normalizeCourtName).filter(Boolean);
+    const score = Math.max(...candidates.flatMap((candidate) => existingNames.map((existing) => nameSimilarity(candidate, existing))));
+    return { court, score };
+  }).filter(({ score }) => score >= 0.68).sort((left, right) => right.score - left.score).slice(0, 4).map(({ court }) => court);
+}
+
+function normalizeCourtName(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function nameSimilarity(left: string, right: string) {
+  if (left === right) return 1;
+  if (Math.min(left.length, right.length) >= 5 && (left.includes(right) || right.includes(left))) return 0.9;
+  const editScore = 1 - levenshteinDistance(left, right) / Math.max(left.length, right.length);
+  const ignoredTokens = ['club', 'cancha', 'fronton', 'trinquete'];
+  const leftTokens = new Set(left.split(' ').filter((token) => token.length > 2 && !ignoredTokens.includes(token)));
+  const rightTokens = new Set(right.split(' ').filter((token) => token.length > 2 && !ignoredTokens.includes(token)));
+  const commonTokens = [...leftTokens].filter((token) => rightTokens.has(token)).length;
+  const tokenScore = commonTokens / Math.max(new Set([...leftTokens, ...rightTokens]).size, 1);
+  return Math.max(editScore, tokenScore);
+}
+
+function levenshteinDistance(left: string, right: string) {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
+    const current = [leftIndex];
+    for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
+      current[rightIndex] = Math.min(current[rightIndex - 1] + 1, previous[rightIndex] + 1, previous[rightIndex - 1] + (left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1));
+    }
+    previous = current;
+  }
+  return previous[right.length];
 }

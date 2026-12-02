@@ -62,6 +62,7 @@ export function createPublicCourt(payload: CommunityCourtPayload, photos: File[]
 }
 export function getAdminCommunityCourts() { return request<AdminCommunityCourt[]>('/court-directory', {}, true); }
 export function getAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}`, {}, true); }
+export function deleteAdminCommunityCourt(id: number) { return request<{ id: number }>(`/court-directory/${id}`, { method: 'DELETE' }, true); }
 export function updateAdminCommunityCourt(id: number, payload: CommunityCourtPayload, active: boolean, photos: File[] = [], crest?: File | null) {
   const formData = communityCourtFormData(payload, photos, crest); formData.append('active', String(active));
   return request<AdminCommunityCourt>(`/court-directory/${id}`, { method: 'PATCH', body: formData }, true);

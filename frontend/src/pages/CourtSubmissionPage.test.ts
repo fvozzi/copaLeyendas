@@ -1,16 +1,36 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
-import { createPublicCourt, searchCommunityCourtLocation } from '../lib/api';
-import { CourtSubmissionPage } from './CourtSubmissionPage';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createPublicCourt, getPublicCourts, searchCommunityCourtLocation } from '../lib/api';
+import type { CommunityCourt } from '../types';
+import { CourtSubmissionPage, findSimilarCommunityCourts } from './CourtSubmissionPage';
 
 vi.mock('../components/CourtMap', () => ({ CourtMap: ({ onPositionChange }: { onPositionChange: (position: { latitude: number; longitude: number }) => void }) => createElement('button', { type: 'button', id: 'choose-location', onClick: () => onPositionChange({ latitude: -34.6, longitude: -58.4 }) }, 'Elegir punto') }));
-vi.mock('../lib/api', () => ({ createPublicCourt: vi.fn(), searchCommunityCourtLocation: vi.fn() }));
+vi.mock('../lib/api', () => ({ createPublicCourt: vi.fn(), getPublicCourts: vi.fn(async () => []), getAdminCommunityCourt: vi.fn(), searchCommunityCourtLocation: vi.fn(), updateAdminCommunityCourt: vi.fn(), resolveApiAssetUrl: (path: string) => path }));
 
 let root: Root;
 let container: HTMLDivElement;
+beforeEach(() => { vi.mocked(getPublicCourts).mockResolvedValue([]); });
 afterEach(async () => { if (root) await act(async () => root.unmount()); container?.remove(); vi.resetAllMocks(); });
+
+it('detects similar names without treating them as a validation error', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const existing = { id: 8, name: 'Cancha Central', institutionName: 'Club Central', locality: 'Azul', province: 'Buenos Aires', photos: [] } as unknown as CommunityCourt;
+  expect(findSimilarCommunityCourts([existing], 'Cancha Sentral', '', undefined)).toEqual([existing]);
+  vi.mocked(getPublicCourts).mockResolvedValue([existing]);
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtSubmissionPage))));
+  const nameInput = [...container.querySelectorAll('label')].find((label) => label.textContent?.startsWith('Nombre de la cancha'))?.querySelector('input') as HTMLInputElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(nameInput, 'Cancha Sentral');
+    nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(container.textContent).toContain('Encontramos canchas con nombres parecidos');
+  expect(container.textContent).toContain('podés continuar y publicar igualmente');
+  expect(container.querySelector('.court-duplicate-warning')).not.toBeNull();
+  expect(container.querySelector('.court-form-error-summary')).toBeNull();
+});
 
 it('explains clearly when required fields prevent saving', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

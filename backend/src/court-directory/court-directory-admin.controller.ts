@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, ParseIntPipe, Patch, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Patch, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { CurrentUser, type AuthenticatedUser } from '../auth/current-user.decorator';
@@ -34,6 +34,12 @@ export class CourtDirectoryAdminController {
     if (photos.some((photo) => !allowedTypes.includes(photo.mimetype))) throw new BadRequestException('Las fotos deben ser JPG, PNG, WebP, HEIC o HEIF.');
     if (crest && !['image/jpeg', 'image/png', 'image/webp'].includes(crest.mimetype)) throw new BadRequestException('El escudo debe ser JPG, PNG o WebP.');
     return this.directory.adminUpdate(id, dto, photos, crest);
+  }
+
+  @Delete(':id')
+  remove(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) {
+    this.assertDirector(user);
+    return this.directory.adminDelete(id);
   }
 
   private assertDirector(user: AuthenticatedUser) {

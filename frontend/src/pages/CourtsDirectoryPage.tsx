@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CourtMap } from '../components/CourtMap';
+import { buildCourtPhotoSlides, CourtPhotoCarousel } from '../components/CourtPhotoCarousel';
 import { getPublicCourts, resolveApiAssetUrl } from '../lib/api';
 import { ageRangeLabel, communityCourtOrganizationLabels, communityCourtTypeLabels, communityGenderLabels, courtFeatureLabels, pelotaCountries } from '../lib/court-directory';
 import type { CommunityCourt, CommunityCourtType, CommunityPlayerGender } from '../types';
@@ -27,6 +28,7 @@ export function CourtsDirectoryPage() {
   const [selectedCourtId, setSelectedCourtId] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(() => !isMobileViewport());
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
+  const [carouselIndex, setCarouselIndex] = useState<number | null>(null);
 
   useEffect(() => {
     getPublicCourts().then(setCourts).catch((reason: Error) => setError(reason.message)).finally(() => setLoading(false));
@@ -45,6 +47,7 @@ export function CourtsDirectoryPage() {
   }), [courts, search, country, courtType, gender, age, currentlyInUse, hasSchool, hasPhotos, hasContact]);
   const distances = useMemo(() => new Map(courts.map((court) => [court.id, userPosition ? distanceInKilometers(userPosition, court) : null])), [courts, userPosition]);
   const visible = useMemo(() => sortCommunityCourts(filtered, sortBy, distances), [filtered, sortBy, distances]);
+  const photoSlides = useMemo(() => buildCourtPhotoSlides(visible), [visible]);
   const stats = useMemo(() => calculateDirectoryStats(courts), [courts]);
   const totalPlayers = visible.reduce((total, court) => total + court.totalPlayers, 0);
   const activeFilterCount = [search, country, courtType, gender, age, currentlyInUse, hasSchool, hasPhotos, hasContact].filter(Boolean).length;
@@ -81,6 +84,10 @@ export function CourtsDirectoryPage() {
     hasPhotos && { label: 'Con fotos', clear: () => setHasPhotos(false) },
     hasContact && { label: 'Con contacto', clear: () => setHasContact(false) },
   ].filter(Boolean) as { label: string; clear: () => void }[];
+  const openCarousel = (courtId: number, photoId: number) => {
+    const index = photoSlides.findIndex((slide) => slide.courtId === courtId && slide.photoId === photoId);
+    if (index >= 0) setCarouselIndex(index);
+  };
 
   return <section className="content-band court-directory-page">
     <header className="court-directory-hero">
@@ -126,7 +133,7 @@ export function CourtsDirectoryPage() {
     {loading ? <div className="inline-state">Cargando mapa de canchas...</div> : !visible.length ? <div className="edition-empty"><p className="eyebrow">Sin coincidencias</p><h2>No encontramos canchas con esos filtros</h2><p>Probá otra búsqueda o sumá una cancha que todavía no figure.</p><button type="button" className="secondary-button" onClick={clearFilters}>Limpiar filtros</button><Link to="/canchas/nueva" className="primary-button">Agregar cancha</Link></div> : <>
       <div id="court-directory-map" className={`court-directory-map-view${mobileView === 'map' ? ' is-mobile-active' : ''}`}><CourtMap courts={visible} selectedCourtId={selectedCourtId} onCourtSelect={(court) => setSelectedCourtId(court.id)} className="court-directory-map" /></div>
       <div className={`court-directory-list-view${mobileView === 'list' ? ' is-mobile-active' : ''}`}><div className="community-court-grid">{visible.map((court) => <article className={`community-court-card${court.id === selectedCourtId ? ' is-selected' : ''}`} key={court.id}>
-      {(court.photos ?? []).length > 0 && <div className={`community-court-gallery${court.photos.length === 1 ? ' is-single' : ''}`}>{court.photos.map((photo, index) => <a key={photo.id} href={resolveApiAssetUrl(photo.url) ?? undefined} target="_blank" rel="noreferrer"><img src={resolveApiAssetUrl(photo.url) ?? undefined} alt={`${court.name}, foto ${index + 1}`} loading="lazy" decoding="async" /></a>)}</div>}
+      {(court.photos ?? []).length > 0 && <div className={`community-court-gallery${court.photos.length === 1 ? ' is-single' : ''}`}>{court.photos.map((photo, index) => <button type="button" key={photo.id} onClick={() => openCarousel(court.id, photo.id)} aria-label={`Abrir foto ${index + 1} de ${court.name}`}><img src={resolveApiAssetUrl(photo.url) ?? undefined} alt={`${court.name}, foto ${index + 1}`} loading="lazy" decoding="async" /></button>)}</div>}
       <div className="community-court-identity">
         {court.crestUrl && <img className="community-court-crest" src={resolveApiAssetUrl(court.crestUrl) ?? undefined} alt={`Escudo de ${court.institutionName}`} loading="lazy" decoding="async" />}
         <div><p className="eyebrow">{court.organizationType ? `${communityCourtOrganizationLabels[court.organizationType]} · ` : ''}{court.courtType ? `${communityCourtTypeLabels[court.courtType]} · ` : ''}{court.country}</p><h2>{court.name}</h2>{court.institutionName !== court.name && <p className="community-court-institution">{court.institutionName}</p>}<p>{court.locality}, {court.province}</p>{court.address && <small>{court.address}</small>}</div>
@@ -138,6 +145,7 @@ export function CourtsDirectoryPage() {
       <ul>{court.playerGroups.map((group, index) => <li key={group.id ?? `${group.gender}-${index}`}><strong>{group.playerCount}</strong><span>{communityGenderLabels[group.gender]} · {ageRangeLabel(group)}</span></li>)}</ul>
       <button type="button" className="inline-link" onClick={() => selectCourt(court)}>Ver en el mapa</button>
     </article>)}</div></div></>}
+    {carouselIndex !== null && <CourtPhotoCarousel slides={photoSlides} initialIndex={carouselIndex} onClose={() => setCarouselIndex(null)} />}
   </section>;
 }
 
