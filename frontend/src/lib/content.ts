@@ -59,10 +59,10 @@ export const shirtSizeLabels: ShirtSize[] = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL',
 export const shirtModelLabels: ShirtModel[] = ['Guastavino Color 1', 'Guastavino Color 2', 'Dabber Color 3', 'Dabber Color 4'];
 
 export const tournamentHighlights = [
-  'Edicion de noviembre dedicada a Damas',
-  'Mas de 100 pelotaris convocadas',
-  '9 canchas activas en paralelo en Buenos Aires',
-  'Proyeccion federal con localidades de todo el pais',
+  '26, 27 y 28 de febrero de 2027 · fecha tentativa',
+  'Preinscripción para equipos del interior desde enero',
+  'Tres jornadas de competencia y encuentro',
+  'Más novedades y confirmaciones próximamente',
 ];
 
 export const tournamentStory = {
@@ -70,8 +70,9 @@ export const tournamentStory = {
   subtitle:
     'Un torneo federal que cruza memoria, competencia y comunidad en una sola plataforma.',
   description:
-    'Copa Leyendas Femme Edición "Silvina Cimadamore".',
-  schedule: 'Noviembre 2026',
-  place: 'Ciudad de Buenos Aires',
+    'Un encuentro federal que cruza memoria, competencia y comunidad. La próxima edición ya empieza a tomar forma.',
+  schedule: '26, 27 y 28 de febrero de 2027 · fecha por confirmar',
+  place: 'Preinscripción para equipos del interior desde enero de 2027',
   instagramUrl: 'https://www.instagram.com/copa.leyendas.pelotapaleta/',
+  youtubeUrl: 'https://www.youtube.com/playlist?list=PLIrYhifQfct3CIuNXUsD_JDbSO6AGcHmk',
 };

@@ -24,6 +24,19 @@ export async function storeCommunityCourtPhoto(buffer: Buffer) {
   return storedName;
 }
 
+export async function storeCommunityCourtCrest(buffer: Buffer) {
+  const storedName = `${randomUUID()}.webp`;
+  const normalized = await sharp(buffer)
+    .rotate()
+    .resize({ width: 800, height: 800, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 90, alphaQuality: 100, smartSubsample: true })
+    .toBuffer();
+  const directory = resolveCommunityCourtPhotoDir();
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, storedName), normalized, { flag: 'wx' });
+  return storedName;
+}
+
 export function readCommunityCourtPhoto(storedName: string) {
   return readFile(join(resolveCommunityCourtPhotoDir(), storedName));
 }

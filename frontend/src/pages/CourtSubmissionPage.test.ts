@@ -33,7 +33,7 @@ it('submits the exact map point and a configurable player group', async () => {
   Object.defineProperty(window, 'scrollTo', { value: vi.fn(), configurable: true });
   Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:court-photo'), configurable: true });
   Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
-  vi.mocked(createPublicCourt).mockImplementation(async (payload) => ({ id: 1, totalPlayers: 30, createdAt: '', ...payload, playerGroups: payload.playerGroups, photos: [] }));
+  vi.mocked(createPublicCourt).mockImplementation(async (payload) => ({ id: 1, totalPlayers: 30, createdAt: '', crestUrl: null, ...payload, playerGroups: payload.playerGroups, photos: [] }));
   vi.mocked(searchCommunityCourtLocation).mockResolvedValue({ latitude: -34.61, longitude: -58.42, displayName: 'Morón, Buenos Aires, Argentina' });
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtSubmissionPage))));
@@ -62,8 +62,13 @@ it('submits the exact map point and a configurable player group', async () => {
   setLabelValue('Instagram', '@clubcentral');
   await clickLabelCheckbox('Cuenta con escuelita');
   await clickLabelCheckbox('Tiene canchero');
+  const crest = new File(['escudo'], 'escudo.png', { type: 'image/png' });
+  const crestInput = [...container.querySelectorAll('label')].find((label) => label.textContent?.startsWith('Escudo del club'))?.querySelector('input[type="file"]') as HTMLInputElement;
+  Object.defineProperty(crestInput, 'files', { value: [crest], configurable: true });
+  await act(async () => { crestInput.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(container.textContent).toContain('Quitar nuevo escudo');
   const photo = new File(['foto'], 'cancha.jpg', { type: 'image/jpeg' });
-  const photoInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+  const photoInput = [...container.querySelectorAll('label')].find((label) => label.textContent?.startsWith('Agregar fotos'))?.querySelector('input[type="file"]') as HTMLInputElement;
   Object.defineProperty(photoInput, 'files', { value: [photo], configurable: true });
   await act(async () => { photoInput.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(container.textContent).toContain('cancha.jpg');
@@ -78,7 +83,7 @@ it('submits the exact map point and a configurable player group', async () => {
   await act(async () => { (container.querySelector('#choose-location') as HTMLButtonElement).click(); });
   await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 
-  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', institutionName: 'Asociación Central', locality: 'Morón', latitude: -34.6, longitude: -58.4, frontisFinish: 'HARD_STONE', courtColor: 'LIGHT_BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'example.com', contactInstagram: '@clubcentral', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, courtType: 'FRONTON', frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo]);
+  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', institutionName: 'Asociación Central', locality: 'Morón', latitude: -34.6, longitude: -58.4, frontisFinish: 'HARD_STONE', courtColor: 'LIGHT_BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'example.com', contactInstagram: '@clubcentral', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, courtType: 'FRONTON', frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo], crest);
 
   function setInputValueByAria(label: string, value: string) {
     const control = container.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { CourtMap } from '../components/CourtMap';
 import { createPublicCourt, getAdminCommunityCourt, resolveApiAssetUrl, searchCommunityCourtLocation, updateAdminCommunityCourt } from '../lib/api';
-import { communityCourtInstitutionNameLabels, communityCourtOrganizationLabels, communityCourtTypeLabels, courtColorLabels, frontisFinishLabels, frontonBackLabels, frontonTamburLabels, frontonWallLabels, shareMaterialLabels, southAmericanCountries } from '../lib/court-directory';
+import { communityCourtInstitutionNameLabels, communityCourtOrganizationLabels, communityCourtTypeLabels, courtColorLabels, frontisFinishLabels, frontonBackLabels, frontonTamburLabels, frontonWallLabels, pelotaCountries, shareMaterialLabels } from '../lib/court-directory';
 import { useAuth } from '../lib/auth';
 import type { AdminCommunityCourt, CommunityCourt, CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonBackType, FrontonTambur, FrontonWallOrientation, TrinquetShareMaterial } from '../types';
 
@@ -33,6 +33,8 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
   const [position, setPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const [playerCounts, setPlayerCounts] = useState(emptyPlayerCounts);
   const [photos, setPhotos] = useState<File[]>([]);
+  const [crest, setCrest] = useState<File | null>(null);
+  const [existingCrestUrl, setExistingCrestUrl] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,14 +46,16 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
   const [loadingCourt, setLoadingCourt] = useState(Boolean(editCourtId));
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const photoPreviews = useMemo(() => photos.map((file) => ({ file, url: URL.createObjectURL(file) })), [photos]);
+  const crestPreview = useMemo(() => crest ? URL.createObjectURL(crest) : null, [crest]);
 
   useEffect(() => () => photoPreviews.forEach(({ url }) => URL.revokeObjectURL(url)), [photoPreviews]);
+  useEffect(() => () => { if (crestPreview) URL.revokeObjectURL(crestPreview); }, [crestPreview]);
   useEffect(() => {
     if (!editCourtId) return;
     setLoadingCourt(true); setError(null);
     getAdminCommunityCourt(editCourtId).then((court) => {
       setForm(formFromCourt(court)); setPosition({ latitude: court.latitude, longitude: court.longitude });
-      setPlayerCounts(playerCountsFromCourt(court)); setExistingPhotos(court.photos); setActive(court.active);
+      setPlayerCounts(playerCountsFromCourt(court)); setExistingPhotos(court.photos); setExistingCrestUrl(court.crestUrl); setActive(court.active);
     }).catch((reason: Error) => setError(reason.message)).finally(() => setLoadingCourt(false));
   }, [editCourtId]);
 
@@ -67,13 +71,20 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
     if (selected.some((file) => !['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(file.type))) { setError('Las fotos deben ser JPG, PNG, WebP, HEIC o HEIF.'); return; }
     setError(null); setPhotos(selected);
   };
+  const chooseCrest = (files: FileList | null) => {
+    const selected = files?.[0] ?? null;
+    if (!selected) { setCrest(null); return; }
+    if (selected.size > 5 * 1024 * 1024) { setError('El escudo puede pesar hasta 5 MB.'); return; }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) { setError('El escudo debe ser JPG, PNG o WebP.'); return; }
+    setError(null); setCrest(selected);
+  };
 
   const searchLocation = async () => {
     const query = [form.address, form.locality, form.province, form.country].filter(Boolean).join(', ');
     if (!form.locality.trim() || !form.province.trim()) { setError('Completá localidad y provincia/departamento para buscar la ubicación.'); return; }
     setLocating(true); setError(null);
     try {
-      const countryCode = southAmericanCountries.find((country) => country.name === form.country)?.code;
+      const countryCode = pelotaCountries.find((country) => country.name === form.country)?.code;
       const result = await searchCommunityCourtLocation({ query, countryCode });
       setPosition({ latitude: result.latitude, longitude: result.longitude });
       setInvalidSections((current) => current.filter((section) => section !== 'location'));
@@ -142,14 +153,14 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
         lengthMeters: form.lengthMeters === '' ? null : Number(form.lengthMeters), widthMeters: form.widthMeters === '' ? null : Number(form.widthMeters),
         playerGroups: parsedGroups,
       };
-      setCreated(editCourtId ? await updateAdminCommunityCourt(editCourtId, payload, active, photos) : await createPublicCourt(payload, photos));
+      setCreated(editCourtId ? await updateAdminCommunityCourt(editCourtId, payload, active, photos, crest) : await createPublicCourt(payload, photos, crest));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo guardar la cancha.'); }
     finally { setSaving(false); }
   };
 
   if (loadingCourt) return <div className="inline-state">Cargando cancha...</div>;
-  if (created) return <section className="content-band"><div className="registration-success court-submission-success"><p className="eyebrow">{editCourtId ? 'Cancha actualizada' : 'Cancha publicada'}</p><h1>{created.name} {editCourtId ? 'quedó actualizada' : 'ya forma parte del mapa'}</h1><p>{editCourtId ? 'Los cambios ya están disponibles en el directorio.' : 'Gracias por ayudar a construir el directorio de la comunidad pelotari.'}</p><div className="form-actions"><Link to={editCourtId ? '/app/directorio-canchas' : '/canchas'} className="primary-button">{editCourtId ? 'Volver al directorio' : 'Ver todas las canchas'}</Link>{!editCourtId && <button type="button" className="secondary-button" onClick={() => { setCreated(null); setForm(emptyCourtForm()); setPosition(null); setPlayerCounts(emptyPlayerCounts()); setPhotos([]); }}>Cargar otra cancha</button>}</div></div></section>;
+  if (created) return <section className="content-band"><div className="registration-success court-submission-success"><p className="eyebrow">{editCourtId ? 'Cancha actualizada' : 'Cancha publicada'}</p><h1>{created.name} {editCourtId ? 'quedó actualizada' : 'ya forma parte del mapa'}</h1><p>{editCourtId ? 'Los cambios ya están disponibles en el directorio.' : 'Gracias por ayudar a construir el directorio de la comunidad pelotari.'}</p><div className="form-actions"><Link to={editCourtId ? '/app/directorio-canchas' : '/canchas'} className="primary-button">{editCourtId ? 'Volver al directorio' : 'Ver todas las canchas'}</Link>{!editCourtId && <button type="button" className="secondary-button" onClick={() => { setCreated(null); setForm(emptyCourtForm()); setPosition(null); setPlayerCounts(emptyPlayerCounts()); setPhotos([]); setCrest(null); setExistingCrestUrl(null); }}>Cargar otra cancha</button>}</div></div></section>;
 
   return <section className="content-band court-submission-page">
     <header className="court-submission-heading"><div><p className="eyebrow">Directorio comunitario</p><h1>{editCourtId ? 'Editar cancha' : 'Sumá tu cancha al mapa'}</h1><p>Completá los datos y marcá la ubicación exacta. Las medidas son opcionales.</p></div><Link to={editCourtId ? '/app/directorio-canchas' : '/canchas'} className="inline-link">← {editCourtId ? 'Volver al directorio' : 'Volver al mapa'}</Link></header>
@@ -162,8 +173,13 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
         <div className="court-form-grid"><label>Nombre de la cancha<input name="name" value={form.name} onChange={(event) => change('name', event.target.value)} minLength={2} maxLength={140} pattern=".*\S.*" required /></label>
           <label>Tipo de institución<select name="organizationType" value={form.organizationType} onChange={(event) => change('organizationType', event.target.value)}>{Object.entries(communityCourtOrganizationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>{communityCourtInstitutionNameLabels[form.organizationType]}<input name="institutionName" value={form.institutionName} onChange={(event) => change('institutionName', event.target.value)} minLength={2} maxLength={160} pattern=".*\S.*" required /></label>
+          <div className="court-crest-field court-form-wide">
+            <div>{(crestPreview || existingCrestUrl) ? <img src={crestPreview ?? resolveApiAssetUrl(existingCrestUrl) ?? undefined} alt={crest ? 'Vista previa del nuevo escudo' : 'Escudo actual de la institución'} /> : <span aria-hidden="true">Sin escudo</span>}</div>
+            <label>Escudo del club o institución <span>(opcional)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => chooseCrest(event.target.files)} /><small>JPG, PNG o WebP de hasta 5 MB. Se mostrará junto al nombre.</small></label>
+            {crest && <button type="button" className="danger-link" onClick={() => setCrest(null)}>Quitar nuevo escudo</button>}
+          </div>
           <label>Tipo de cancha<select value={form.courtType} onChange={(event) => change('courtType', event.target.value)}>{Object.entries(communityCourtTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label>País<select name="country" value={form.country} onChange={(event) => change('country', event.target.value)} required>{southAmericanCountries.map((country) => <option key={country.code}>{country.name}</option>)}</select></label>
+          <label>País<select name="country" value={form.country} onChange={(event) => change('country', event.target.value)} required>{pelotaCountries.map((country) => <option key={country.code}>{country.name}</option>)}</select></label>
           <label>Provincia / departamento / estado<input name="province" value={form.province} onChange={(event) => change('province', event.target.value)} minLength={2} maxLength={120} pattern=".*\S.*" required /></label>
           <label>Localidad<input name="locality" value={form.locality} onChange={(event) => change('locality', event.target.value)} minLength={2} maxLength={120} pattern=".*\S.*" required /></label>
           <label>Dirección o referencia <span>(opcional)</span><input value={form.address} onChange={(event) => change('address', event.target.value)} /></label>

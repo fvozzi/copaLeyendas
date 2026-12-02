@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CourtMap } from '../components/CourtMap';
 import { getPublicCourts, resolveApiAssetUrl } from '../lib/api';
-import { ageRangeLabel, communityCourtOrganizationLabels, communityCourtTypeLabels, communityGenderLabels, courtFeatureLabels, southAmericanCountries } from '../lib/court-directory';
+import { ageRangeLabel, communityCourtOrganizationLabels, communityCourtTypeLabels, communityGenderLabels, courtFeatureLabels, pelotaCountries } from '../lib/court-directory';
 import type { CommunityCourt, CommunityCourtType, CommunityPlayerGender } from '../types';
 
 export type CommunityCourtSort = 'DEFAULT' | 'NAME' | 'LOCALITY' | 'DISTANCE' | 'PLAYERS' | 'OLDEST' | 'NEWEST';
@@ -111,7 +111,7 @@ export function CourtsDirectoryPage() {
       </div>
       {locationError && <p className="court-directory-location-error" role="alert">{locationError}</p>}
       {filtersOpen && <section id="court-directory-filters" className="court-directory-filters" aria-label="Filtros de canchas">
-        <label>País<select value={country} onChange={(event) => setCountry(event.target.value)}><option value="">Todos</option>{southAmericanCountries.map((item) => <option key={item.code} value={item.name}>{item.name}</option>)}</select></label>
+        <label>País<select value={country} onChange={(event) => setCountry(event.target.value)}><option value="">Todos</option>{pelotaCountries.map((item) => <option key={item.code} value={item.name}>{item.name}</option>)}</select></label>
         <label>Tipo<select value={courtType} onChange={(event) => setCourtType(event.target.value as CommunityCourtType | '')}><option value="">Todos</option>{Object.entries(communityCourtTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Jugadores<select value={gender} onChange={(event) => setGender(event.target.value as CommunityPlayerGender | '')}><option value="">Todos</option>{Object.entries(communityGenderLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Edad<input type="number" min="0" max="120" placeholder="Ej. 45" value={age} onChange={(event) => setAge(event.target.value)} /></label>
@@ -127,7 +127,10 @@ export function CourtsDirectoryPage() {
       <div id="court-directory-map" className={`court-directory-map-view${mobileView === 'map' ? ' is-mobile-active' : ''}`}><CourtMap courts={visible} selectedCourtId={selectedCourtId} onCourtSelect={(court) => setSelectedCourtId(court.id)} className="court-directory-map" /></div>
       <div className={`court-directory-list-view${mobileView === 'list' ? ' is-mobile-active' : ''}`}><div className="community-court-grid">{visible.map((court) => <article className={`community-court-card${court.id === selectedCourtId ? ' is-selected' : ''}`} key={court.id}>
       {(court.photos ?? []).length > 0 && <div className={`community-court-gallery${court.photos.length === 1 ? ' is-single' : ''}`}>{court.photos.map((photo, index) => <a key={photo.id} href={resolveApiAssetUrl(photo.url) ?? undefined} target="_blank" rel="noreferrer"><img src={resolveApiAssetUrl(photo.url) ?? undefined} alt={`${court.name}, foto ${index + 1}`} loading="lazy" decoding="async" /></a>)}</div>}
-      <div><p className="eyebrow">{court.organizationType ? `${communityCourtOrganizationLabels[court.organizationType]} · ` : ''}{court.courtType ? `${communityCourtTypeLabels[court.courtType]} · ` : ''}{court.country}</p><h2>{court.name}</h2>{court.institutionName !== court.name && <p className="community-court-institution">{court.institutionName}</p>}<p>{court.locality}, {court.province}</p>{court.address && <small>{court.address}</small>}</div>
+      <div className="community-court-identity">
+        {court.crestUrl && <img className="community-court-crest" src={resolveApiAssetUrl(court.crestUrl) ?? undefined} alt={`Escudo de ${court.institutionName}`} loading="lazy" decoding="async" />}
+        <div><p className="eyebrow">{court.organizationType ? `${communityCourtOrganizationLabels[court.organizationType]} · ` : ''}{court.courtType ? `${communityCourtTypeLabels[court.courtType]} · ` : ''}{court.country}</p><h2>{court.name}</h2>{court.institutionName !== court.name && <p className="community-court-institution">{court.institutionName}</p>}<p>{court.locality}, {court.province}</p>{court.address && <small>{court.address}</small>}</div>
+      </div>
       <div className="community-court-measures"><span><strong>{court.totalPlayers}</strong> jugadores/as</span>{distances.get(court.id) !== null && <span><strong>{formatDistance(distances.get(court.id)!)}</strong> de distancia</span>}{court.lengthMeters && <span><strong>{court.lengthMeters} m</strong> de largo</span>}{court.widthMeters && <span><strong>{court.widthMeters} m</strong> de ancho</span>}</div>
       <div className="community-court-features">{courtFeatureLabels(court).map((feature) => <span key={feature}>{feature}</span>)}</div>
       {court.history && <details className="community-court-history"><summary>Historia de la cancha</summary><p>{court.history}</p></details>}

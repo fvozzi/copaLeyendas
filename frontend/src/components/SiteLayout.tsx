@@ -32,15 +32,16 @@ export function SiteLayout() {
               {sectionMeta[key].label}
             </NavLink>
           ))}
-          <NavLink to="/museo-pelotari" className="site-nav-link">
-            Museo Pelotari
+          <NavLink to="/preguntas-frecuentes" className="site-nav-link">
+            Preguntas frecuentes
           </NavLink>
           <NavLink to="/canchas" className="site-nav-link">
             Canchas
           </NavLink>
-          <NavLink to="/inscripcion" className="site-nav-link site-nav-link-accent">
-            Inscripcion
-          </NavLink>
+          <div className="site-social-links" aria-label="Redes de Copa Leyendas">
+            <a href={tournamentStory.instagramUrl} target="_blank" rel="noreferrer" aria-label="Copa Leyendas en Instagram" title="Instagram"><InstagramIcon /></a>
+            <a href={tournamentStory.youtubeUrl} target="_blank" rel="noreferrer" aria-label="Entrevistas de Copa Leyendas en YouTube" title="YouTube"><YoutubeIcon /></a>
+          </div>
         </nav>
       </header>
       <main>
@@ -55,8 +56,19 @@ export function SiteLayout() {
           <a href={tournamentStory.instagramUrl} target="_blank" rel="noreferrer">
             Instagram oficial
           </a>
+          <a href={tournamentStory.youtubeUrl} target="_blank" rel="noreferrer">
+            Entrevistas en YouTube
+          </a>
         </div>
       </footer>
     </div>
   );
+}
+
+function InstagramIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4.25" /><circle className="social-icon-dot" cx="17.4" cy="6.7" r="1" /></svg>;
+}
+
+function YoutubeIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8.1a3 3 0 0 0-2.1-2.2C17.1 5.4 12 5.4 12 5.4s-5.1 0-6.9.5A3 3 0 0 0 3 8.1 31 31 0 0 0 2.6 12 31 31 0 0 0 3 15.9a3 3 0 0 0 2.1 2.2c1.8.5 6.9.5 6.9.5s5.1 0 6.9-.5a3 3 0 0 0 2.1-2.2 31 31 0 0 0 .4-3.9 31 31 0 0 0-.4-3.9Z" /><path className="social-icon-play" d="m10 9 5 3-5 3Z" /></svg>;
 }

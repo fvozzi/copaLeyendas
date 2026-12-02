@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout } from './components/AdminLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { SiteLayout } from './components/SiteLayout';
@@ -30,7 +30,7 @@ import { TournamentEditionPage } from './pages/TournamentEditionPage';
 import { AdminResultsPage } from './pages/AdminResultsPage';
 import { AdminDistributionPage } from './pages/AdminDistributionPage';
 import { TeamCuilPage } from './pages/TeamCuilPage';
-import { MuseumPage } from './pages/MuseumPage';
+import { FaqPage } from './pages/FaqPage';
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage';
 import { AdminCommunityCourtsPage } from './pages/AdminCommunityCourtsPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -48,7 +48,8 @@ export default function App() {
           <Route element={<SiteLayout />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/secciones/:section" element={<SectionPage />} />
-            <Route path="/museo-pelotari" element={<MuseumPage />} />
+            <Route path="/preguntas-frecuentes" element={<FaqPage />} />
+            <Route path="/museo-pelotari" element={<Navigate to="/secciones/historias" replace />} />
             <Route path="/torneos/:edition" element={<TournamentEditionPage />} />
             <Route path="/post/:slug" element={<PostPage />} />
             <Route path="/inscripcion" element={<RegistrationPage />} />

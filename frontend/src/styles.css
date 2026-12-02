@@ -385,6 +385,27 @@
   transform: translateY(-2px);
 }
 
+.community-court-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.community-court-identity > div {
+  min-width: 0;
+}
+
+.community-court-crest {
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  padding: 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+}
+
 .community-court-gallery,
 .court-photo-previews {
   display: grid;
@@ -578,6 +599,46 @@
   border: 1px dashed var(--clay);
   border-radius: 10px;
   background: rgba(207, 100, 72, 0.05);
+}
+
+.court-crest-field {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
+  border: 1px dashed var(--clay);
+  border-radius: 10px;
+  background: rgba(207, 100, 72, 0.05);
+}
+
+.court-crest-field > div {
+  display: grid;
+  width: 112px;
+  height: 112px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+
+.court-crest-field img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0.35rem;
+}
+
+.court-crest-field label {
+  min-width: 0;
+}
+
+.court-crest-field small {
+  color: var(--ink-soft);
+  font-weight: 500;
 }
 
 .court-photo-previews figure {
@@ -801,6 +862,9 @@
   .court-form-submit > a { width: 100%; }
   .court-form-submit { align-items: stretch; }
   .court-photo-previews { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .court-crest-field { grid-template-columns: 88px minmax(0, 1fr); }
+  .court-crest-field > div { width: 88px; height: 88px; }
+  .court-crest-field > button { grid-column: 1 / -1; justify-self: start; }
   .court-directory-filter-panel {
     overflow: hidden;
   }
@@ -997,7 +1061,45 @@ img {
   gap: 1rem;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
 }
+
+.site-social-links {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-left: 0.25rem;
+}
+
+.site-social-links a {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(18, 63, 57, 0.28);
+  border-radius: 50%;
+  color: var(--forest);
+  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.site-social-links a:hover,
+.site-social-links a:focus-visible {
+  background: var(--forest);
+  color: var(--white);
+  transform: translateY(-1px);
+}
+
+.site-social-links svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.site-social-links svg path:first-child { fill: currentColor; stroke: none; }
+.site-social-links .social-icon-play { fill: var(--white); stroke: none; }
+.site-social-links .social-icon-dot { fill: currentColor; stroke: none; }
 
 .mobile-menu-toggle {
   display: none;
@@ -1033,22 +1135,73 @@ img {
 }
 
 .hero-band {
-  min-height: 0;
-  aspect-ratio: 2 / 1;
-  display: flex;
-  align-items: flex-end;
+  position: relative;
+  min-height: clamp(590px, 72vh, 760px);
+  overflow: hidden;
+  isolation: isolate;
   background-color: #071215;
-  background-size: 100% 100%, 100% 100%;
-  background-position: center, top center;
-  background-repeat: no-repeat;
-  background-image: linear-gradient(90deg, rgba(7, 18, 21, 0.88) 0%, rgba(7, 18, 21, 0.68) 34%, rgba(7, 18, 21, 0.12) 62%, transparent 100%), url('/BannerFemme.webp');
+  background-image:
+    radial-gradient(circle at 78% 26%, rgba(244, 179, 76, 0.25), transparent 24%),
+    radial-gradient(circle at 86% 84%, rgba(217, 97, 67, 0.34), transparent 30%),
+    linear-gradient(125deg, #071215 0%, #0b2728 55%, #123f39 100%);
   padding: clamp(1.5rem, 4vw, 4rem);
+}
+
+.hero-band::before,
+.hero-band::after {
+  position: absolute;
+  z-index: -1;
+  content: '';
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+}
+
+.hero-band::before {
+  width: clamp(110px, 8vw, 138px);
+  aspect-ratio: 1;
+  top: 1.1rem;
+  right: 1.35rem;
+  border: 0;
+  border-radius: 0;
+  background: url('./assets/copa-leyendas-watermark.png') center / contain no-repeat;
+  opacity: 0.34;
+}
+
+.hero-band::after {
+  width: min(48vw, 680px);
+  aspect-ratio: 1;
+  right: 17%;
+  bottom: -62%;
+}
+
+.hero-shell {
+  width: min(100%, 1680px);
+  min-height: calc(clamp(590px, 72vh, 760px) - clamp(3rem, 8vw, 8rem));
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(360px, 0.92fr);
+  gap: clamp(2rem, 6vw, 7rem);
+  align-items: center;
 }
 
 .hero-content {
   max-width: 760px;
   color: var(--white);
-  padding-bottom: clamp(1rem, 4vw, 3rem);
+}
+
+.hero-brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.hero-logos-strip {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 22px;
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.28);
 }
 
 .hero-content h1,
@@ -1211,28 +1364,28 @@ img {
   overflow: hidden;
   content-visibility: auto;
   contain-intrinsic-size: 240px;
-  background-position: center;
+  background-position: center, right -30px center;
   background-repeat: no-repeat;
-  background-size: cover;
+  background-size: cover, 225px;
 }
 
 .section-card-leyendas {
-  background-image: linear-gradient(180deg, rgba(7, 18, 21, 0.04), rgba(7, 18, 21, 0.86)), url('/FondoLeyendasFemme.webp');
+  background-image: linear-gradient(135deg, #071215, #123f39);
   color: var(--white);
 }
 
 .section-card-canchas {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(7, 18, 21, 0.82)), url('/FondoFemmePaletas.webp');
+  background-image: linear-gradient(135deg, #0b2728, #155b53);
   color: var(--white);
 }
 
 .section-card-torneos {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(7, 18, 21, 0.8)), url('/FondoFemmeAgua.webp');
+  background-image: linear-gradient(135deg, #071215, #6f3d1a);
   color: var(--white);
 }
 
 .section-card-historias {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(7, 18, 21, 0.82)), url('/FondoFemme.webp');
+  background-image: linear-gradient(135deg, #071215, #723427);
   color: var(--white);
 }
 
@@ -1647,7 +1800,7 @@ img {
 
 .edition-card-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 1rem;
 }
 
@@ -1668,6 +1821,18 @@ img {
   background:
     linear-gradient(180deg, rgba(255, 252, 246, 0.88), rgba(249, 229, 209, 0.92)),
     url('/FondoFemme.webp') center / cover;
+}
+
+.edition-card-upcoming {
+  border-color: rgba(217, 97, 67, 0.42);
+  background: linear-gradient(145deg, rgba(255, 246, 230, 0.98), rgba(235, 242, 234, 0.96));
+}
+
+.edition-card-upcoming > div:nth-child(2) strong {
+  display: block;
+  margin-bottom: 0.9rem;
+  color: var(--forest);
+  font-size: 1.08rem;
 }
 
 .edition-card > div:nth-child(2) {
@@ -3792,6 +3957,116 @@ textarea {
   border-top: 1px solid var(--line);
 }
 
+.site-footer > div:last-child {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.faq-page {
+  display: grid;
+  gap: clamp(2rem, 5vw, 4rem);
+  padding-top: clamp(2.2rem, 6vw, 5rem);
+  padding-bottom: clamp(3rem, 8vw, 7rem);
+}
+
+.faq-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+  gap: clamp(1.5rem, 5vw, 4rem);
+  align-items: end;
+}
+
+.faq-heading h1 {
+  max-width: 12ch;
+  margin: 0.25rem 0 1rem;
+  font-family: 'Newsreader', serif;
+  font-size: clamp(3.2rem, 8vw, 7rem);
+  line-height: 0.9;
+}
+
+.faq-heading > div > p:last-child {
+  max-width: 62ch;
+  margin-bottom: 0;
+  color: var(--ink-soft);
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  line-height: 1.55;
+}
+
+.faq-heading aside {
+  display: grid;
+  gap: 0.65rem;
+  padding: clamp(1.2rem, 3vw, 1.8rem);
+  border: 1px solid rgba(217, 97, 67, 0.38);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(255, 246, 230, 0.98), rgba(255, 255, 255, 0.9));
+  box-shadow: 0 18px 45px rgba(18, 35, 40, 0.08);
+}
+
+.faq-heading aside span {
+  color: var(--clay);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.faq-heading aside strong {
+  color: var(--forest);
+  font-family: 'Newsreader', serif;
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  line-height: 1;
+}
+
+.faq-heading aside p { margin: 0; color: var(--ink-soft); }
+
+.faq-list {
+  display: grid;
+  max-width: 1040px;
+  margin: 0 auto;
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+
+.faq-list details { border-bottom: 1px solid var(--line); }
+
+.faq-list summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  padding: 1.25rem 0;
+  color: var(--forest);
+  font-size: clamp(1.05rem, 2vw, 1.3rem);
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-list summary::-webkit-details-marker { display: none; }
+
+.faq-list summary span {
+  display: grid;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(18, 63, 57, 0.3);
+  border-radius: 50%;
+  transition: transform 160ms ease;
+}
+
+.faq-list details[open] summary span { transform: rotate(45deg); }
+
+.faq-list details > div {
+  max-width: 760px;
+  padding: 0 3rem 1.4rem 0;
+  color: var(--ink-soft);
+  line-height: 1.65;
+}
+
+.faq-list details > div p { margin: 0 0 0.75rem; }
+
 .footer-title {
   font-family: 'Newsreader', serif;
   font-size: 1.5rem;
@@ -3964,6 +4239,29 @@ textarea {
 
   .dashboard-overview-grid { grid-template-columns: 1fr; }
   .analytics-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+  .hero-band {
+    min-height: auto;
+  }
+
+  .hero-band::before {
+    width: 105px;
+    top: 0.9rem;
+    right: 0.9rem;
+    opacity: 0.24;
+  }
+
+  .hero-shell {
+    min-height: 0;
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .hero-brand {
+    width: 100%;
+  }
 }
 
 @media (min-width: 1101px) and (max-height: 820px) {
@@ -4296,13 +4594,27 @@ textarea {
   }
 
   .hero-band {
-    min-height: 0;
-    aspect-ratio: auto;
-    align-items: flex-start;
-    background-size: 100% 100%, 100% auto;
-    background-position: center, top center;
-    background-image: linear-gradient(90deg, rgba(7, 18, 21, 0.88) 0%, rgba(7, 18, 21, 0.68) 34%, rgba(7, 18, 21, 0.12) 62%, transparent 100%), url('/BannerFemme-mobile.webp');
-    padding: calc(33.333vw + 1.25rem) 1.25rem 1.5rem;
+    min-height: auto;
+    padding: 1.5rem 1.25rem;
+  }
+
+  .hero-band::before {
+    width: 76px;
+    top: 0.75rem;
+    right: 0.75rem;
+    opacity: 0.2;
+  }
+
+  .hero-shell {
+    gap: 1.5rem;
+  }
+
+  .hero-brand {
+    width: 100%;
+  }
+
+  .hero-logos-strip {
+    border-radius: 14px;
   }
 
   .hero-content h1,
@@ -4837,4 +5149,22 @@ textarea {
     padding: 0.45rem 0.65rem;
     font-size: 0.78rem;
   }
+}
+
+@media (max-width: 900px) {
+  .faq-heading { grid-template-columns: 1fr; align-items: start; }
+  .faq-heading h1 { max-width: 10ch; }
+}
+
+@media (max-width: 640px) {
+  .site-social-links {
+    justify-content: flex-start;
+    padding: 0.35rem 0 0;
+  }
+
+  .faq-page { gap: 2rem; }
+  .faq-heading h1 { font-size: clamp(3rem, 15vw, 4.5rem); }
+  .faq-heading aside { padding: 1.1rem; }
+  .faq-list summary { align-items: flex-start; padding: 1.05rem 0; }
+  .faq-list details > div { padding-right: 0; }
 }

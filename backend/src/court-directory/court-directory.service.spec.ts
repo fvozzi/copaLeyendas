@@ -11,6 +11,7 @@ const court = (overrides = {}) => ({
   courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD, trinquetShareMaterialOther: null,
   frontisFinish: CommunityFrontisFinish.TRADITIONAL, courtColor: CommunityCourtColor.WHITE, history: 'Fundada por la comunidad local.', inaugurationDate: '1950-05-10',
   contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com',
+  crestStoredName: null, crestOriginalName: null, crestMimeType: null,
   hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, photos: [],
   frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null,
   playerGroups: [{ id: 1, gender: CommunityPlayerGender.FEMALE, minAge: 18, maxAge: 59, playerCount: 24 }],
@@ -19,10 +20,10 @@ const court = (overrides = {}) => ({
 
 describe('community court directory', () => {
   it('filters by accent-insensitive text, gender and a target age', async () => {
-    const repository = { find: vi.fn(async () => [court(), court({ id: 2, name: 'Frontón Sur', country: 'Uruguay', province: 'Montevideo', locality: 'Montevideo', inaugurationDate: null, contactName: null, contactPhone: null, contactEmail: null, contactUrl: null, playerGroups: [{ id: 2, gender: CommunityPlayerGender.MALE, minAge: 60, maxAge: 80, playerCount: 12 }] })]) };
+    const repository = { find: vi.fn(async () => [court({ crestStoredName: 'escudo.webp', crestOriginalName: 'escudo.png', crestMimeType: 'image/webp' }), court({ id: 2, name: 'Frontón Sur', country: 'Uruguay', province: 'Montevideo', locality: 'Montevideo', inaugurationDate: null, contactName: null, contactPhone: null, contactEmail: null, contactUrl: null, playerGroups: [{ id: 2, gender: CommunityPlayerGender.MALE, minAge: 60, maxAge: 80, playerCount: 12 }] })]) };
     const service = new CourtDirectoryService(repository as never, {} as never);
 
-    await expect(service.list({ search: 'parana', gender: CommunityPlayerGender.FEMALE, age: 40 })).resolves.toMatchObject([{ id: 1, totalPlayers: 24 }]);
+    await expect(service.list({ search: 'parana', gender: CommunityPlayerGender.FEMALE, age: 40 })).resolves.toMatchObject([{ id: 1, totalPlayers: 24, crestUrl: '/api/public/court-directory/1/crest?v=escudo.webp' }]);
     await expect(service.list({ gender: CommunityPlayerGender.FEMALE, age: 70 })).resolves.toEqual([]);
     await expect(service.list({ country: 'Uruguay', age: 70 })).resolves.toMatchObject([{ id: 2, totalPlayers: 12 }]);
     await expect(service.list({ search: '1950' })).resolves.toMatchObject([{ id: 1 }]);

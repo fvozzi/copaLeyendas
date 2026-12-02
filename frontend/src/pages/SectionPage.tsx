@@ -3,8 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { getPublicPosts } from '../lib/api';
 import { sectionMeta } from '../lib/content';
 import { pelotaPaletaHistory } from '../lib/history-content';
-import { tournamentArchiveStory, tournamentEditions } from '../lib/tournament-editions';
-import { museoPelotari } from '../lib/museum-content';
+import { nextTournamentAnnouncement, tournamentArchiveStory, tournamentEditions } from '../lib/tournament-editions';
 import type { ContentPost, ContentSection } from '../types';
 
 export function SectionPage() {
@@ -44,19 +43,6 @@ function HistoryFeature() {
       <h2>{pelotaPaletaHistory.title}</h2>
       <p>{pelotaPaletaHistory.introduction}</p>
     </header>
-    <section className="history-museum-reference" aria-labelledby="history-museum-title">
-      <div>
-        <p className="eyebrow">Museo Pelotari</p>
-        <h2 id="history-museum-title">La memoria también vive en Pasión por la Paleta</h2>
-      </div>
-      <div>
-        <p>{museoPelotari.description}</p>
-        <div className="history-museum-actions">
-          <Link to="/museo-pelotari" className="primary-button">Conocer el museo</Link>
-          <a href={museoPelotari.links[0].url} target="_blank" rel="noreferrer" className="inline-link">Visitar su archivo web</a>
-        </div>
-      </div>
-    </section>
     {pelotaPaletaHistory.chapters.map((chapter, index) => <section key={chapter.period} className={`history-chapter${index % 2 === 1 ? ' is-reverse' : ''}`}>
       <div className="history-chapter-copy">
         <span>{chapter.period}</span>
@@ -80,6 +66,9 @@ function TournamentArchive() {
       <div className="tournament-archive-story-copy">{tournamentArchiveStory.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</div>
     </section>
     <div className="tournament-archive-note"><p className="eyebrow">El camino continúa</p><p>La Copa Leyendas Femme 2026 es una edición especial y única. Desde 2027, mujeres y varones compartirán una sola edición.</p></div>
-    <div className="edition-card-grid">{tournamentEditions.map((edition) => <article key={edition.slug} className={`edition-card ${edition.specialEdition ? 'is-femme' : ''}`}><div className="edition-card-top"><span className={`edition-status ${edition.status}`}>{edition.status === 'finished' ? 'Finalizada' : 'Próximamente'}</span><span>{edition.dateLabel}</span></div><div><p className="eyebrow">{edition.specialEdition ? 'Edición especial' : `Copa Leyendas ${edition.year}`}</p><h2>{edition.name}</h2><p>{edition.summary}</p></div><div className="edition-card-legend"><span>Leyenda</span><strong>{edition.legendName}</strong></div><Link to={`/torneos/${edition.slug}`} className="primary-button">Ver edición</Link></article>)}</div>
+    <div className="edition-card-grid">
+      <article className="edition-card edition-card-upcoming"><div className="edition-card-top"><span className="edition-status upcoming">Próximamente</span><span>Fecha tentativa</span></div><div><p className="eyebrow">Próxima Copa Leyendas</p><h2>{nextTournamentAnnouncement.name}</h2><p><strong>{nextTournamentAnnouncement.dateLabel}</strong></p><p>{nextTournamentAnnouncement.description}</p></div><div className="edition-card-legend"><span>Preinscripción</span><strong>{nextTournamentAnnouncement.preregistration}</strong></div><Link to="/preguntas-frecuentes" className="primary-button">Ver información</Link></article>
+      {tournamentEditions.map((edition) => <article key={edition.slug} className={`edition-card ${edition.specialEdition ? 'is-femme' : ''}`}><div className="edition-card-top"><span className={`edition-status ${edition.status}`}>{edition.status === 'finished' ? 'Finalizada' : 'Próximamente'}</span><span>{edition.dateLabel}</span></div><div><p className="eyebrow">{edition.specialEdition ? 'Edición especial' : `Copa Leyendas ${edition.year}`}</p><h2>{edition.name}</h2><p>{edition.summary}</p></div><div className="edition-card-legend"><span>Leyenda</span><strong>{edition.legendName}</strong></div><Link to={`/torneos/${edition.slug}`} className="primary-button">Ver edición</Link></article>)}
+    </div>
   </div>;
 }

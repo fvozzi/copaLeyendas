@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { getTournamentEdition, normalizeSearchText, tournamentEditions } from './tournament-editions';
+import { getTournamentEdition, nextTournamentAnnouncement, normalizeSearchText, tournamentEditions } from './tournament-editions';
 
 describe('tournament editions archive', () => {
   it('keeps the three editions in reverse chronological order', () => {
     expect(tournamentEditions.map((edition) => edition.slug)).toEqual(['femme-2026', '2026', '2025']);
+    expect(getTournamentEdition('femme-2026')?.status).toBe('finished');
+    expect(nextTournamentAnnouncement.dateLabel).toBe('26, 27 y 28 de febrero de 2027');
+    expect(nextTournamentAnnouncement.description).toContain('Fecha tentativa');
   });
 
   it('stores every historical final from the supplied results', () => {

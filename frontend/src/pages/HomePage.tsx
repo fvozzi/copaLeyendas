@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getPublicPosts } from '../lib/api';
 import { publicSectionKeys, sectionMeta, tournamentHighlights, tournamentStory } from '../lib/content';
-import { tournamentEditions } from '../lib/tournament-editions';
 import type { ContentPost } from '../types';
+import copaLeyendasLogos from '../assets/copa-leyendas-logos.png';
 
 export function HomePage() {
   const [posts, setPosts] = useState<ContentPost[]>([]);
@@ -16,29 +16,33 @@ export function HomePage() {
   }, []);
 
   const featuredPosts = posts.filter((post) => post.featured && publicSectionKeys.includes(post.section)).slice(0, 3);
-  const currentEdition = tournamentEditions.find((edition) => edition.usesLiveTournament);
-
   return (
     <>
       <section className="hero-band">
-        <div className="hero-content">
-          <p className="eyebrow">Pelota paleta federal</p>
-          <h1>{tournamentStory.title}</h1>
-          <p className="hero-copy">{tournamentStory.description}</p>
-          <div className="hero-meta">
-            <span>{tournamentStory.schedule}</span>
-            <span>{tournamentStory.place}</span>
+        <div className="hero-shell">
+          <div className="hero-content">
+            <p className="eyebrow">Pelota paleta federal</p>
+            <h1>{tournamentStory.title}</h1>
+            <p className="hero-copy">{tournamentStory.description}</p>
+            <div className="hero-meta">
+              <span>{tournamentStory.schedule}</span>
+              <span>{tournamentStory.place}</span>
+            </div>
+            <div className="hero-actions">
+              <Link to="/secciones/torneos" className="primary-button">
+                Ver ediciones
+              </Link>
+              <Link to="/preguntas-frecuentes" className="secondary-button">Preguntas frecuentes</Link>
+              <Link to="/canchas" className="secondary-button">Canchas</Link>
+            </div>
           </div>
-          <div className="hero-actions">
-            {currentEdition && <Link to={`/torneos/${currentEdition.slug}`} className="secondary-button">
-              Ver torneo
-            </Link>}
-            <Link to="/inscripcion" className="primary-button">
-              Registrar pareja
-            </Link>
-            <a href={tournamentStory.instagramUrl} target="_blank" rel="noreferrer" className="secondary-button">
-              Ver Instagram
-            </a>
+
+          <div className="hero-brand">
+            <img
+              className="hero-logos-strip"
+              src={copaLeyendasLogos}
+              alt="Logos de Yo Pelotari, Museo Pelotari, Copa Leyendas, Ramallo Club de Pelota y Mezcladito Solidario"
+            />
           </div>
         </div>
       </section>

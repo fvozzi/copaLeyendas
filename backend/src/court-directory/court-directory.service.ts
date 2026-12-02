@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CommunityCourtPlayerGroup } from './community-court-player-group.entity';
 import { CommunityCourtPhoto } from './community-court-photo.entity';
-import { readCommunityCourtPhoto, removeCommunityCourtPhoto, storeCommunityCourtPhoto } from './community-court-photo-storage';
+import { readCommunityCourtPhoto, removeCommunityCourtPhoto, storeCommunityCourtCrest, storeCommunityCourtPhoto } from './community-court-photo-storage';
 import { CommunityCourt, CommunityCourtType, FrontonBackType, TrinquetShareMaterial } from './community-court.entity';
 import { CreateCommunityCourtDto, QueryCommunityCourtsDto, UpdateCommunityCourtDto } from './court-directory.dto';
 
@@ -33,17 +33,20 @@ export class CourtDirectoryService {
     }).map(publicCourt);
   }
 
-  async create(dto: CreateCommunityCourtDto, photoFiles: Express.Multer.File[] = []) {
+  async create(dto: CreateCommunityCourtDto, photoFiles: Express.Multer.File[] = [], crestFile?: Express.Multer.File) {
     this.validateGroups(dto);
     const storedNames: string[] = [];
+    let crestStoredName: string | null = null;
     try {
       for (const photo of photoFiles) storedNames.push(await storeCommunityCourtPhoto(photo.buffer));
+      if (crestFile) crestStoredName = await storeCommunityCourtCrest(crestFile.buffer);
     } catch {
-      await Promise.all(storedNames.map(removeCommunityCourtPhoto));
-      throw new BadRequestException('No pudimos procesar una de las fotos. Probá con imágenes JPG, PNG, WebP, HEIC o HEIF.');
+      await Promise.all([...storedNames, crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
+      throw new BadRequestException('No pudimos procesar una de las imágenes. Probá con archivos JPG, PNG o WebP.');
     }
     const court = this.courts.create({
       name: dto.name.trim(), organizationType: dto.organizationType, institutionName: dto.institutionName.trim(), country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
+      crestStoredName, crestOriginalName: crestFile?.originalname.slice(0, 220) ?? null, crestMimeType: crestFile ? 'image/webp' : null,
       address: dto.address?.trim() || null, latitude: dto.latitude, longitude: dto.longitude,
       courtType: dto.courtType,
       trinquetShareMaterial: dto.courtType === CommunityCourtType.TRINQUET ? dto.trinquetShareMaterial ?? null : null,
@@ -69,7 +72,7 @@ export class CourtDirectoryService {
     try {
       return publicCourt(await this.courts.save(court));
     } catch (error) {
-      await Promise.all(storedNames.map(removeCommunityCourtPhoto));
+      await Promise.all([...storedNames, crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
       throw error;
     }
   }
@@ -85,16 +88,19 @@ export class CourtDirectoryService {
     return adminCourt(court);
   }
 
-  async adminUpdate(id: number, dto: UpdateCommunityCourtDto, photoFiles: Express.Multer.File[] = []) {
+  async adminUpdate(id: number, dto: UpdateCommunityCourtDto, photoFiles: Express.Multer.File[] = [], crestFile?: Express.Multer.File) {
     this.validateGroups(dto);
     const court = await this.courts.findOne({ where: { id }, relations: { playerGroups: true, photos: true } });
     if (!court) throw new NotFoundException('Cancha no encontrada.');
     const storedNames: string[] = [];
+    let crestStoredName: string | null = null;
+    const previousCrestStoredName = court.crestStoredName;
     try {
       for (const photo of photoFiles) storedNames.push(await storeCommunityCourtPhoto(photo.buffer));
+      if (crestFile) crestStoredName = await storeCommunityCourtCrest(crestFile.buffer);
     } catch {
-      await Promise.all(storedNames.map(removeCommunityCourtPhoto));
-      throw new BadRequestException('No pudimos procesar una de las fotos. Probá con imágenes JPG, PNG, WebP, HEIC o HEIF.');
+      await Promise.all([...storedNames, crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
+      throw new BadRequestException('No pudimos procesar una de las imágenes. Probá con archivos JPG, PNG o WebP.');
     }
     Object.assign(court, {
       name: dto.name.trim(), organizationType: dto.organizationType, institutionName: dto.institutionName.trim(), country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
@@ -112,6 +118,7 @@ export class CourtDirectoryService {
       contactUrl: normalizeContactWebsite(dto.contactUrl), contactInstagram: normalizeInstagramProfile(dto.contactInstagram),
       hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse,
       lengthMeters: dto.lengthMeters ?? null, widthMeters: dto.widthMeters ?? null, active: dto.active,
+      ...(crestFile ? { crestStoredName, crestOriginalName: crestFile.originalname.slice(0, 220), crestMimeType: 'image/webp' } : {}),
     });
     court.playerGroups = dto.playerGroups.map((group) => Object.assign(new CommunityCourtPlayerGroup(), {
       courtId: id, gender: group.gender, minAge: group.minAge ?? null, maxAge: group.maxAge ?? null, playerCount: group.playerCount,
@@ -124,10 +131,26 @@ export class CourtDirectoryService {
         await manager.delete(CommunityCourtPlayerGroup, { courtId: id });
         await manager.save(CommunityCourt, court);
       });
-      return this.adminGet(id);
+      const updated = await this.adminGet(id);
+      if (crestStoredName && previousCrestStoredName && previousCrestStoredName !== crestStoredName) await removeCommunityCourtPhoto(previousCrestStoredName);
+      return updated;
     } catch (error) {
-      await Promise.all(storedNames.map(removeCommunityCourtPhoto));
+      await Promise.all([...storedNames, crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
       throw error;
+    }
+  }
+
+  async crest(courtId: number) {
+    const court = await this.courts.findOne({ where: { id: courtId, active: true } });
+    if (!court?.crestStoredName) throw new NotFoundException('Escudo no encontrado.');
+    try {
+      return {
+        buffer: await readCommunityCourtPhoto(court.crestStoredName),
+        mimeType: court.crestMimeType ?? 'image/webp',
+        originalName: court.crestOriginalName ?? 'escudo.webp',
+      };
+    } catch {
+      throw new NotFoundException('Escudo no encontrado.');
     }
   }
 
@@ -194,6 +217,7 @@ function publicCourt(court: CommunityCourt) {
   const playerGroups = [...(court.playerGroups ?? [])].sort((left, right) => left.gender.localeCompare(right.gender) || (left.minAge ?? -1) - (right.minAge ?? -1));
   return {
     id: court.id, name: court.name, organizationType: court.organizationType, institutionName: court.institutionName, country: court.country, province: court.province, locality: court.locality,
+    crestUrl: court.crestStoredName ? `/api/public/court-directory/${court.id}/crest?v=${encodeURIComponent(court.crestStoredName)}` : null,
     address: court.address, latitude: Number(court.latitude), longitude: Number(court.longitude),
     courtType: court.courtType,
     trinquetShareMaterial: court.trinquetShareMaterial, trinquetShareMaterialOther: court.trinquetShareMaterialOther,

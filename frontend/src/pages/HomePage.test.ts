@@ -16,7 +16,7 @@ afterEach(async () => {
   vi.resetAllMocks();
 });
 
-it('links the home hero to the current tournament edition', async () => {
+it('announces the tentative 2027 edition without exposing registration', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.mocked(getPublicPosts).mockResolvedValue([]);
   container = document.createElement('div');
@@ -25,10 +25,16 @@ it('links the home hero to the current tournament edition', async () => {
 
   await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(HomePage))));
 
-  const link = [...container.querySelectorAll('a')].find((item) => item.textContent?.trim() === 'Ver torneo');
-  expect(link?.getAttribute('href')).toBe('/torneos/femme-2026');
+  const link = [...container.querySelectorAll('a')].find((item) => item.textContent?.trim() === 'Ver ediciones');
+  expect(link?.getAttribute('href')).toBe('/secciones/torneos');
+  expect(container.textContent).toContain('26, 27 y 28 de febrero de 2027');
+  expect(container.textContent).toContain('fecha por confirmar');
+  expect(container.textContent).not.toContain('Cimadamore');
+  expect(container.querySelector('a[href="/inscripcion"]')).toBeNull();
+  expect(container.querySelector('a[href="/preguntas-frecuentes"]')).not.toBeNull();
+  expect([...container.querySelectorAll('.hero-actions a')].find((item) => item.textContent?.trim() === 'Canchas')?.getAttribute('href')).toBe('/canchas');
   expect(container.querySelector('a[href="/secciones/leyendas"]')).toBeNull();
   expect(container.querySelector('a[href="/secciones/canchas"]')).toBeNull();
-  expect(container.querySelector('a[href="/canchas"]')?.textContent).toContain('Abrir mapa');
+  expect(container.querySelector('.section-grid a[href="/canchas"]')?.textContent).toContain('Abrir mapa');
   expect(container.querySelectorAll('.section-grid .section-card')).toHaveLength(3);
 });

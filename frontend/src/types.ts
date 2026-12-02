@@ -89,6 +89,7 @@ export interface CommunityCourt {
   name: string;
   organizationType: CommunityCourtOrganizationType | null;
   institutionName: string;
+  crestUrl: string | null;
   country: string;
   province: string;
   locality: string;
@@ -123,7 +124,7 @@ export interface CommunityCourt {
   createdAt: string;
 }
 
-export interface CommunityCourtPayload extends Omit<CommunityCourt, 'id' | 'totalPlayers' | 'createdAt' | 'playerGroups' | 'photos' | 'courtType' | 'frontisFinish' | 'courtColor' | 'history'> {
+export interface CommunityCourtPayload extends Omit<CommunityCourt, 'id' | 'totalPlayers' | 'createdAt' | 'playerGroups' | 'photos' | 'crestUrl' | 'courtType' | 'frontisFinish' | 'courtColor' | 'history'> {
   courtType: CommunityCourtType;
   frontisFinish: CommunityFrontisFinish;
   courtColor: CommunityCourtColor;

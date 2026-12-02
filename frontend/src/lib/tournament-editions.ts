@@ -64,6 +64,13 @@ export const tournamentArchiveStory = {
   ],
 };
 
+export const nextTournamentAnnouncement = {
+  name: 'Copa Leyendas 2027',
+  dateLabel: '26, 27 y 28 de febrero de 2027',
+  description: 'Fecha tentativa. La confirmación, las categorías y el reglamento se publicarán próximamente.',
+  preregistration: 'Preinscripción para equipos del interior prevista para enero de 2027.',
+};
+
 function createTournamentPhotos(year: number, count: number): TournamentPhoto[] {
   return Array.from({ length: count }, (_, index) => {
     const photoNumber = index + 1;
@@ -108,7 +115,7 @@ export const tournamentEditions: TournamentEdition[] = [
       },
     },
     summary: 'Una edición especial y única dedicada íntegramente a las mujeres.',
-    status: 'upcoming',
+    status: 'finished',
     specialEdition: true,
     usesLiveTournament: true,
     officialGallery: {

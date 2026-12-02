@@ -56,24 +56,25 @@ export function getPublicCourts(filters: { search?: string; country?: string; co
 export function searchCommunityCourtLocation(params: { query: string; countryCode?: string }) {
   return request<{ latitude: number; longitude: number; displayName: string }>(`/public/court-directory/geocode${buildQuery(params)}`);
 }
-export function createPublicCourt(payload: CommunityCourtPayload, photos: File[] = []) {
-  const formData = communityCourtFormData(payload, photos);
+export function createPublicCourt(payload: CommunityCourtPayload, photos: File[] = [], crest?: File | null) {
+  const formData = communityCourtFormData(payload, photos, crest);
   return request<CommunityCourt>('/public/court-directory', { method: 'POST', body: formData });
 }
 export function getAdminCommunityCourts() { return request<AdminCommunityCourt[]>('/court-directory', {}, true); }
 export function getAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}`, {}, true); }
-export function updateAdminCommunityCourt(id: number, payload: CommunityCourtPayload, active: boolean, photos: File[] = []) {
-  const formData = communityCourtFormData(payload, photos); formData.append('active', String(active));
+export function updateAdminCommunityCourt(id: number, payload: CommunityCourtPayload, active: boolean, photos: File[] = [], crest?: File | null) {
+  const formData = communityCourtFormData(payload, photos, crest); formData.append('active', String(active));
   return request<AdminCommunityCourt>(`/court-directory/${id}`, { method: 'PATCH', body: formData }, true);
 }
 
-function communityCourtFormData(payload: CommunityCourtPayload, photos: File[]) {
+function communityCourtFormData(payload: CommunityCourtPayload, photos: File[], crest?: File | null) {
   const formData = new FormData();
   for (const [field, value] of Object.entries(payload)) {
     if (value === null || value === undefined) continue;
     formData.append(field, field === 'playerGroups' ? JSON.stringify(value) : String(value));
   }
   for (const photo of photos) formData.append('photos', photo, photo.name);
+  if (crest) formData.append('crest', crest, crest.name);
   return formData;
 }
 export function updateBackupSettings(settings: BackupSettings) { return request<BackupOverview>('/backups/settings', { method: 'PATCH', body: JSON.stringify(settings) }, true); }
