@@ -42,10 +42,42 @@ it('explains clearly when required fields prevent saving', async () => {
 
   expect(createPublicCourt).not.toHaveBeenCalled();
   expect(container.textContent).toContain('No pudimos guardar la cancha');
-  expect(container.textContent).toContain('La cancha todavía no fue guardada');
+  expect(container.textContent).toContain('Nos falta la localidad o algún nombre');
   expect(container.textContent).toContain('Nombre de la cancha');
-  expect(container.textContent).toContain('Ubicación exacta en el mapa');
-  expect(container.querySelector('.court-form-section-error')).not.toBeNull();
+  expect(container.textContent).toContain('Localidad');
+  expect(container.querySelector('.court-form-error-summary')?.textContent).not.toContain('Ubicación exacta en el mapa');
+  expect(container.querySelector('.court-form-error-summary')?.textContent).not.toContain('Cantidad de jugadores/as');
+});
+
+it('auto-locates and saves while truncating or ignoring invalid optional data', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  Object.defineProperty(window, 'scrollTo', { value: vi.fn(), configurable: true });
+  vi.mocked(searchCommunityCourtLocation).mockResolvedValue({ latitude: -36.77, longitude: -59.85, displayName: 'Azul, Buenos Aires, Argentina' });
+  vi.mocked(createPublicCourt).mockImplementation(async (payload) => ({ id: 2, totalPlayers: 0, createdAt: '', crestUrl: null, ...payload, photos: [], playerGroups: payload.playerGroups }));
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtSubmissionPage))));
+
+  setValue('Nombre de la cancha', 'Central');
+  setValue('Localidad', 'Azul');
+  setValue('Correo electrónico', 'esto no es un correo');
+  setValue('Historia de la cancha', 'h'.repeat(25_000));
+  await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+
+  expect(searchCommunityCourtLocation).toHaveBeenCalledWith({ query: 'Azul, Argentina', countryCode: 'ar' });
+  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', institutionName: 'Central', province: 'Sin informar', latitude: -36.77, longitude: -59.85, contactEmail: null, playerGroups: [], history: 'h'.repeat(20_000) }), [], null);
+  expect(container.textContent).toContain('ya forma parte del mapa');
+  expect(container.textContent).toContain('La historia se guardó hasta el límite');
+  expect(container.textContent).toContain('Se omitió el correo');
+
+  function setValue(labelText: string, value: string) {
+    const label = [...container.querySelectorAll('label')].find((candidate) => candidate.textContent?.startsWith(labelText));
+    const control = label?.querySelector('input,textarea') as HTMLInputElement | HTMLTextAreaElement;
+    act(() => {
+      const prototype = control instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(control, value);
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
 });
 
 it('submits the exact map point and a configurable player group', async () => {
@@ -103,7 +135,7 @@ it('submits the exact map point and a configurable player group', async () => {
   await act(async () => { (container.querySelector('#choose-location') as HTMLButtonElement).click(); });
   await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 
-  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', institutionName: 'Asociación Central', locality: 'Morón', latitude: -34.6, longitude: -58.4, frontisFinish: 'HARD_STONE', courtColor: 'LIGHT_BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'example.com', contactInstagram: '@clubcentral', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, courtType: 'FRONTON', frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo], crest);
+  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', institutionName: 'Asociación Central', locality: 'Morón', latitude: -34.6, longitude: -58.4, frontisFinish: 'HARD_STONE', courtColor: 'LIGHT_BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com/', contactInstagram: 'https://www.instagram.com/clubcentral/', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, courtType: 'FRONTON', frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo], crest);
 
   function setInputValueByAria(label: string, value: string) {
     const control = container.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;

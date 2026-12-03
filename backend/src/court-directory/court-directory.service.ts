@@ -35,18 +35,19 @@ export class CourtDirectoryService {
 
   async create(dto: CreateCommunityCourtDto, photoFiles: Express.Multer.File[] = [], crestFile?: Express.Multer.File) {
     this.validateGroups(dto);
-    const storedNames: string[] = [];
+    const storedPhotos: Array<{ file: Express.Multer.File; storedName: string }> = [];
     let crestStoredName: string | null = null;
-    try {
-      for (const photo of photoFiles) storedNames.push(await storeCommunityCourtPhoto(photo.buffer));
-      if (crestFile) crestStoredName = await storeCommunityCourtCrest(crestFile.buffer);
-    } catch {
-      await Promise.all([...storedNames, crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
-      throw new BadRequestException('No pudimos procesar una de las imágenes. Probá con archivos JPG, PNG o WebP.');
+    for (const file of photoFiles) {
+      try { storedPhotos.push({ file, storedName: await storeCommunityCourtPhoto(file.buffer) }); }
+      catch { /* Una imagen inválida no debe impedir guardar la cancha. */ }
+    }
+    if (crestFile) {
+      try { crestStoredName = await storeCommunityCourtCrest(crestFile.buffer); }
+      catch { crestStoredName = null; }
     }
     const court = this.courts.create({
       name: dto.name.trim(), organizationType: dto.organizationType, institutionName: dto.institutionName.trim(), country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
-      crestStoredName, crestOriginalName: crestFile?.originalname.slice(0, 220) ?? null, crestMimeType: crestFile ? 'image/webp' : null,
+      crestStoredName, crestOriginalName: crestStoredName ? crestFile?.originalname.slice(0, 220) ?? null : null, crestMimeType: crestStoredName ? 'image/webp' : null,
       address: dto.address?.trim() || null, latitude: dto.latitude, longitude: dto.longitude,
       courtType: dto.courtType,
       trinquetShareMaterial: dto.courtType === CommunityCourtType.TRINQUET ? dto.trinquetShareMaterial ?? null : null,
@@ -59,20 +60,20 @@ export class CourtDirectoryService {
       frontisFinish: dto.frontisFinish, courtColor: dto.courtColor, history: dto.history?.trim() || null, inaugurationDate: dto.inaugurationDate ?? null,
       contactName: dto.contactName?.trim() || null, contactPhone: dto.contactPhone?.trim() || null,
       contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null,
-      contactUrl: normalizeContactWebsite(dto.contactUrl), contactInstagram: normalizeInstagramProfile(dto.contactInstagram),
+      contactUrl: safeNormalizeContactWebsite(dto.contactUrl), contactInstagram: safeNormalizeInstagramProfile(dto.contactInstagram),
       hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse,
       lengthMeters: dto.lengthMeters ?? null, widthMeters: dto.widthMeters ?? null, active: true,
       playerGroups: dto.playerGroups.map((group) => Object.assign(new CommunityCourtPlayerGroup(), {
         gender: group.gender, minAge: group.minAge ?? null, maxAge: group.maxAge ?? null, playerCount: group.playerCount,
       })),
-      photos: photoFiles.map((photo, index) => Object.assign(new CommunityCourtPhoto(), {
-        storedName: storedNames[index], originalName: photo.originalname.slice(0, 220), mimeType: 'image/jpeg', sortOrder: index,
+      photos: storedPhotos.map(({ file, storedName }, index) => Object.assign(new CommunityCourtPhoto(), {
+        storedName, originalName: file.originalname.slice(0, 220), mimeType: 'image/jpeg', sortOrder: index,
       })),
     });
     try {
       return publicCourt(await this.courts.save(court));
     } catch (error) {
-      await Promise.all([...storedNames, crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
+      await Promise.all([...storedPhotos.map((photo) => photo.storedName), crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
       throw error;
     }
   }
@@ -92,15 +93,16 @@ export class CourtDirectoryService {
     this.validateGroups(dto);
     const court = await this.courts.findOne({ where: { id }, relations: { playerGroups: true, photos: true } });
     if (!court) throw new NotFoundException('Cancha no encontrada.');
-    const storedNames: string[] = [];
+    const storedPhotos: Array<{ file: Express.Multer.File; storedName: string }> = [];
     let crestStoredName: string | null = null;
     const previousCrestStoredName = court.crestStoredName;
-    try {
-      for (const photo of photoFiles) storedNames.push(await storeCommunityCourtPhoto(photo.buffer));
-      if (crestFile) crestStoredName = await storeCommunityCourtCrest(crestFile.buffer);
-    } catch {
-      await Promise.all([...storedNames, crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
-      throw new BadRequestException('No pudimos procesar una de las imágenes. Probá con archivos JPG, PNG o WebP.');
+    for (const file of photoFiles) {
+      try { storedPhotos.push({ file, storedName: await storeCommunityCourtPhoto(file.buffer) }); }
+      catch { /* Una imagen inválida no debe impedir actualizar la cancha. */ }
+    }
+    if (crestFile) {
+      try { crestStoredName = await storeCommunityCourtCrest(crestFile.buffer); }
+      catch { crestStoredName = null; }
     }
     Object.assign(court, {
       name: dto.name.trim(), organizationType: dto.organizationType, institutionName: dto.institutionName.trim(), country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
@@ -115,16 +117,16 @@ export class CourtDirectoryService {
       frontisFinish: dto.frontisFinish, courtColor: dto.courtColor, history: dto.history?.trim() || null, inaugurationDate: dto.inaugurationDate ?? null,
       contactName: dto.contactName?.trim() || null, contactPhone: dto.contactPhone?.trim() || null,
       contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null,
-      contactUrl: normalizeContactWebsite(dto.contactUrl), contactInstagram: normalizeInstagramProfile(dto.contactInstagram),
+      contactUrl: safeNormalizeContactWebsite(dto.contactUrl), contactInstagram: safeNormalizeInstagramProfile(dto.contactInstagram),
       hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse,
       lengthMeters: dto.lengthMeters ?? null, widthMeters: dto.widthMeters ?? null, active: dto.active,
-      ...(crestFile ? { crestStoredName, crestOriginalName: crestFile.originalname.slice(0, 220), crestMimeType: 'image/webp' } : {}),
+      ...(crestStoredName && crestFile ? { crestStoredName, crestOriginalName: crestFile.originalname.slice(0, 220), crestMimeType: 'image/webp' } : {}),
     });
     court.playerGroups = dto.playerGroups.map((group) => Object.assign(new CommunityCourtPlayerGroup(), {
       courtId: id, gender: group.gender, minAge: group.minAge ?? null, maxAge: group.maxAge ?? null, playerCount: group.playerCount,
     }));
-    court.photos = [...(court.photos ?? []), ...photoFiles.map((photo, index) => Object.assign(new CommunityCourtPhoto(), {
-      courtId: id, storedName: storedNames[index], originalName: photo.originalname.slice(0, 220), mimeType: 'image/jpeg', sortOrder: (court.photos?.length ?? 0) + index,
+    court.photos = [...(court.photos ?? []), ...storedPhotos.map(({ file, storedName }, index) => Object.assign(new CommunityCourtPhoto(), {
+      courtId: id, storedName, originalName: file.originalname.slice(0, 220), mimeType: 'image/jpeg', sortOrder: (court.photos?.length ?? 0) + index,
     }))];
     try {
       await this.courts.manager.transaction(async (manager) => {
@@ -135,7 +137,7 @@ export class CourtDirectoryService {
       if (crestStoredName && previousCrestStoredName && previousCrestStoredName !== crestStoredName) await removeCommunityCourtPhoto(previousCrestStoredName);
       return updated;
     } catch (error) {
-      await Promise.all([...storedNames, crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
+      await Promise.all([...storedPhotos.map((photo) => photo.storedName), crestStoredName].filter((name): name is string => Boolean(name)).map(removeCommunityCourtPhoto));
       throw error;
     }
   }
@@ -281,4 +283,12 @@ export function normalizeInstagramProfile(value?: string | null) {
     throw new BadRequestException('El Instagram no parece válido. Ingresá solamente el usuario, por ejemplo museopelotari.');
   }
   return `https://www.instagram.com/${username}/`;
+}
+
+function safeNormalizeContactWebsite(value?: string | null) {
+  try { return normalizeContactWebsite(value); } catch { return null; }
+}
+
+function safeNormalizeInstagramProfile(value?: string | null) {
+  try { return normalizeInstagramProfile(value); } catch { return null; }
 }

@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import type { AdminCommunityCourt, CommunityCourt, CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonBackType, FrontonTambur, FrontonWallOrientation, TrinquetShareMaterial } from '../types';
 
 type SimplePlayerGender = 'MALE' | 'FEMALE';
+export const COURT_HISTORY_MAX_LENGTH = 20_000;
 const playerAgeBands = [
   { label: 'Entre 0 y 20', minAge: 0, maxAge: 20 },
   { label: 'Entre 20 y 60', minAge: 20, maxAge: 60 },
@@ -22,12 +23,6 @@ const emptyCourtForm = () => ({
   frontonBackType: 'REBOUND' as FrontonBackType, frontonReboundMaterial: '',
 });
 
-const validationFieldLabels: Record<string, string> = {
-  name: 'Nombre de la cancha', institutionName: 'Nombre de la institución', country: 'País', province: 'Provincia / departamento / estado', locality: 'Localidad',
-  contactEmail: 'Correo electrónico', contactUrl: 'Web', contactInstagram: 'Instagram', lengthMeters: 'Largo en metros', widthMeters: 'Ancho en metros',
-  trinquetShareMaterialOther: 'Otro material del share', frontonReboundMaterial: 'Material del rebote',
-};
-
 export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = {}) {
   const [form, setForm] = useState(emptyCourtForm);
   const [position, setPosition] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -38,6 +33,9 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [historyWasTruncated, setHistoryWasTruncated] = useState(false);
+  const [saveAdjustments, setSaveAdjustments] = useState<string[]>([]);
   const [validationFields, setValidationFields] = useState<string[]>([]);
   const [invalidSections, setInvalidSections] = useState<string[]>([]);
   const [created, setCreated] = useState<CommunityCourt | null>(null);
@@ -69,17 +67,16 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
   };
   const choosePhotos = (files: FileList | null) => {
     const selected = Array.from(files ?? []);
-    if (selected.length > 6) { setError('Podés agregar hasta 6 fotos de la cancha.'); return; }
-    if (selected.some((file) => file.size > 8 * 1024 * 1024)) { setError('Cada foto puede pesar hasta 8 MB.'); return; }
-    if (selected.some((file) => !['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(file.type))) { setError('Las fotos deben ser JPG, PNG, WebP, HEIC o HEIF.'); return; }
-    setError(null); setPhotos(selected);
+    const accepted = selected.filter((file) => file.size <= 8 * 1024 * 1024 && ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(file.type)).slice(0, 6);
+    const ignored = selected.length - accepted.length;
+    setError(null); setPhotos(accepted);
+    setNotice(ignored > 0 ? `Sumamos ${accepted.length} foto${accepted.length === 1 ? '' : 's'} y omitimos ${ignored} porque superaban el límite, el formato permitido o la cantidad máxima.` : null);
   };
   const chooseCrest = (files: FileList | null) => {
     const selected = files?.[0] ?? null;
     if (!selected) { setCrest(null); return; }
-    if (selected.size > 5 * 1024 * 1024) { setError('El escudo puede pesar hasta 5 MB.'); return; }
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) { setError('El escudo debe ser JPG, PNG o WebP.'); return; }
-    setError(null); setCrest(selected);
+    if (selected.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) { setCrest(null); setError(null); setNotice('El escudo no se pudo usar por su tamaño o formato. La cancha se guardará igualmente sin escudo.'); return; }
+    setError(null); setNotice(null); setCrest(selected);
   };
 
   const searchLocation = async () => {
@@ -107,63 +104,83 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError(null); setValidationFields([]); setInvalidSections([]);
-    const formElement = event.currentTarget;
     const enteredCounts = playerAgeBands.flatMap((band, bandIndex) => (['MALE', 'FEMALE'] as const).map((gender) => ({
       gender, minAge: band.minAge, maxAge: band.maxAge, playerCount: Number(playerCounts[gender][bandIndex]), rawValue: playerCounts[gender][bandIndex],
     })));
     const parsedGroups = enteredCounts.filter((group) => group.playerCount > 0).map(({ gender, minAge, maxAge, playerCount }) => ({ gender, minAge, maxAge, playerCount }));
-    const invalidControls = Array.from(formElement.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')).filter((control) => !control.validity.valid);
-    const fieldLabels = invalidControls.map((control) => control.name === 'institutionName' ? communityCourtInstitutionNameLabels[form.organizationType] : validationFieldLabels[control.name] ?? control.getAttribute('aria-label') ?? 'Campo obligatorio');
-    const sectionErrors: string[] = [];
-    if (!position) { fieldLabels.push('Ubicación exacta en el mapa'); sectionErrors.push('location'); }
-    if (parsedGroups.length === 0) { fieldLabels.push('Cantidad de jugadores/as'); sectionErrors.push('players'); }
-    if (invalidControls.length || sectionErrors.length) {
-      setValidationFields([...new Set(fieldLabels)]); setInvalidSections(sectionErrors);
-      setError('La cancha todavía no fue guardada. Revisá los campos señalados y volvé a presionar Guardar.');
-      window.requestAnimationFrame(() => {
-        const firstInvalid = invalidControls[0];
-        if (firstInvalid) { firstInvalid.focus(); firstInvalid.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); }
-        else { errorSummaryRef.current?.focus(); errorSummaryRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); }
-      });
+    const enteredName = form.name.trim() || form.institutionName.trim() || (form.locality.trim() ? `Cancha de ${form.locality.trim()}` : '');
+    const resolvedName = enteredName.length === 1 ? `Cancha ${enteredName}` : enteredName;
+    const enteredInstitutionName = form.institutionName.trim();
+    const resolvedInstitutionName = enteredInstitutionName.length >= 2 ? enteredInstitutionName : resolvedName;
+    const resolvedLocality = form.locality.trim();
+    const fieldLabels: string[] = [];
+    if (!resolvedName) fieldLabels.push('Nombre de la cancha');
+    if (!resolvedLocality) fieldLabels.push('Localidad');
+    if (fieldLabels.length) {
+      setValidationFields(fieldLabels);
+      setError('Nos falta la localidad o algún nombre para poder identificar la cancha. El resto de los datos puede quedar vacío.');
+      window.requestAnimationFrame(() => { errorSummaryRef.current?.focus(); errorSummaryRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); });
       return;
     }
-    if (!position) return;
     setSaving(true);
     try {
+      let resolvedPosition = position;
+      if (!resolvedPosition) {
+        setNotice('Estamos ubicando automáticamente la localidad para poder guardar la cancha...');
+        const query = [form.address, resolvedLocality, form.province, form.country].filter(Boolean).join(', ');
+        const countryCode = pelotaCountries.find((country) => country.name === form.country)?.code;
+        const location = await searchCommunityCourtLocation({ query, countryCode });
+        resolvedPosition = { latitude: location.latitude, longitude: location.longitude };
+        setPosition(resolvedPosition);
+      }
+      const adjustments: string[] = [];
+      const contactEmail = optionalEmail(form.contactEmail);
+      const contactUrl = optionalWebsite(form.contactUrl);
+      const contactInstagram = optionalInstagram(form.contactInstagram);
+      const lengthMeters = optionalMeasurement(form.lengthMeters);
+      const widthMeters = optionalMeasurement(form.widthMeters);
+      if (historyWasTruncated) adjustments.push(`La historia se guardó hasta el límite de ${COURT_HISTORY_MAX_LENGTH.toLocaleString('es-AR')} caracteres.`);
+      if (form.contactEmail.trim() && !contactEmail) adjustments.push('Se omitió el correo porque no tenía un formato válido.');
+      if (form.contactUrl.trim() && !contactUrl) adjustments.push('Se omitió la web porque no tenía un formato válido.');
+      if (form.contactInstagram.trim() && !contactInstagram) adjustments.push('Se omitió Instagram porque no pudimos reconocer el usuario.');
+      if (form.lengthMeters !== '' && lengthMeters === null) adjustments.push('Se omitió el largo porque estaba fuera del rango permitido.');
+      if (form.widthMeters !== '' && widthMeters === null) adjustments.push('Se omitió el ancho porque estaba fuera del rango permitido.');
+      if (!parsedGroups.length) adjustments.push('La cantidad de jugadores/as quedó sin informar.');
       const payload = {
-        name: form.name.trim(), organizationType: form.organizationType, institutionName: form.institutionName.trim(), country: form.country, province: form.province.trim(), locality: form.locality.trim(), address: form.address.trim() || null,
+        name: resolvedName.slice(0, 140), organizationType: form.organizationType, institutionName: resolvedInstitutionName.slice(0, 160), country: form.country, province: form.province.trim().slice(0, 120) || 'Sin informar', locality: resolvedLocality.slice(0, 120), address: form.address.trim().slice(0, 220) || null,
         courtType: form.courtType,
         frontisFinish: form.frontisFinish,
         courtColor: form.courtColor,
-        history: form.history.trim() || null,
-        inaugurationDate: form.inaugurationDate || null,
-        contactName: form.contactName.trim() || null,
-        contactPhone: form.contactPhone.trim() || null,
-        contactEmail: form.contactEmail.trim() || null,
-        contactUrl: form.contactUrl.trim() || null,
-        contactInstagram: form.contactInstagram.trim() || null,
+        history: form.history.trim().slice(0, COURT_HISTORY_MAX_LENGTH) || null,
+        inaugurationDate: validDate(form.inaugurationDate) ? form.inaugurationDate : null,
+        contactName: form.contactName.trim().slice(0, 120) || null,
+        contactPhone: form.contactPhone.trim().slice(0, 40) || null,
+        contactEmail,
+        contactUrl,
+        contactInstagram,
         hasSchool: form.hasSchool,
         hasCourtKeeper: form.hasCourtKeeper,
         currentlyInUse: form.currentlyInUse,
         trinquetShareMaterial: form.courtType === 'TRINQUET' ? form.trinquetShareMaterial : null,
-        trinquetShareMaterialOther: form.courtType === 'TRINQUET' && form.trinquetShareMaterial === 'OTHER' ? form.trinquetShareMaterialOther.trim() || null : null,
+        trinquetShareMaterialOther: form.courtType === 'TRINQUET' && form.trinquetShareMaterial === 'OTHER' ? form.trinquetShareMaterialOther.trim().slice(0, 100) || null : null,
         frontonWallOrientation: form.courtType === 'FRONTON' ? form.frontonWallOrientation : null,
         frontonTambur: form.courtType === 'FRONTON' ? form.frontonTambur : null,
         frontonHasCacerola: form.courtType === 'FRONTON' ? form.frontonHasCacerola : null,
         frontonBackType: form.courtType === 'FRONTON' ? form.frontonBackType : null,
-        frontonReboundMaterial: form.courtType === 'FRONTON' && form.frontonBackType === 'REBOUND' ? form.frontonReboundMaterial.trim() || null : null,
-        latitude: position.latitude, longitude: position.longitude,
-        lengthMeters: form.lengthMeters === '' ? null : Number(form.lengthMeters), widthMeters: form.widthMeters === '' ? null : Number(form.widthMeters),
+        frontonReboundMaterial: form.courtType === 'FRONTON' && form.frontonBackType === 'REBOUND' ? form.frontonReboundMaterial.trim().slice(0, 100) || null : null,
+        latitude: resolvedPosition.latitude, longitude: resolvedPosition.longitude,
+        lengthMeters, widthMeters,
         playerGroups: parsedGroups,
       };
+      setSaveAdjustments(adjustments); setNotice(null);
       setCreated(editCourtId ? await updateAdminCommunityCourt(editCourtId, payload, active, photos, crest) : await createPublicCourt(payload, photos, crest));
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo guardar la cancha.'); }
+    } catch (reason) { setNotice(null); setError(reason instanceof Error ? reason.message : 'No se pudo guardar la cancha.'); }
     finally { setSaving(false); }
   };
 
   if (loadingCourt) return <div className="inline-state">Cargando cancha...</div>;
-  if (created) return <section className="content-band"><div className="registration-success court-submission-success"><p className="eyebrow">{editCourtId ? 'Cancha actualizada' : 'Cancha publicada'}</p><h1>{created.name} {editCourtId ? 'quedó actualizada' : 'ya forma parte del mapa'}</h1><p>{editCourtId ? 'Los cambios ya están disponibles en el directorio.' : 'Gracias por ayudar a construir el directorio de la comunidad pelotari.'}</p><div className="form-actions"><Link to={editCourtId ? '/app/directorio-canchas' : '/canchas'} className="primary-button">{editCourtId ? 'Volver al directorio' : 'Ver todas las canchas'}</Link>{!editCourtId && <button type="button" className="secondary-button" onClick={() => { setCreated(null); setForm(emptyCourtForm()); setPosition(null); setPlayerCounts(emptyPlayerCounts()); setPhotos([]); setCrest(null); setExistingCrestUrl(null); }}>Cargar otra cancha</button>}</div></div></section>;
+  if (created) return <section className="content-band"><div className="registration-success court-submission-success"><p className="eyebrow">{editCourtId ? 'Cancha actualizada' : 'Cancha publicada'}</p><h1>{created.name} {editCourtId ? 'quedó actualizada' : 'ya forma parte del mapa'}</h1><p>{editCourtId ? 'Los cambios ya están disponibles en el directorio.' : 'Gracias por ayudar a construir el directorio de la comunidad pelotari.'}</p>{saveAdjustments.length > 0 && <div className="court-save-adjustments"><strong>La cancha se guardó correctamente.</strong><span>Acomodamos estos datos opcionales:</span><ul>{saveAdjustments.map((adjustment) => <li key={adjustment}>{adjustment}</li>)}</ul></div>}<div className="form-actions"><Link to={editCourtId ? '/app/directorio-canchas' : '/canchas'} className="primary-button">{editCourtId ? 'Volver al directorio' : 'Ver todas las canchas'}</Link>{!editCourtId && <button type="button" className="secondary-button" onClick={() => { setCreated(null); setForm(emptyCourtForm()); setPosition(null); setPlayerCounts(emptyPlayerCounts()); setPhotos([]); setCrest(null); setExistingCrestUrl(null); setSaveAdjustments([]); setHistoryWasTruncated(false); }}>Cargar otra cancha</button>}</div></div></section>;
 
   return <section className="content-band court-submission-page">
     <header className="court-submission-heading"><div><p className="eyebrow">Directorio comunitario</p><h1>{editCourtId ? 'Editar cancha' : 'Sumá tu cancha al mapa'}</h1><p>Completá los datos y marcá la ubicación exacta. Las medidas son opcionales.</p></div><Link to={editCourtId ? '/app/directorio-canchas' : '/canchas'} className="inline-link">← {editCourtId ? 'Volver al directorio' : 'Volver al mapa'}</Link></header>
@@ -172,6 +189,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
         <strong>No pudimos guardar la cancha</strong><p>{error}</p>
         {validationFields.length > 0 && <><span>Falta revisar:</span><ul>{validationFields.map((field) => <li key={field}>{field}</li>)}</ul></>}
       </div>}
+      {notice && <div className="court-form-notice court-form-wide" role="status">{notice}</div>}
       <section className="court-form-card"><div className="section-heading"><div><p className="eyebrow">1 · Identificación</p><h2>Datos de la cancha</h2></div></div>
         <div className="court-form-grid"><label>Nombre de la cancha<input name="name" value={form.name} onChange={(event) => change('name', event.target.value)} minLength={2} maxLength={140} pattern=".*\S.*" required /></label>
           <label>Tipo de institución<select name="organizationType" value={form.organizationType} onChange={(event) => change('organizationType', event.target.value)}>{Object.entries(communityCourtOrganizationLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -188,7 +206,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
           </div>
           <label>Tipo de cancha<select value={form.courtType} onChange={(event) => change('courtType', event.target.value)}>{Object.entries(communityCourtTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>País<select name="country" value={form.country} onChange={(event) => change('country', event.target.value)} required>{pelotaCountries.map((country) => <option key={country.code}>{country.name}</option>)}</select></label>
-          <label>Provincia / departamento / estado<input name="province" value={form.province} onChange={(event) => change('province', event.target.value)} minLength={2} maxLength={120} pattern=".*\S.*" required /></label>
+          <label>Provincia / departamento / estado <span>(opcional)</span><input name="province" value={form.province} onChange={(event) => change('province', event.target.value)} maxLength={120} /></label>
           <label>Localidad<input name="locality" value={form.locality} onChange={(event) => change('locality', event.target.value)} minLength={2} maxLength={120} pattern=".*\S.*" required /></label>
           <label>Dirección o referencia <span>(opcional)</span><input value={form.address} onChange={(event) => change('address', event.target.value)} /></label>
           <label>Tipo de frontis<select value={form.frontisFinish} onChange={(event) => change('frontisFinish', event.target.value)}>{Object.entries(frontisFinishLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -197,7 +215,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
           <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.hasSchool} onChange={(event) => setForm((current) => ({ ...current, hasSchool: event.target.checked }))} /><span>Cuenta con escuelita</span></label>
           <label>Largo en metros <span>(opcional)</span><input name="lengthMeters" type="number" min="1" max="200" step="0.01" value={form.lengthMeters} onChange={(event) => change('lengthMeters', event.target.value)} /></label>
           <label>Ancho en metros <span>(opcional)</span><input name="widthMeters" type="number" min="1" max="200" step="0.01" value={form.widthMeters} onChange={(event) => change('widthMeters', event.target.value)} /></label>
-          <label className="court-form-wide">Historia de la cancha <span>(opcional)</span><textarea rows={5} maxLength={3000} value={form.history} onChange={(event) => change('history', event.target.value)} placeholder="Contanos cuándo nació, quiénes la impulsaron o algún hecho importante de su historia." /></label>
+          <label className="court-form-wide">Historia de la cancha <span>(opcional)</span><textarea rows={8} maxLength={COURT_HISTORY_MAX_LENGTH} value={form.history} onPaste={(event) => { if (form.history.length + event.clipboardData.getData('text').length > COURT_HISTORY_MAX_LENGTH) setHistoryWasTruncated(true); }} onChange={(event) => { const value = event.target.value; setHistoryWasTruncated((current) => current || value.length > COURT_HISTORY_MAX_LENGTH); change('history', value.slice(0, COURT_HISTORY_MAX_LENGTH)); }} placeholder="Contanos cuándo nació, quiénes la impulsaron o algún hecho importante de su historia." /><small>{form.history.length.toLocaleString('es-AR')} / {COURT_HISTORY_MAX_LENGTH.toLocaleString('es-AR')} caracteres{historyWasTruncated ? ' · El texto excedente fue recortado.' : ''}</small></label>
           <fieldset className="court-contact-fields court-form-wide"><legend>Datos de contacto <span>(opcionales y públicos)</span></legend>
             <label>Nombre o institución<input maxLength={120} value={form.contactName} onChange={(event) => change('contactName', event.target.value)} /></label>
             <label>Teléfono / WhatsApp<input type="tel" maxLength={40} value={form.contactPhone} onChange={(event) => change('contactPhone', event.target.value)} placeholder="Ej. +54 9 11 1234-5678" /></label>
@@ -208,13 +226,13 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
           </fieldset>
           {form.courtType === 'TRINQUET' ? <>
             <label>Material del share<select value={form.trinquetShareMaterial} onChange={(event) => change('trinquetShareMaterial', event.target.value)}>{Object.entries(shareMaterialLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            {form.trinquetShareMaterial === 'OTHER' && <label>Otro material del share<input name="trinquetShareMaterialOther" value={form.trinquetShareMaterialOther} onChange={(event) => change('trinquetShareMaterialOther', event.target.value)} minLength={2} maxLength={100} required /></label>}
+            {form.trinquetShareMaterial === 'OTHER' && <label>Otro material del share <span>(opcional)</span><input name="trinquetShareMaterialOther" value={form.trinquetShareMaterialOther} onChange={(event) => change('trinquetShareMaterialOther', event.target.value)} maxLength={100} /></label>}
           </> : <>
             <label className="court-form-wide">Orientación de las paredes<select value={form.frontonWallOrientation} onChange={(event) => change('frontonWallOrientation', event.target.value)}>{Object.entries(frontonWallLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label>Tambur<select value={form.frontonTambur} onChange={(event) => change('frontonTambur', event.target.value)}>{Object.entries(frontonTamburLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.frontonHasCacerola} onChange={(event) => setForm((current) => ({ ...current, frontonHasCacerola: event.target.checked }))} /><span>Tiene cacerola</span></label>
             <label>Fondo<select value={form.frontonBackType} onChange={(event) => change('frontonBackType', event.target.value)}>{Object.entries(frontonBackLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            {form.frontonBackType === 'REBOUND' && <label>Material del rebote<input name="frontonReboundMaterial" value={form.frontonReboundMaterial} onChange={(event) => change('frontonReboundMaterial', event.target.value)} minLength={2} maxLength={100} placeholder="Ej. material, madera, chapa" required /></label>}
+            {form.frontonBackType === 'REBOUND' && <label>Material del rebote <span>(opcional)</span><input name="frontonReboundMaterial" value={form.frontonReboundMaterial} onChange={(event) => change('frontonReboundMaterial', event.target.value)} maxLength={100} placeholder="Ej. material, madera, chapa" /></label>}
           </>}
         </div>
       </section>
@@ -230,7 +248,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
         <CourtMap position={position} onPositionChange={(nextPosition) => { setPosition(nextPosition); setInvalidSections((current) => current.filter((section) => section !== 'location')); }} className="court-picker-map" />
       </section>
 
-      <section className={`court-form-card${invalidSections.includes('players') ? ' court-form-section-error' : ''}`}><div className="section-heading"><div><p className="eyebrow">4 · Comunidad</p><h2>Cantidad de jugadores/as</h2><p>Completá solamente los casilleros que correspondan. Podés dejar el resto vacío o en cero.</p></div></div>
+      <section className={`court-form-card${invalidSections.includes('players') ? ' court-form-section-error' : ''}`}><div className="section-heading"><div><p className="eyebrow">4 · Comunidad</p><h2>Cantidad de jugadores/as</h2><p>Es opcional. Completá los casilleros que conozcas o dejá todos vacíos.</p></div></div>
         <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.currentlyInUse} onChange={(event) => setForm((current) => ({ ...current, currentlyInUse: event.target.checked }))} /><span>Cancha actualmente en uso</span></label>
         <div className="court-player-matrix"><table><thead><tr><th scope="col">Edad</th><th scope="col">Hombres</th><th scope="col">Mujeres</th></tr></thead><tbody>{playerAgeBands.map((band, bandIndex) => <tr key={band.label}><th scope="row">{band.label}</th>{(['MALE', 'FEMALE'] as const).map((gender) => <td key={gender}><input aria-label={`${gender === 'MALE' ? 'Hombres' : 'Mujeres'}, ${band.label.toLocaleLowerCase('es')}`} type="number" inputMode="numeric" min="0" max="100000" step="1" placeholder="0" value={playerCounts[gender][bandIndex]} onChange={(event) => changePlayerCount(gender, bandIndex, event.target.value)} /></td>)}</tr>)}</tbody></table></div>
       </section>
@@ -272,6 +290,41 @@ function playerCountsFromCourt(court: AdminCommunityCourt) {
 
 function roundCoordinate(value: number) {
   return Math.round(value * 1_000_000) / 1_000_000;
+}
+
+function optionalEmail(value: string) {
+  const entered = value.trim().slice(0, 160);
+  return entered && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entered) ? entered.toLocaleLowerCase('en') : null;
+}
+
+function optionalWebsite(value: string) {
+  const entered = value.trim().slice(0, 300);
+  if (!entered) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(entered) ? entered : `https://${entered}`);
+    return ['http:', 'https:'].includes(url.protocol) && url.hostname.includes('.') ? url.toString() : null;
+  } catch { return null; }
+}
+
+function optionalInstagram(value: string) {
+  const entered = value.trim().slice(0, 300);
+  if (!entered) return null;
+  let username = entered.replace(/^@/, '');
+  if (/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i.test(username)) {
+    try { username = new URL(/^https?:\/\//i.test(username) ? username : `https://${username}`).pathname.split('/').filter(Boolean)[0] ?? ''; }
+    catch { return null; }
+  }
+  return /^[a-zA-Z0-9._]{1,30}$/.test(username) ? `https://www.instagram.com/${username}/` : null;
+}
+
+function optionalMeasurement(value: string) {
+  if (!value.trim()) return null;
+  const measurement = Number(value);
+  return Number.isFinite(measurement) && measurement >= 1 && measurement <= 200 ? measurement : null;
+}
+
+function validDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 }
 
 export function findSimilarCommunityCourts(courts: CommunityCourt[], courtName: string, institutionName: string, excludedId?: number) {

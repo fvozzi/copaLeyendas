@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Patch, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Patch, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { CurrentUser, type AuthenticatedUser } from '../auth/current-user.decorator';
@@ -28,11 +28,10 @@ export class CourtDirectoryAdminController {
   @UseInterceptors(FileFieldsInterceptor([{ name: 'photos', maxCount: 6 }, { name: 'crest', maxCount: 1 }], { storage: memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 7 } }))
   update(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateCommunityCourtDto, @UploadedFiles() files: { photos?: Express.Multer.File[]; crest?: Express.Multer.File[] } = {}) {
     this.assertDirector(user);
-    const photos = files.photos ?? [];
-    const crest = files.crest?.[0];
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
-    if (photos.some((photo) => !allowedTypes.includes(photo.mimetype))) throw new BadRequestException('Las fotos deben ser JPG, PNG, WebP, HEIC o HEIF.');
-    if (crest && !['image/jpeg', 'image/png', 'image/webp'].includes(crest.mimetype)) throw new BadRequestException('El escudo debe ser JPG, PNG o WebP.');
+    const photos = (files.photos ?? []).filter((photo) => allowedTypes.includes(photo.mimetype));
+    const crestCandidate = files.crest?.[0];
+    const crest = crestCandidate && ['image/jpeg', 'image/png', 'image/webp'].includes(crestCandidate.mimetype) ? crestCandidate : undefined;
     return this.directory.adminUpdate(id, dto, photos, crest);
   }
 

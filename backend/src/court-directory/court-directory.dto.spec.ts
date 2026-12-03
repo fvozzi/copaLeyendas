@@ -22,4 +22,21 @@ describe('community court multipart payload', () => {
     expect(dto.frontonHasCacerola).toBe(false);
     expect(dto.playerGroups).toEqual([{ gender: 'MIXED', minAge: null, maxAge: 17, playerCount: 20 }]);
   });
+
+  it('truncates a long history and ignores invalid optional data instead of rejecting the court', async () => {
+    const dto = plainToInstance(CreateCommunityCourtDto, {
+      name: 'Cancha Central', organizationType: 'CLUB', institutionName: 'Club Central', country: 'Argentina', province: 'Buenos Aires', locality: 'Azul',
+      courtType: 'TRINQUET', trinquetShareMaterial: 'WOOD', frontisFinish: 'TRADITIONAL', courtColor: 'WHITE', hasSchool: 'false', hasCourtKeeper: 'false', currentlyInUse: 'true',
+      history: 'a'.repeat(25_000), inaugurationDate: 'fecha incorrecta', contactEmail: 'correo incorrecto', lengthMeters: '999', widthMeters: 'texto',
+      latitude: '-36.77', longitude: '-59.85', playerGroups: '[]',
+    }, { enableImplicitConversion: true });
+
+    expect(await validate(dto)).toEqual([]);
+    expect(dto.history).toHaveLength(20_000);
+    expect(dto.inaugurationDate).toBeUndefined();
+    expect(dto.contactEmail).toBeUndefined();
+    expect(dto.lengthMeters).toBeUndefined();
+    expect(dto.widthMeters).toBeUndefined();
+    expect(dto.playerGroups).toEqual([]);
+  });
 });
