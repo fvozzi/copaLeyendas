@@ -1091,6 +1091,22 @@ img {
   align-items: center;
 }
 
+.site-language-switcher {
+  margin-left: auto;
+}
+
+.site-language-switcher select {
+  min-height: 42px;
+  padding: 0.5rem 2.2rem 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--forest);
+  background-color: rgba(255, 255, 255, 0.72);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
 .site-social-links {
   display: flex;
   align-items: center;
@@ -4311,8 +4327,11 @@ textarea {
 
   .site-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.65rem;
   }
+
+  .site-language-switcher { align-self: center; }
 
   .mobile-menu-toggle {
     display: inline-block;

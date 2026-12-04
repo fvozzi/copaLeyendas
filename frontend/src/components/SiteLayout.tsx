@@ -1,19 +1,33 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { publicSectionKeys, sectionMeta, tournamentStory } from '../lib/content';
+import { PublicDocumentTranslator, PublicLanguageProvider, publicLocales, usePublicLanguage } from '../lib/public-i18n';
 import { PageViewTracker } from './PageViewTracker';
 
 export function SiteLayout() {
+  return <PublicLanguageProvider><SiteLayoutContent /></PublicLanguageProvider>;
+}
+
+function SiteLayoutContent() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { locale, setLocale } = usePublicLanguage();
+  const shellRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="site-shell">
+    <div className="site-shell" ref={shellRef}>
+      <PublicDocumentTranslator rootRef={shellRef} />
       <PageViewTracker />
       <header className="site-header">
         <NavLink to="/" className="brandmark" onClick={() => setMenuOpen(false)}>
           <span className="brandmark-kicker">Copa</span>
           <span className="brandmark-title">Leyendas</span>
         </NavLink>
+        <label className="site-language-switcher">
+          <span className="sr-only">Idioma del sitio</span>
+          <select value={locale} onChange={(event) => setLocale(event.target.value as 'es' | 'fr')} aria-label="Idioma del sitio">
+            {publicLocales.map((language) => <option key={language.code} value={language.code}>{language.shortLabel}</option>)}
+          </select>
+        </label>
         <button
           type="button"
           className="mobile-menu-toggle"

@@ -205,7 +205,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
             {crest && <button type="button" className="danger-link" onClick={() => setCrest(null)}>Quitar nuevo escudo</button>}
           </div>
           <label>Tipo de cancha<select value={form.courtType} onChange={(event) => change('courtType', event.target.value)}>{Object.entries(communityCourtTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label>País<select name="country" value={form.country} onChange={(event) => change('country', event.target.value)} required>{pelotaCountries.map((country) => <option key={country.code}>{country.name}</option>)}</select></label>
+          <label>País<select name="country" value={form.country} onChange={(event) => change('country', event.target.value)} required>{pelotaCountries.map((country) => <option key={country.code} value={country.name}>{country.name}</option>)}</select></label>
           <label>Provincia / departamento / estado <span>(opcional)</span><input name="province" value={form.province} onChange={(event) => change('province', event.target.value)} maxLength={120} /></label>
           <label>Localidad<input name="locality" value={form.locality} onChange={(event) => change('locality', event.target.value)} minLength={2} maxLength={120} pattern=".*\S.*" required /></label>
           <label>Dirección o referencia <span>(opcional)</span><input value={form.address} onChange={(event) => change('address', event.target.value)} /></label>

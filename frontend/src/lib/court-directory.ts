@@ -18,7 +18,7 @@ export const pelotaCountries = [
   { code: 'ph', name: 'Filipinas' },
   { code: 'fr', name: 'Francia' },
   { code: 'gt', name: 'Guatemala' },
-  { code: 'gn', name: 'Guinea' },
+  { code: 'gn', name: 'República de Guinea' },
   { code: 'ht', name: 'Haití' },
   { code: 'in', name: 'India' },
   { code: 'ir', name: 'Irán' },
