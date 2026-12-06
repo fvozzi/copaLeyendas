@@ -46,4 +46,15 @@ it('shows FAQ and social channels while keeping registration and Museo out of pu
   expect(document.documentElement.lang).toBe('fr');
   expect(localStorage.getItem('copa-leyendas-public-language')).toBe('fr');
   expect(navigation.classList.contains('is-open')).toBe(false);
+
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(language, 'eu');
+    language.dispatchEvent(new Event('change', { bubbles: true }));
+    await import('../lib/public-eu');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await vi.waitFor(() => expect(navigation.textContent).toContain('Ohiko galderak'));
+  expect(countryOption.textContent).toBe('Gineako Errepublika');
+  expect(document.documentElement.lang).toBe('eu');
+  expect(localStorage.getItem('copa-leyendas-public-language')).toBe('eu');
 });
