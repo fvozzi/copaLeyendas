@@ -1092,8 +1092,13 @@ img {
 }
 
 .site-language-switcher {
-  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 0.25rem;
 }
+
+.site-language-label { display: none; }
 
 .site-language-switcher select {
   min-height: 42px;
@@ -4327,11 +4332,9 @@ textarea {
 
   .site-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.65rem;
   }
-
-  .site-language-switcher { align-self: center; }
 
   .mobile-menu-toggle {
     display: inline-block;
@@ -4362,6 +4365,26 @@ textarea {
 
   .site-nav.is-open {
     display: grid;
+  }
+
+  .site-language-switcher {
+    justify-content: space-between;
+    width: 100%;
+    margin: 0.25rem 0 0;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .site-language-label {
+    display: inline;
+    color: var(--ink-soft);
+    font-weight: 700;
+  }
+
+  .site-language-switcher select {
+    width: 76px;
+    min-height: 44px;
+    padding-right: 1.75rem;
   }
 
   .admin-sidebar {

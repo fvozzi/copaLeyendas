@@ -22,12 +22,6 @@ function SiteLayoutContent() {
           <span className="brandmark-kicker">Copa</span>
           <span className="brandmark-title">Leyendas</span>
         </NavLink>
-        <label className="site-language-switcher">
-          <span className="sr-only">Idioma del sitio</span>
-          <select value={locale} onChange={(event) => setLocale(event.target.value as 'es' | 'fr')} aria-label="Idioma del sitio">
-            {publicLocales.map((language) => <option key={language.code} value={language.code}>{language.shortLabel}</option>)}
-          </select>
-        </label>
         <button
           type="button"
           className="mobile-menu-toggle"
@@ -52,6 +46,12 @@ function SiteLayoutContent() {
           <NavLink to="/canchas" className="site-nav-link">
             Canchas
           </NavLink>
+          <label className="site-language-switcher" onClick={(event) => event.stopPropagation()}>
+            <span className="site-language-label">Idioma</span>
+            <select value={locale} onChange={(event) => { setLocale(event.target.value as 'es' | 'fr'); setMenuOpen(false); }} aria-label="Idioma del sitio">
+              {publicLocales.map((language) => <option key={language.code} value={language.code}>{language.shortLabel}</option>)}
+            </select>
+          </label>
           <div className="site-social-links" aria-label="Redes de Copa Leyendas">
             <a href={tournamentStory.instagramUrl} target="_blank" rel="noreferrer" aria-label="Copa Leyendas en Instagram" title="Instagram"><InstagramIcon /></a>
             <a href={tournamentStory.youtubeUrl} target="_blank" rel="noreferrer" aria-label="Entrevistas de Copa Leyendas en YouTube" title="YouTube"><YoutubeIcon /></a>

@@ -26,7 +26,12 @@ it('shows FAQ and social channels while keeping registration and Museo out of pu
   expect(navigation.querySelector('a[href="/museo-pelotari"]')).toBeNull();
   expect(navigation.querySelector('a[aria-label*="Instagram"]')).not.toBeNull();
   expect(navigation.querySelector('a[aria-label*="YouTube"]')).not.toBeNull();
+  expect(navigation.querySelector('.site-language-switcher select')).not.toBeNull();
+  expect(container.querySelector('.site-header > .site-language-switcher')).toBeNull();
 
+  const menuToggle = container.querySelector('.mobile-menu-toggle') as HTMLButtonElement;
+  await act(async () => menuToggle.click());
+  expect(navigation.classList.contains('is-open')).toBe(true);
   const language = container.querySelector('.site-language-switcher select') as HTMLSelectElement;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(language, 'fr');
@@ -40,4 +45,5 @@ it('shows FAQ and social channels while keeping registration and Museo out of pu
   expect(countryOption.value).toBe('República de Guinea');
   expect(document.documentElement.lang).toBe('fr');
   expect(localStorage.getItem('copa-leyendas-public-language')).toBe('fr');
+  expect(navigation.classList.contains('is-open')).toBe(false);
 });

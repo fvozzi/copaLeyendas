@@ -2,6 +2,7 @@ export const publicFrenchMessages: Record<string, string> = {
   "Abrir menu": "Ouvrir le menu",
   "Cerrar menu": "Fermer le menu",
   "Idioma del sitio": "Langue du site",
+  "Idioma": "Langue",
   "Preguntas frecuentes": "Questions fréquentes",
   "Torneos": "Tournois",
   "Historias": "Histoires",
