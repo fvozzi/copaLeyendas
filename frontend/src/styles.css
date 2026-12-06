@@ -5335,24 +5335,25 @@ textarea {
 .court-photo-carousel footer p { color: rgba(255, 255, 255, 0.72); }
 .court-photo-carousel-close { width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 50%; color: white; background: transparent; font-size: 1.8rem; line-height: 1; cursor: pointer; }
 .court-photo-carousel-stage {
+  position: relative;
   display: grid;
   width: 100%;
-  height: 100%;
   min-width: 0;
   min-height: 0;
   place-items: center;
   overflow: hidden;
-  padding: clamp(0.35rem, 1vw, 0.9rem);
   touch-action: pan-y;
   background: #020b0c;
 }
 
 .court-photo-carousel-stage .court-photo-carousel-image {
+  position: absolute;
+  inset: clamp(0.35rem, 1vw, 0.9rem);
   display: block;
   width: auto;
   height: auto;
-  max-width: 100%;
-  max-height: 100%;
+  max-width: none;
+  max-height: none;
   object-fit: contain;
   object-position: center;
   user-select: none;
@@ -5387,7 +5388,7 @@ textarea {
 @media (max-width: 720px) {
   .court-photo-carousel-backdrop { padding: 0; }
   .court-photo-carousel { width: 100%; height: 100dvh; border: 0; border-radius: 0; }
-  .court-photo-carousel-stage { padding: 0.3rem; }
+  .court-photo-carousel-stage .court-photo-carousel-image { inset: 0.3rem; }
   .court-photo-carousel header { padding-top: max(0.85rem, env(safe-area-inset-top)); }
   .court-photo-carousel footer { padding-bottom: max(0.85rem, env(safe-area-inset-bottom)); }
   .court-photo-carousel-hint { display: none; }
