@@ -1,0 +1,35 @@
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { CommunityCourt } from '../types';
+import { CourtMapPopupContent } from './CourtMap';
+
+let root: Root;
+let container: HTMLDivElement;
+afterEach(async () => { if (root) await act(async () => root.unmount()); container?.remove(); });
+
+const court: CommunityCourt = {
+  id: 12, name: 'Cancha principal', institutionName: 'Club Paraná', organizationType: 'CLUB', crestUrl: null,
+  country: 'Argentina', province: 'Entre Ríos', locality: 'Paraná', address: 'Urquiza 123', courtType: 'TRINQUET',
+  frontisFinish: 'TRADITIONAL', courtColor: 'WHITE', history: null, inaugurationDate: null, contactName: null,
+  contactPhone: null, contactEmail: null, contactUrl: null, hasSchool: true, hasCourtKeeper: false, currentlyInUse: true,
+  trinquetShareMaterial: 'WOOD', trinquetShareMaterialOther: null, frontonWallOrientation: null, frontonTambur: null,
+  frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -31, longitude: -60,
+  lengthMeters: null, widthMeters: null, photos: [], totalPlayers: 20, createdAt: '', playerGroups: [],
+};
+
+it('shows useful court information and links to the full card', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const onDetails = vi.fn();
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(CourtMapPopupContent, { court, onDetails })));
+
+  expect(container.querySelector('.court-map-popup-title')?.textContent).toBe('Club Paraná');
+  expect(container.querySelector('.court-map-popup-court')?.textContent).toContain('Cancha principal');
+  expect(container.textContent).toContain('Trinquete');
+  expect(container.textContent).toContain('Con escuelita');
+  expect(container.textContent).toContain('20 jugadores/as registrados');
+  const link = container.querySelector<HTMLAnchorElement>('a[href="#cancha-12"]')!;
+  await act(async () => link.click());
+  expect(onDetails).toHaveBeenCalledWith(court);
+});

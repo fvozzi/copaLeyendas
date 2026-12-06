@@ -30,6 +30,8 @@ it('flattens the photos in visible court order and advances to the next court', 
 
   expect(container.textContent).toContain('Cancha Norte');
   expect(container.textContent).toContain('Siguiente cancha');
+  expect(container.querySelector('img')?.classList.contains('court-photo-carousel-image')).toBe(true);
+  expect(container.querySelector('img')?.getAttribute('draggable')).toBe('false');
   const next = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Siguiente cancha'))!;
   await act(async () => next.click());
   expect(container.textContent).toContain('Cancha Sur');

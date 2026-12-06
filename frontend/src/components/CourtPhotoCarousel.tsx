@@ -65,7 +65,7 @@ export function CourtPhotoCarousel({ slides, initialIndex, onClose }: { slides: 
         <button type="button" className="court-photo-carousel-close" onClick={onClose} aria-label="Cerrar galería">×</button>
       </header>
       <div className="court-photo-carousel-stage" onTouchStart={(event) => { touchStartX.current = event.touches[0].clientX; }} onTouchEnd={handleTouchEnd}>
-        <img src={resolveApiAssetUrl(slide.url) ?? undefined} alt={`${slide.courtName}, foto ${slide.courtPhotoIndex} de ${slide.courtPhotoCount}`} />
+        <img className="court-photo-carousel-image" src={resolveApiAssetUrl(slide.url) ?? undefined} alt={`${slide.courtName}, foto ${slide.courtPhotoIndex} de ${slide.courtPhotoCount}`} decoding="async" draggable={false} />
       </div>
       <footer>
         <p><strong>{slide.courtPhotoIndex} de {slide.courtPhotoCount}</strong> en esta cancha · {currentIndex + 1} de {slides.length} en el listado</p>

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { CommunityCourt } from '../types';
-import { communityCourtTypeLabels } from '../lib/court-directory';
+import { communityCourtOrganizationLabels, communityCourtTypeLabels } from '../lib/court-directory';
 
 const southAmericaCenter: LatLngExpression = [-22, -59];
 const iconCache = new Map<string, L.DivIcon>();
@@ -15,10 +15,11 @@ interface CourtMapProps {
   selectedCourtId?: number | null;
   onPositionChange?: (position: { latitude: number; longitude: number }) => void;
   onCourtSelect?: (court: CommunityCourt) => void;
+  onCourtDetails?: (court: CommunityCourt) => void;
   className?: string;
 }
 
-export function CourtMap({ courts = [], position = null, selectedCourtId = null, onPositionChange, onCourtSelect, className = '' }: CourtMapProps) {
+export function CourtMap({ courts = [], position = null, selectedCourtId = null, onPositionChange, onCourtSelect, onCourtDetails, className = '' }: CourtMapProps) {
   const focus = position ?? (selectedCourtId ? pointFor(courts.find((court) => court.id === selectedCourtId)) : null);
   return <MapContainer className={`court-map ${className}`} center={southAmericaCenter} zoom={3} minZoom={2} maxZoom={19} scrollWheelZoom>
     <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
@@ -27,9 +28,24 @@ export function CourtMap({ courts = [], position = null, selectedCourtId = null,
     {courts.length > 0 && <MapLegend />}
     {position && <Marker position={[position.latitude, position.longitude]} icon={locationIcon}><Popup>Ubicación seleccionada</Popup></Marker>}
     {courts.map((court) => <Marker key={court.id} position={[court.latitude, court.longitude]} icon={markerIcon(court.courtType, court.id === selectedCourtId)} eventHandlers={{ click: () => onCourtSelect?.(court) }}>
-      <Popup><strong>{court.name}</strong><br />{court.courtType ? communityCourtTypeLabels[court.courtType] : 'Tipo sin informar'}<br />{court.locality}, {court.province}<br />{court.totalPlayers} jugadores/as registrados</Popup>
+      <Popup><CourtMapPopupContent court={court} onDetails={onCourtDetails} /></Popup>
     </Marker>)}
   </MapContainer>;
+}
+
+export function CourtMapPopupContent({ court, onDetails }: { court: CommunityCourt; onDetails?: (court: CommunityCourt) => void }) {
+  const organization = court.organizationType ? communityCourtOrganizationLabels[court.organizationType] : 'Institución';
+  const courtType = court.courtType ? communityCourtTypeLabels[court.courtType] : 'Tipo sin informar';
+  return <article className="court-map-popup">
+    <p className="court-map-popup-meta">{organization} · {courtType}</p>
+    <strong className="court-map-popup-title">{court.institutionName}</strong>
+    {court.name !== court.institutionName && <span className="court-map-popup-court"><span>Cancha:</span> {court.name}</span>}
+    <span>{court.locality}, {court.province}</span>
+    {court.address && <small>{court.address}</small>}
+    <div className="court-map-popup-badges"><span>{court.currentlyInUse ? 'En uso' : 'Fuera de uso'}</span>{court.hasSchool && <span>Con escuelita</span>}</div>
+    <span><strong>{court.totalPlayers}</strong> jugadores/as registrados</span>
+    <a href={`#cancha-${court.id}`} onClick={(event) => { if (!onDetails) return; event.preventDefault(); onDetails(court); }}>Ver ficha completa</a>
+  </article>;
 }
 
 function MapLegend() {

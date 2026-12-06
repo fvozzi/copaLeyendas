@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { deleteAdminCommunityCourt, getAdminCommunityCourts } from '../lib/api';
 import type { AdminCommunityCourt } from '../types';
-import { AdminCommunityCourtsPage } from './AdminCommunityCourtsPage';
+import { AdminCommunityCourtsPage, filterAdminCommunityCourts } from './AdminCommunityCourtsPage';
 
 vi.mock('../lib/api', () => ({ getAdminCommunityCourts: vi.fn(), deleteAdminCommunityCourt: vi.fn() }));
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { role: 'DIRECTOR' } }) }));
@@ -30,4 +30,32 @@ it('lists public directory courts and lets a director delete a duplicate after c
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('no se puede deshacer'));
   expect(deleteAdminCommunityCourt).toHaveBeenCalledWith(7);
   expect(container.textContent).not.toContain('Club Central');
+});
+
+it('filters courts to quickly find the record that needs editing', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const courts = [
+    { id: 7, name: 'Trinquete Alfredo Miguelez', organizationType: 'CLUB', institutionName: 'Azul Athletic Club', country: 'Argentina', province: 'Buenos Aires', locality: 'Azul', courtType: 'TRINQUET', active: true },
+    { id: 8, name: 'Rinconcito', organizationType: 'PRIVATE_ESTABLISHMENT', institutionName: 'Rinconcito', country: 'Argentina', province: 'Buenos Aires', locality: 'Capilla del Señor', courtType: 'FRONTON', active: true },
+  ] as AdminCommunityCourt[];
+  vi.mocked(getAdminCommunityCourts).mockResolvedValue(courts);
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(AdminCommunityCourtsPage))));
+
+  const search = container.querySelector<HTMLInputElement>('input[aria-label="Buscar cancha del directorio"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'capilla');
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  expect(container.textContent).toContain('Rinconcito');
+  expect(container.textContent).not.toContain('Trinquete Alfredo Miguelez');
+  expect(container.querySelector<HTMLAnchorElement>('a[href="/app/directorio-canchas/8/editar"]')?.textContent).toBe('Editar');
+});
+
+it('matches names and locations without requiring accents', () => {
+  const courts = [{ id: 1, name: 'Peña Central', institutionName: 'Asociación Atlética', country: 'Argentina', province: 'Córdoba', locality: 'Jesús María', active: false } as AdminCommunityCourt];
+  expect(filterAdminCommunityCourts(courts, 'pena')).toEqual(courts);
+  expect(filterAdminCommunityCourts(courts, 'jesus maria')).toEqual(courts);
+  expect(filterAdminCommunityCourts(courts, 'visible')).toEqual([]);
 });

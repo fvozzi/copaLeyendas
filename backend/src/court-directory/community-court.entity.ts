@@ -5,9 +5,9 @@ import { CommunityCourtPhoto } from './community-court-photo.entity';
 export enum CommunityCourtType { TRINQUET = 'TRINQUET', FRONTON = 'FRONTON' }
 export enum CommunityCourtOrganizationType { CLUB = 'CLUB', ASSOCIATION = 'ASSOCIATION', PRIVATE_ESTABLISHMENT = 'PRIVATE_ESTABLISHMENT', EDUCATIONAL_INSTITUTION = 'EDUCATIONAL_INSTITUTION', MUNICIPAL_PUBLIC = 'MUNICIPAL_PUBLIC', UNION_MUTUAL = 'UNION_MUTUAL', NEIGHBORHOOD_CENTER = 'NEIGHBORHOOD_CENTER', OTHER = 'OTHER' }
 export enum TrinquetShareMaterial { WOOD = 'WOOD', MASONRY = 'MASONRY', OTHER = 'OTHER' }
-export enum FrontonWallOrientation { LEFT_LONG = 'LEFT_LONG', RIGHT_LONG = 'RIGHT_LONG' }
+export enum FrontonWallOrientation { LEFT_LONG = 'LEFT_LONG', RIGHT_LONG = 'RIGHT_LONG', LEFT_ONLY = 'LEFT_ONLY', RIGHT_ONLY = 'RIGHT_ONLY' }
 export enum FrontonTambur { LEFT = 'LEFT', RIGHT = 'RIGHT', BOTH = 'BOTH', NONE = 'NONE' }
-export enum FrontonBackType { REBOUND = 'REBOUND', FREE_LIFT = 'FREE_LIFT' }
+export enum FrontonBackType { REBOUND = 'REBOUND', FREE_LIFT = 'FREE_LIFT', NO_REBOUND = 'NO_REBOUND' }
 export enum CommunityFrontisFinish { TRADITIONAL = 'TRADITIONAL', HARD_STONE = 'HARD_STONE' }
 export enum CommunityCourtColor {
   WHITE = 'WHITE',

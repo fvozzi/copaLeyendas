@@ -2,6 +2,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
+import { getPublicCourts } from '../lib/api';
 import type { CommunityCourt } from '../types';
 import { calculateDirectoryStats, CourtsDirectoryPage, distanceInKilometers, filterCommunityCourts, sortCommunityCourts } from './CourtsDirectoryPage';
 
@@ -64,6 +65,22 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
   await act(async () => toggle.click());
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(container.querySelector('#court-directory-filters')).not.toBeNull();
+
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+it('uses the institution as the main card title and the court name as secondary information', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
+  vi.mocked(getPublicCourts).mockResolvedValueOnce([courts[0]]);
+  const container = document.createElement('div'); document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtsDirectoryPage))));
+
+  const card = container.querySelector('#cancha-1')!;
+  expect(card.querySelector('h2')?.textContent).toBe('Club Paraná');
+  expect(card.querySelector('.community-court-name')?.textContent).toContain('Cancha principal');
 
   await act(async () => root.unmount());
   container.remove();

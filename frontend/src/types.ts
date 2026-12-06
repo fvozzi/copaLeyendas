@@ -66,9 +66,9 @@ export type CommunityCourtOrganizationType = 'CLUB' | 'ASSOCIATION' | 'PRIVATE_E
 export type CommunityFrontisFinish = 'TRADITIONAL' | 'HARD_STONE';
 export type CommunityCourtColor = 'WHITE' | 'BLUE' | 'LIGHT_BLUE' | 'GREEN' | 'YELLOW' | 'GRAY' | 'OTHER';
 export type TrinquetShareMaterial = 'WOOD' | 'MASONRY' | 'OTHER';
-export type FrontonWallOrientation = 'LEFT_LONG' | 'RIGHT_LONG';
+export type FrontonWallOrientation = 'LEFT_LONG' | 'RIGHT_LONG' | 'LEFT_ONLY' | 'RIGHT_ONLY';
 export type FrontonTambur = 'LEFT' | 'RIGHT' | 'BOTH' | 'NONE';
-export type FrontonBackType = 'REBOUND' | 'FREE_LIFT';
+export type FrontonBackType = 'REBOUND' | 'FREE_LIFT' | 'NO_REBOUND';
 
 export interface CommunityCourtPlayerGroup {
   id?: number;

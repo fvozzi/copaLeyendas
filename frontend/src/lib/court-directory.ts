@@ -72,9 +72,14 @@ export const courtColorLabels: Record<CommunityCourtColor, string> = {
   OTHER: 'Otro',
 };
 export const shareMaterialLabels: Record<TrinquetShareMaterial, string> = { WOOD: 'Madera', MASONRY: 'Material / mampostería', OTHER: 'Otro' };
-export const frontonWallLabels: Record<FrontonWallOrientation, string> = { LEFT_LONG: 'Pared izquierda larga y derecha corta', RIGHT_LONG: 'Pared derecha larga e izquierda corta' };
+export const frontonWallLabels: Record<FrontonWallOrientation, string> = {
+  LEFT_LONG: 'Pared izquierda larga y derecha corta',
+  RIGHT_LONG: 'Pared derecha larga e izquierda corta',
+  LEFT_ONLY: 'Pared izquierda larga (sin derecha)',
+  RIGHT_ONLY: 'Pared derecha larga (sin izquierda)',
+};
 export const frontonTamburLabels: Record<FrontonTambur, string> = { LEFT: 'Tambur izquierda', RIGHT: 'Tambur derecha', BOTH: 'Tambur izquierda y derecha', NONE: 'Sin tambur' };
-export const frontonBackLabels: Record<FrontonBackType, string> = { REBOUND: 'Con rebote', FREE_LIFT: 'Levante libre' };
+export const frontonBackLabels: Record<FrontonBackType, string> = { REBOUND: 'Con rebote', FREE_LIFT: 'Levante libre', NO_REBOUND: 'Sin rebote' };
 
 export function courtFeatureLabels(court: CommunityCourt) {
   const commonFeatures = [

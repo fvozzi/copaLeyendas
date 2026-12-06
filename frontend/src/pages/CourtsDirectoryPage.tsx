@@ -55,6 +55,10 @@ export function CourtsDirectoryPage() {
     setSelectedCourtId(court.id); setMobileView('map');
     window.setTimeout(() => document.getElementById('court-directory-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   };
+  const showCourtDetails = (court: CommunityCourt) => {
+    setSelectedCourtId(court.id); setMobileView('list');
+    window.setTimeout(() => document.getElementById(`cancha-${court.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
   const locate = () => {
     if (userPosition) { setSortBy(sortBy === 'DISTANCE' ? 'DEFAULT' : 'DISTANCE'); setLocationError(null); return; }
     if (!navigator.geolocation) { setLocationError('Tu navegador no permite obtener la ubicación.'); return; }
@@ -131,12 +135,12 @@ export function CourtsDirectoryPage() {
     {error && <div className="inline-state" role="alert">{error}</div>}
     <div className="court-directory-view-toggle" aria-label="Vista de resultados"><button type="button" aria-pressed={mobileView === 'map'} className={mobileView === 'map' ? 'is-active' : ''} onClick={() => setMobileView('map')}>Mapa</button><button type="button" aria-pressed={mobileView === 'list'} className={mobileView === 'list' ? 'is-active' : ''} onClick={() => setMobileView('list')}>Listado</button></div>
     {loading ? <div className="inline-state">Cargando mapa de canchas...</div> : !visible.length ? <div className="edition-empty"><p className="eyebrow">Sin coincidencias</p><h2>No encontramos canchas con esos filtros</h2><p>Probá otra búsqueda o sumá una cancha que todavía no figure.</p><button type="button" className="secondary-button" onClick={clearFilters}>Limpiar filtros</button><Link to="/canchas/nueva" className="primary-button">Agregar cancha</Link></div> : <>
-      <div id="court-directory-map" className={`court-directory-map-view${mobileView === 'map' ? ' is-mobile-active' : ''}`}><CourtMap courts={visible} selectedCourtId={selectedCourtId} onCourtSelect={(court) => setSelectedCourtId(court.id)} className="court-directory-map" /></div>
-      <div className={`court-directory-list-view${mobileView === 'list' ? ' is-mobile-active' : ''}`}><div className="community-court-grid">{visible.map((court) => <article className={`community-court-card${court.id === selectedCourtId ? ' is-selected' : ''}`} key={court.id}>
+      <div id="court-directory-map" className={`court-directory-map-view${mobileView === 'map' ? ' is-mobile-active' : ''}`}><CourtMap courts={visible} selectedCourtId={selectedCourtId} onCourtSelect={(court) => setSelectedCourtId(court.id)} onCourtDetails={showCourtDetails} className="court-directory-map" /></div>
+      <div className={`court-directory-list-view${mobileView === 'list' ? ' is-mobile-active' : ''}`}><div className="community-court-grid">{visible.map((court) => <article id={`cancha-${court.id}`} className={`community-court-card${court.id === selectedCourtId ? ' is-selected' : ''}`} key={court.id}>
       {(court.photos ?? []).length > 0 && <div className={`community-court-gallery${court.photos.length === 1 ? ' is-single' : ''}`}>{court.photos.map((photo, index) => <button type="button" key={photo.id} onClick={() => openCarousel(court.id, photo.id)} aria-label={`Abrir foto ${index + 1} de ${court.name}`}><img src={resolveApiAssetUrl(photo.url) ?? undefined} alt={`${court.name}, foto ${index + 1}`} loading="lazy" decoding="async" /></button>)}</div>}
       <div className="community-court-identity">
         {court.crestUrl && <img className="community-court-crest" src={resolveApiAssetUrl(court.crestUrl) ?? undefined} alt={`Escudo de ${court.institutionName}`} loading="lazy" decoding="async" />}
-        <div><p className="eyebrow">{court.organizationType ? `${communityCourtOrganizationLabels[court.organizationType]} · ` : ''}{court.courtType ? `${communityCourtTypeLabels[court.courtType]} · ` : ''}{court.country}</p><h2>{court.name}</h2>{court.institutionName !== court.name && <p className="community-court-institution">{court.institutionName}</p>}<p>{court.locality}, {court.province}</p>{court.address && <small>{court.address}</small>}</div>
+        <div><p className="eyebrow">{court.organizationType ? `${communityCourtOrganizationLabels[court.organizationType]} · ` : ''}{court.courtType ? `${communityCourtTypeLabels[court.courtType]} · ` : ''}{court.country}</p><h2>{court.institutionName}</h2>{court.institutionName !== court.name && <p className="community-court-name"><span>Cancha:</span> {court.name}</p>}<p>{court.locality}, {court.province}</p>{court.address && <small>{court.address}</small>}</div>
       </div>
       <div className="community-court-measures"><span><strong>{court.totalPlayers}</strong> jugadores/as</span>{distances.get(court.id) !== null && <span><strong>{formatDistance(distances.get(court.id)!)}</strong> de distancia</span>}{court.lengthMeters && <span><strong>{court.lengthMeters} m</strong> de largo</span>}{court.widthMeters && <span><strong>{court.widthMeters} m</strong> de ancho</span>}</div>
       <div className="community-court-features">{courtFeatureLabels(court).map((feature) => <span key={feature}>{feature}</span>)}</div>

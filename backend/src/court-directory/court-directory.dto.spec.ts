@@ -2,15 +2,21 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
 import { CreateCommunityCourtDto } from './court-directory.dto';
+import { FrontonBackType, FrontonWallOrientation } from './community-court.entity';
 
 describe('community court multipart payload', () => {
+  it('supports frontons with only one long side wall', () => {
+    expect(Object.values(FrontonWallOrientation)).toEqual(expect.arrayContaining(['LEFT_ONLY', 'RIGHT_ONLY']));
+    expect(Object.values(FrontonBackType)).toContain('NO_REBOUND');
+  });
+
   it('transforms JSON player groups and string booleans from FormData', async () => {
     const dto = plainToInstance(CreateCommunityCourtDto, {
       name: 'Cancha Central', organizationType: 'ASSOCIATION', institutionName: 'Asociación Central', country: 'Argentina', province: 'Buenos Aires', locality: 'Azul',
       courtType: 'FRONTON', frontisFinish: 'HARD_STONE', courtColor: 'YELLOW', hasSchool: 'false', hasCourtKeeper: 'true', currentlyInUse: 'true',
       inaugurationDate: '1950-05-10',
       contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'example.com', contactInstagram: '@clubcentral',
-      frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: 'false', frontonBackType: 'FREE_LIFT',
+      frontonWallOrientation: 'LEFT_ONLY', frontonTambur: 'BOTH', frontonHasCacerola: 'false', frontonBackType: 'NO_REBOUND',
       latitude: '-36.77', longitude: '-59.85',
       playerGroups: JSON.stringify([{ gender: 'MIXED', minAge: null, maxAge: 17, playerCount: 20 }]),
     }, { enableImplicitConversion: true });
