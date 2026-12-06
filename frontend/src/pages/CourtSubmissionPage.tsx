@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { CourtMap } from '../components/CourtMap';
 import { createPublicCourt, getAdminCommunityCourt, getPublicCourts, resolveApiAssetUrl, searchCommunityCourtLocation, updateAdminCommunityCourt } from '../lib/api';
-import { communityCourtInstitutionNameLabels, communityCourtOrganizationLabels, communityCourtTypeLabels, courtColorLabels, frontisFinishLabels, frontonBackLabels, frontonTamburLabels, frontonWallLabels, pelotaCountries, shareMaterialLabels } from '../lib/court-directory';
+import { communityCourtInstitutionNameLabels, communityCourtOrganizationLabels, communityCourtTypeLabels, courtColorLabels, frontisFinishLabels, frontonBackLabels, frontonTamburLabels, frontonWallLabels, pelotaCountries, pelotaCountryGeocodingCode, shareMaterialLabels } from '../lib/court-directory';
 import { useAuth } from '../lib/auth';
 import type { AdminCommunityCourt, CommunityCourt, CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonBackType, FrontonTambur, FrontonWallOrientation, TrinquetShareMaterial } from '../types';
 
@@ -84,7 +84,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
     if (!form.locality.trim() || !form.province.trim()) { setError('Completá localidad y provincia/departamento para buscar la ubicación.'); return; }
     setLocating(true); setError(null);
     try {
-      const countryCode = pelotaCountries.find((country) => country.name === form.country)?.code;
+      const countryCode = pelotaCountryGeocodingCode(form.country);
       const result = await searchCommunityCourtLocation({ query, countryCode });
       setPosition({ latitude: result.latitude, longitude: result.longitude });
       setInvalidSections((current) => current.filter((section) => section !== 'location'));
@@ -128,7 +128,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
       if (!resolvedPosition) {
         setNotice('Estamos ubicando automáticamente la localidad para poder guardar la cancha...');
         const query = [form.address, resolvedLocality, form.province, form.country].filter(Boolean).join(', ');
-        const countryCode = pelotaCountries.find((country) => country.name === form.country)?.code;
+        const countryCode = pelotaCountryGeocodingCode(form.country);
         const location = await searchCommunityCourtLocation({ query, countryCode });
         resolvedPosition = { latitude: location.latitude, longitude: location.longitude };
         setPosition(resolvedPosition);

@@ -48,7 +48,7 @@ function SiteLayoutContent() {
           </NavLink>
           <label className="site-language-switcher" onClick={(event) => event.stopPropagation()}>
             <span className="site-language-label">Idioma</span>
-            <select value={locale} onChange={(event) => { setLocale(event.target.value as 'es' | 'fr'); setMenuOpen(false); }} aria-label="Idioma del sitio">
+            <select value={locale} onChange={(event) => { setLocale(event.target.value as typeof locale); setMenuOpen(false); }} aria-label="Idioma del sitio">
               {publicLocales.map((language) => <option key={language.code} value={language.code}>{language.shortLabel}</option>)}
             </select>
           </label>

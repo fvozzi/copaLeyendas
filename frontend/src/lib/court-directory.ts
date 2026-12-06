@@ -14,6 +14,7 @@ export const pelotaCountries = [
   { code: 'ec', name: 'Ecuador' },
   { code: 'sv', name: 'El Salvador' },
   { code: 'es', name: 'España' },
+  { code: 'eus', name: 'Euskadi' },
   { code: 'us', name: 'Estados Unidos' },
   { code: 'ph', name: 'Filipinas' },
   { code: 'fr', name: 'Francia' },
@@ -37,6 +38,12 @@ export const pelotaCountries = [
   { code: 've', name: 'Venezuela' },
   { code: 'zm', name: 'Zambia' },
 ] as const;
+
+export function pelotaCountryGeocodingCode(countryName: string) {
+  const country = pelotaCountries.find((item) => item.name === countryName);
+  if (!country) return undefined;
+  return country.code === 'eus' ? 'es' : country.code;
+}
 
 export const communityGenderLabels: Record<CommunityPlayerGender, string> = {
   FEMALE: 'Mujeres', MALE: 'Varones', MIXED: 'Mixto', OTHER: 'Otro / sin especificar',

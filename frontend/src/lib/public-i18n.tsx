@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-export type PublicLocale = 'es' | 'fr';
+export type PublicLocale = 'es' | 'fr' | 'eu';
 export const publicLocales: Array<{ code: PublicLocale; shortLabel: string; label: string }> = [
   { code: 'es', shortLabel: 'ES', label: 'Español' },
   { code: 'fr', shortLabel: 'FR', label: 'Français' },
+  { code: 'eu', shortLabel: 'EU', label: 'Euskara' },
 ];
 
 const STORAGE_KEY = 'copa-leyendas-public-language';
@@ -12,8 +13,10 @@ const PublicLanguageContext = createContext<{ locale: PublicLocale; setLocale: (
 export function PublicLanguageProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState<PublicLocale>(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'es' || stored === 'fr') return stored;
-    return navigator.language.toLocaleLowerCase().startsWith('fr') ? 'fr' : 'es';
+    if (stored === 'es' || stored === 'fr' || stored === 'eu') return stored;
+    const browserLocale = navigator.language.toLocaleLowerCase();
+    if (browserLocale.startsWith('eu')) return 'eu';
+    return browserLocale.startsWith('fr') ? 'fr' : 'es';
   });
   const [messages, setMessages] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -23,7 +26,10 @@ export function PublicLanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     if (locale === 'es') { setMessages({}); return () => { active = false; }; }
-    import('./public-fr').then((catalog) => { if (active) setMessages(catalog.publicFrenchMessages); });
+    const catalog = locale === 'fr'
+      ? import('./public-fr').then((module) => module.publicFrenchMessages)
+      : import('./public-eu').then((module) => module.publicBasqueMessages);
+    catalog.then((loadedMessages) => { if (active) setMessages(loadedMessages); });
     return () => { active = false; };
   }, [locale]);
   const value = useMemo(() => ({ locale, setLocale, messages }), [locale, messages]);
@@ -95,6 +101,7 @@ export function translatePublicText(source: string, locale: PublicLocale, messag
   if (locale === 'es') return source;
   const exact = messages[source];
   if (exact) return exact;
+  if (locale === 'eu') return translateDynamicBasqueText(source, messages);
   const replacements: Array<[RegExp, (...matches: string[]) => string]> = [
     [/^(\d+) canchas encontradas?$/, (_all, count) => `${count} terrain${count === '1' ? '' : 's'} trouvé${count === '1' ? '' : 's'}`],
     [/^(\d+) jugadores\/as registrados$/, (_all, count) => `${count} joueuses et joueurs recensés`],
@@ -113,6 +120,30 @@ export function translatePublicText(source: string, locale: PublicLocale, messag
     [/^Fotos de (.+)$/, (_all, name) => `Photos de ${name}`],
     [/^Resultados de (.+)$/, (_all, name) => `Résultats de ${name}`],
     [/^Cargando (.+)\.\.\.$/, (_all, subject) => `Chargement de ${subject.toLocaleLowerCase()}…`],
+  ];
+  for (const [pattern, replacement] of replacements) if (pattern.test(source)) return source.replace(pattern, (...matches) => replacement(...matches));
+  return source;
+}
+
+function translateDynamicBasqueText(source: string, messages: Record<string, string>) {
+  const replacements: Array<[RegExp, (...matches: string[]) => string]> = [
+    [/^(\d+) canchas encontradas?$/, (_all, count) => `${count} kantxa aurkitu dira`],
+    [/^(\d+) jugadores\/as registrados$/, (_all, count) => `${count} jokalari erregistratu dira`],
+    [/^(\d+) jugadores\/as$/, (_all, count) => `${count} jokalari`],
+    [/^Búsqueda: (.+)$/, (_all, term) => `Bilaketa: ${term}`],
+    [/^Hasta (\d+) años$/, (_all, age) => `${age} urtera arte`],
+    [/^Desde (\d+) años$/, (_all, age) => `${age} urtetik aurrera`],
+    [/^(\d+) a (\d+) años$/, (_all, from, to) => `${from}-${to} urte`],
+    [/^(\d+) años$/, (_all, age) => `${age} urte`],
+    [/^Frontis: (.+)$/, (_all, value) => `Frontoia: ${translatePublicText(value, 'eu', messages)}`],
+    [/^Color: (.+)$/, (_all, value) => `Kolorea: ${translatePublicText(value, 'eu', messages)}`],
+    [/^Inaugurada: (.+)$/, (_all, date) => `Inaugurazioa: ${date}`],
+    [/^Share: (.+)$/, (_all, value) => `Sharea: ${translatePublicText(value, 'eu', messages)}`],
+    [/^Rebote: (.+)$/, (_all, value) => `Errebotea: ${value}`],
+    [/^Foto (\d+) de (\d+)$/, (_all, current, total) => `${current}. argazkia / ${total}`],
+    [/^Fotos de (.+)$/, (_all, name) => `${name}: argazkiak`],
+    [/^Resultados de (.+)$/, (_all, name) => `${name}: emaitzak`],
+    [/^Cargando (.+)\.\.\.$/, (_all, subject) => `${subject} kargatzen…`],
   ];
   for (const [pattern, replacement] of replacements) if (pattern.test(source)) return source.replace(pattern, (...matches) => replacement(...matches));
   return source;
