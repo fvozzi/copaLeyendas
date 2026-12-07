@@ -14,7 +14,7 @@ const court: CommunityCourt = {
   frontisFinish: 'TRADITIONAL', courtColor: 'WHITE', history: null, inaugurationDate: null, contactName: null,
   contactPhone: null, contactEmail: null, contactUrl: null, hasSchool: true, hasCourtKeeper: false, currentlyInUse: true,
   trinquetShareMaterial: 'WOOD', trinquetShareMaterialOther: null, frontonWallOrientation: null, frontonTambur: null,
-  frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -31, longitude: -60,
+  frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -31, longitude: -60, locationConfirmed: true,
   lengthMeters: null, widthMeters: null, photos: [], totalPlayers: 20, createdAt: '', playerGroups: [],
 };
 

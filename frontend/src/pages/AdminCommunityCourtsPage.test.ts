@@ -4,9 +4,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { deleteAdminCommunityCourt, getAdminCommunityCourts } from '../lib/api';
 import type { AdminCommunityCourt } from '../types';
-import { AdminCommunityCourtsPage, filterAdminCommunityCourts } from './AdminCommunityCourtsPage';
+import { AdminCommunityCourtsPage, filterAdminCommunityCourts, offsetCoordinates } from './AdminCommunityCourtsPage';
 
-vi.mock('../lib/api', () => ({ getAdminCommunityCourts: vi.fn(), deleteAdminCommunityCourt: vi.fn() }));
+vi.mock('../lib/api', () => ({
+  getAdminCommunityCourts: vi.fn(), deleteAdminCommunityCourt: vi.fn(), previewCommunityCourtImport: vi.fn(), confirmCommunityCourtImport: vi.fn(), searchCommunityCourtLocation: vi.fn(),
+}));
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { role: 'DIRECTOR' } }) }));
 
 let root: Root;
@@ -58,4 +60,11 @@ it('matches names and locations without requiring accents', () => {
   expect(filterAdminCommunityCourts(courts, 'pena')).toEqual(courts);
   expect(filterAdminCommunityCourts(courts, 'jesus maria')).toEqual(courts);
   expect(filterAdminCommunityCourts(courts, 'visible')).toEqual([]);
+});
+
+it('separates approximate markers that share a locality', () => {
+  const center = { latitude: -36.7769, longitude: -59.8585 };
+  expect(offsetCoordinates(center, 0)).toEqual(center);
+  expect(offsetCoordinates(center, 1)).not.toEqual(center);
+  expect(offsetCoordinates(center, 2)).not.toEqual(offsetCoordinates(center, 1));
 });

@@ -116,6 +116,9 @@ export interface CommunityCourt {
   frontonReboundMaterial: string | null;
   latitude: number;
   longitude: number;
+  locationConfirmed: boolean;
+  sourceName?: string | null;
+  sourceUrl?: string | null;
   lengthMeters: number | null;
   widthMeters: number | null;
   playerGroups: CommunityCourtPlayerGroup[];
@@ -135,6 +138,31 @@ export interface CommunityCourtPayload extends Omit<CommunityCourt, 'id' | 'tota
 export interface AdminCommunityCourt extends CommunityCourt {
   active: boolean;
 }
+
+export type CommunityCourtImportAction = 'READY' | 'LOCATION_REQUIRED' | 'EXISTING' | 'REVIEW' | 'INVALID';
+export interface CommunityCourtImportPreviewRow {
+  recordId: string;
+  institutionName: string;
+  courtName: string;
+  country: string;
+  province: string;
+  locality: string;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  locationConfirmed: boolean;
+  sourceName: string | null;
+  action: CommunityCourtImportAction;
+  confidence: 'HIGH' | 'MEDIUM' | 'NONE';
+  reasons: string[];
+  existing: { id: number; name: string; institutionName: string; province: string; locality: string; active: boolean; photoCount: number } | null;
+}
+export interface CommunityCourtImportPreview {
+  fileName: string;
+  counts: { total: number; ready: number; locationRequired: number; existing: number; review: number; invalid: number };
+  rows: CommunityCourtImportPreviewRow[];
+}
+export interface CommunityCourtImportResult { created: number; skipped: number; createdIds: number[]; message: string }
 
 export interface AdminUser {
   id: number;

@@ -48,7 +48,7 @@ export class CourtDirectoryService {
     const court = this.courts.create({
       name: dto.name.trim(), organizationType: dto.organizationType, institutionName: dto.institutionName.trim(), country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
       crestStoredName, crestOriginalName: crestStoredName ? crestFile?.originalname.slice(0, 220) ?? null : null, crestMimeType: crestStoredName ? 'image/webp' : null,
-      address: dto.address?.trim() || null, latitude: dto.latitude, longitude: dto.longitude,
+      address: dto.address?.trim() || null, latitude: dto.latitude, longitude: dto.longitude, locationConfirmed: dto.locationConfirmed ?? true,
       courtType: dto.courtType,
       trinquetShareMaterial: dto.courtType === CommunityCourtType.TRINQUET ? dto.trinquetShareMaterial ?? null : null,
       trinquetShareMaterialOther: dto.courtType === CommunityCourtType.TRINQUET && dto.trinquetShareMaterial === TrinquetShareMaterial.OTHER ? dto.trinquetShareMaterialOther?.trim() || null : null,
@@ -106,7 +106,7 @@ export class CourtDirectoryService {
     }
     Object.assign(court, {
       name: dto.name.trim(), organizationType: dto.organizationType, institutionName: dto.institutionName.trim(), country: dto.country.trim(), province: dto.province.trim(), locality: dto.locality.trim(),
-      address: dto.address?.trim() || null, latitude: dto.latitude, longitude: dto.longitude, courtType: dto.courtType,
+      address: dto.address?.trim() || null, latitude: dto.latitude, longitude: dto.longitude, locationConfirmed: dto.locationConfirmed ?? court.locationConfirmed, courtType: dto.courtType,
       trinquetShareMaterial: dto.courtType === CommunityCourtType.TRINQUET ? dto.trinquetShareMaterial ?? null : null,
       trinquetShareMaterialOther: dto.courtType === CommunityCourtType.TRINQUET && dto.trinquetShareMaterial === TrinquetShareMaterial.OTHER ? dto.trinquetShareMaterialOther?.trim() || null : null,
       frontonWallOrientation: dto.courtType === CommunityCourtType.FRONTON ? dto.frontonWallOrientation ?? null : null,
@@ -229,7 +229,7 @@ function publicCourt(court: CommunityCourt) {
   return {
     id: court.id, name: court.name, organizationType: court.organizationType, institutionName: court.institutionName, country: court.country, province: court.province, locality: court.locality,
     crestUrl: court.crestStoredName ? `/api/public/court-directory/${court.id}/crest?v=${encodeURIComponent(court.crestStoredName)}` : null,
-    address: court.address, latitude: Number(court.latitude), longitude: Number(court.longitude),
+    address: court.address, latitude: Number(court.latitude), longitude: Number(court.longitude), locationConfirmed: court.locationConfirmed, sourceName: court.sourceName, sourceUrl: court.sourceUrl,
     courtType: court.courtType,
     trinquetShareMaterial: court.trinquetShareMaterial, trinquetShareMaterialOther: court.trinquetShareMaterialOther,
     frontonWallOrientation: court.frontonWallOrientation, frontonTambur: court.frontonTambur, frontonHasCacerola: court.frontonHasCacerola,

@@ -28,6 +28,7 @@ import type {
   ActivityLogPage, TournamentOperations, VenuePlayerRosterItem, ZoneMethodology,
   AnalyticsSummary,
   AdminCommunityCourt, CommunityCourt, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
+  CommunityCourtImportPreview, CommunityCourtImportResult,
 } from '../types';
 
 const configuredApiUrl = import.meta.env.VITE_API_URL;
@@ -62,6 +63,14 @@ export function createPublicCourt(payload: CommunityCourtPayload, photos: File[]
 }
 export function getAdminCommunityCourts() { return request<AdminCommunityCourt[]>('/court-directory', {}, true); }
 export function getAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}`, {}, true); }
+export function previewCommunityCourtImport(file: File, coordinateOverrides: Record<string, { latitude: number; longitude: number; locationConfirmed: boolean }> = {}) {
+  const formData = new FormData(); formData.append('file', file); formData.append('coordinateOverrides', JSON.stringify(coordinateOverrides));
+  return request<CommunityCourtImportPreview>('/court-directory/import/preview', { method: 'POST', body: formData }, true);
+}
+export function confirmCommunityCourtImport(file: File, selectedRecordIds: string[], coordinateOverrides: Record<string, { latitude: number; longitude: number; locationConfirmed: boolean }> = {}) {
+  const formData = new FormData(); formData.append('file', file); formData.append('selectedRecordIds', JSON.stringify(selectedRecordIds)); formData.append('coordinateOverrides', JSON.stringify(coordinateOverrides));
+  return request<CommunityCourtImportResult>('/court-directory/import/confirm', { method: 'POST', body: formData }, true);
+}
 export function deleteAdminCommunityCourt(id: number) { return request<{ id: number }>(`/court-directory/${id}`, { method: 'DELETE' }, true); }
 export function updateAdminCommunityCourt(id: number, payload: CommunityCourtPayload, active: boolean, photos: File[] = [], crest?: File | null) {
   const formData = communityCourtFormData(payload, photos, crest); formData.append('active', String(active));

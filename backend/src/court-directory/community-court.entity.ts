@@ -54,6 +54,9 @@ export class CommunityCourt {
   @Column({ type: 'boolean', default: true }) currentlyInUse: boolean;
   @Column({ type: 'double precision' }) latitude: number;
   @Column({ type: 'double precision' }) longitude: number;
+  @Column({ type: 'boolean', default: true }) locationConfirmed: boolean;
+  @Column({ type: 'varchar', length: 160, nullable: true }) sourceName: string | null;
+  @Column({ type: 'varchar', length: 300, nullable: true }) sourceUrl: string | null;
   @Column({ type: 'real', nullable: true }) lengthMeters: number | null;
   @Column({ type: 'real', nullable: true }) widthMeters: number | null;
   @Column({ type: 'boolean', default: true }) active: boolean;

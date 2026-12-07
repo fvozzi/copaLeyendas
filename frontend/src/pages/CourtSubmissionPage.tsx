@@ -17,7 +17,7 @@ const emptyPlayerCounts = (): Record<SimplePlayerGender, string[]> => ({ MALE: [
 const emptyCourtForm = () => ({
   name: '', organizationType: 'CLUB' as CommunityCourtOrganizationType, institutionName: '', country: 'Argentina', province: '', locality: '', address: '', lengthMeters: '', widthMeters: '',
   frontisFinish: 'TRADITIONAL' as CommunityFrontisFinish, courtColor: 'WHITE' as CommunityCourtColor, history: '', inaugurationDate: '',
-  contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', contactInstagram: '', hasSchool: false, hasCourtKeeper: false, currentlyInUse: true,
+  contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', contactInstagram: '', hasSchool: false, hasCourtKeeper: false, currentlyInUse: true, locationConfirmed: true,
   courtType: 'TRINQUET' as CommunityCourtType, trinquetShareMaterial: 'WOOD' as TrinquetShareMaterial, trinquetShareMaterialOther: '',
   frontonWallOrientation: 'LEFT_LONG' as FrontonWallOrientation, frontonTambur: 'NONE' as FrontonTambur, frontonHasCacerola: false,
   frontonBackType: 'REBOUND' as FrontonBackType, frontonReboundMaterial: '',
@@ -86,7 +86,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
     try {
       const countryCode = pelotaCountryGeocodingCode(form.country);
       const result = await searchCommunityCourtLocation({ query, countryCode });
-      setPosition({ latitude: result.latitude, longitude: result.longitude });
+      setPosition({ latitude: result.latitude, longitude: result.longitude }); setForm((current) => ({ ...current, locationConfirmed: false }));
       setInvalidSections((current) => current.filter((section) => section !== 'location'));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo ubicar la cancha.'); }
     finally { setLocating(false); }
@@ -96,7 +96,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
     if (!navigator.geolocation) { setError('Este dispositivo no permite obtener la ubicación.'); return; }
     setLocating(true); setError(null);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { setPosition({ latitude: roundCoordinate(coords.latitude), longitude: roundCoordinate(coords.longitude) }); setInvalidSections((current) => current.filter((section) => section !== 'location')); setLocating(false); },
+      ({ coords }) => { setPosition({ latitude: roundCoordinate(coords.latitude), longitude: roundCoordinate(coords.longitude) }); setForm((current) => ({ ...current, locationConfirmed: true })); setInvalidSections((current) => current.filter((section) => section !== 'location')); setLocating(false); },
       () => { setError('No pudimos obtener tu ubicación. Podés marcarla manualmente en el mapa.'); setLocating(false); },
       { enableHighAccuracy: true, timeout: 12_000 },
     );
@@ -125,12 +125,14 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
     setSaving(true);
     try {
       let resolvedPosition = position;
+      let resolvedLocationConfirmed = form.locationConfirmed;
       if (!resolvedPosition) {
         setNotice('Estamos ubicando automáticamente la localidad para poder guardar la cancha...');
         const query = [form.address, resolvedLocality, form.province, form.country].filter(Boolean).join(', ');
         const countryCode = pelotaCountryGeocodingCode(form.country);
         const location = await searchCommunityCourtLocation({ query, countryCode });
         resolvedPosition = { latitude: location.latitude, longitude: location.longitude };
+        resolvedLocationConfirmed = false;
         setPosition(resolvedPosition);
       }
       const adjustments: string[] = [];
@@ -168,7 +170,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
         frontonHasCacerola: form.courtType === 'FRONTON' ? form.frontonHasCacerola : null,
         frontonBackType: form.courtType === 'FRONTON' ? form.frontonBackType : null,
         frontonReboundMaterial: form.courtType === 'FRONTON' && form.frontonBackType === 'REBOUND' ? form.frontonReboundMaterial.trim().slice(0, 100) || null : null,
-        latitude: resolvedPosition.latitude, longitude: resolvedPosition.longitude,
+        latitude: resolvedPosition.latitude, longitude: resolvedPosition.longitude, locationConfirmed: resolvedLocationConfirmed,
         lengthMeters, widthMeters,
         playerGroups: parsedGroups,
       };
@@ -245,7 +247,8 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
 
       <section className={`court-form-card${invalidSections.includes('location') ? ' court-form-section-error' : ''}`}><div className="section-heading"><div><p className="eyebrow">3 · Ubicación</p><h2>Marcá el punto exacto</h2><p>Buscá la localidad y después tocá el lugar preciso dentro del mapa.</p></div></div>
         <div className="court-location-actions"><button type="button" className="secondary-button" onClick={() => void searchLocation()} disabled={locating}>{locating ? 'Buscando...' : 'Buscar localidad'}</button><button type="button" className="secondary-button" onClick={useMyLocation} disabled={locating}>Usar mi ubicación</button>{position && <span>{position.latitude.toFixed(6)}, {position.longitude.toFixed(6)}</span>}<small>Búsqueda y mapa provistos por OpenStreetMap.</small></div>
-        <CourtMap position={position} onPositionChange={(nextPosition) => { setPosition(nextPosition); setInvalidSections((current) => current.filter((section) => section !== 'location')); }} className="court-picker-map" />
+        <CourtMap position={position} onPositionChange={(nextPosition) => { setPosition(nextPosition); setForm((current) => ({ ...current, locationConfirmed: true })); setInvalidSections((current) => current.filter((section) => section !== 'location')); }} className="court-picker-map" />
+        <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.locationConfirmed} onChange={(event) => setForm((current) => ({ ...current, locationConfirmed: event.target.checked }))} /><span>Dirección y ubicación confirmadas</span></label>
       </section>
 
       <section className={`court-form-card${invalidSections.includes('players') ? ' court-form-section-error' : ''}`}><div className="section-heading"><div><p className="eyebrow">4 · Comunidad</p><h2>Cantidad de jugadores/as</h2><p>Es opcional. Completá los casilleros que conozcas o dejá todos vacíos.</p></div></div>
@@ -271,7 +274,7 @@ function formFromCourt(court: AdminCommunityCourt) {
     address: court.address ?? '', lengthMeters: court.lengthMeters === null ? '' : String(court.lengthMeters), widthMeters: court.widthMeters === null ? '' : String(court.widthMeters),
     frontisFinish: court.frontisFinish ?? 'TRADITIONAL', courtColor: court.courtColor ?? 'WHITE', history: court.history ?? '', inaugurationDate: court.inaugurationDate ?? '',
     contactName: court.contactName ?? '', contactPhone: court.contactPhone ?? '', contactEmail: court.contactEmail ?? '', contactUrl: court.contactUrl ?? '', contactInstagram: court.contactInstagram ?? '',
-    hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse, courtType: court.courtType ?? 'TRINQUET',
+    hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse, locationConfirmed: court.locationConfirmed, courtType: court.courtType ?? 'TRINQUET',
     trinquetShareMaterial: court.trinquetShareMaterial ?? 'WOOD', trinquetShareMaterialOther: court.trinquetShareMaterialOther ?? '',
     frontonWallOrientation: court.frontonWallOrientation ?? 'LEFT_LONG', frontonTambur: court.frontonTambur ?? 'NONE', frontonHasCacerola: court.frontonHasCacerola ?? false,
     frontonBackType: court.frontonBackType ?? 'REBOUND', frontonReboundMaterial: court.frontonReboundMaterial ?? '',

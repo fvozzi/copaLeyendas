@@ -64,7 +64,7 @@ it('auto-locates and saves while truncating or ignoring invalid optional data', 
   await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 
   expect(searchCommunityCourtLocation).toHaveBeenCalledWith({ query: 'Azul, Argentina', countryCode: 'ar' });
-  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', institutionName: 'Central', province: 'Sin informar', latitude: -36.77, longitude: -59.85, contactEmail: null, playerGroups: [], history: 'h'.repeat(20_000) }), [], null);
+  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', institutionName: 'Central', province: 'Sin informar', latitude: -36.77, longitude: -59.85, locationConfirmed: false, contactEmail: null, playerGroups: [], history: 'h'.repeat(20_000) }), [], null);
   expect(container.textContent).toContain('ya forma parte del mapa');
   expect(container.textContent).toContain('La historia se guardó hasta el límite');
   expect(container.textContent).toContain('Se omitió el correo');
@@ -139,7 +139,7 @@ it('submits the exact map point and a configurable player group', async () => {
   await act(async () => { (container.querySelector('#choose-location') as HTMLButtonElement).click(); });
   await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 
-  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', institutionName: 'Asociación Central', locality: 'Morón', latitude: -34.6, longitude: -58.4, frontisFinish: 'HARD_STONE', courtColor: 'LIGHT_BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com/', contactInstagram: 'https://www.instagram.com/clubcentral/', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, courtType: 'FRONTON', frontonWallOrientation: 'RIGHT_ONLY', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo], crest);
+  expect(createPublicCourt).toHaveBeenCalledWith(expect.objectContaining({ name: 'Central', organizationType: 'ASSOCIATION', institutionName: 'Asociación Central', locality: 'Morón', latitude: -34.6, longitude: -58.4, locationConfirmed: true, frontisFinish: 'HARD_STONE', courtColor: 'LIGHT_BLUE', history: 'Construida por vecinos en 1950.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com/', contactInstagram: 'https://www.instagram.com/clubcentral/', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, courtType: 'FRONTON', frontonWallOrientation: 'RIGHT_ONLY', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', playerGroups: [{ gender: 'FEMALE', minAge: 0, maxAge: 20, playerCount: 30 }] }), [photo], crest);
 
   function setInputValueByAria(label: string, value: string) {
     const control = container.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;

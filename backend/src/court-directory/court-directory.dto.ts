@@ -40,6 +40,7 @@ export class CreateCommunityCourtDto {
   @Transform(({ value }) => value === true || value === 'true') @IsBoolean() currentlyInUse: boolean;
   @Type(() => Number) @IsNumber() @Min(-90) @Max(90) latitude: number;
   @Type(() => Number) @IsNumber() @Min(-180) @Max(180) longitude: number;
+  @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() locationConfirmed?: boolean;
   @Transform(({ value }) => optionalMeasurement(value)) @IsOptional() @IsNumber() @Min(1) @Max(200) lengthMeters?: number | null;
   @Transform(({ value }) => optionalMeasurement(value)) @IsOptional() @IsNumber() @Min(1) @Max(200) widthMeters?: number | null;
   @Transform(({ value }) => parsePlayerGroups(value)) @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true })

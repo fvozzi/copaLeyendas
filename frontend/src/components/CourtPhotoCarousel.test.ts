@@ -14,7 +14,7 @@ const minimalCourt = (id: number, name: string, photos: CommunityCourt['photos']
   id, name, institutionName: name, organizationType: 'CLUB', crestUrl: null, country: 'Argentina', province: 'Buenos Aires', locality: 'Azul', address: null,
   courtType: 'TRINQUET', frontisFinish: 'TRADITIONAL', courtColor: 'WHITE', history: null, inaugurationDate: null, contactName: null, contactPhone: null,
   contactEmail: null, contactUrl: null, hasSchool: false, hasCourtKeeper: false, currentlyInUse: true, photos, trinquetShareMaterial: 'WOOD', trinquetShareMaterialOther: null,
-  frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -34, longitude: -58,
+  frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -34, longitude: -58, locationConfirmed: true,
   lengthMeters: null, widthMeters: null, totalPlayers: 1, createdAt: '', playerGroups: [{ gender: 'MALE', minAge: 20, maxAge: 60, playerCount: 1 }],
 });
 

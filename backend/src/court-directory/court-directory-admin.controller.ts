@@ -1,21 +1,41 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Patch, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
-import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Patch, Post, UploadedFile, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { CurrentUser, type AuthenticatedUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UserRole } from '../auth/user.entity';
 import { UpdateCommunityCourtDto } from './court-directory.dto';
+import { CourtDirectoryImportService } from './court-directory-import.service';
 import { CourtDirectoryService } from './court-directory.service';
 
 @Controller('court-directory')
 @UseGuards(JwtAuthGuard)
 export class CourtDirectoryAdminController {
-  constructor(private readonly directory: CourtDirectoryService) {}
+  constructor(private readonly directory: CourtDirectoryService, private readonly importer: CourtDirectoryImportService) {}
 
   @Get()
   list(@CurrentUser() user: AuthenticatedUser) {
     this.assertDirector(user);
     return this.directory.adminList();
+  }
+
+  @Post('import/preview')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } }))
+  previewImport(@CurrentUser() user: AuthenticatedUser, @UploadedFile() file?: Express.Multer.File, @Body('coordinateOverrides') coordinateOverrides?: string) {
+    this.assertDirector(user);
+    return this.importer.preview(file, coordinateOverrides);
+  }
+
+  @Post('import/confirm')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } }))
+  confirmImport(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file?: Express.Multer.File,
+    @Body('selectedRecordIds') selectedRecordIds?: string,
+    @Body('coordinateOverrides') coordinateOverrides?: string,
+  ) {
+    this.assertDirector(user);
+    return this.importer.confirm(file, selectedRecordIds, coordinateOverrides);
   }
 
   @Get(':id')
