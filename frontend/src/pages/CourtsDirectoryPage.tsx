@@ -100,10 +100,14 @@ export function CourtsDirectoryPage() {
     </header>
 
     <section className="court-directory-stats" aria-label="Indicadores del directorio">
-      <article><strong>{stats.courts}</strong><span>Canchas</span></article>
+      <article className="court-directory-stat-courts">
+        <div className="court-directory-stat-total"><strong>{stats.courts}</strong><span>Canchas</span></div>
+        <div className="court-directory-country-counts" aria-label="Canchas por país">
+          {stats.byCountry.map(({ country: countryName, count }) => <span key={countryName}><b>{countryName}</b><em>{count}</em></span>)}
+        </div>
+      </article>
       <article><strong>{stats.localities}</strong><span>Localidades</span></article>
       <article><strong>{stats.players.toLocaleString('es-AR')}</strong><span>Jugadores/as informados</span></article>
-      <button type="button" className={hasSchool ? 'is-active' : ''} aria-pressed={hasSchool} onClick={() => setHasSchool((current) => !current)}><strong>{stats.withSchool}</strong><span>Con escuelita</span></button>
     </section>
 
     <div className={`court-directory-filter-panel${filtersOpen ? ' is-open' : ''}`}>
@@ -189,11 +193,17 @@ export function sortCommunityCourts(courts: CommunityCourt[], sortBy: CommunityC
 }
 
 export function calculateDirectoryStats(courts: CommunityCourt[]) {
+  const countryCounts = new Map<string, { country: string; count: number }>();
+  for (const court of courts) {
+    const key = normalize(court.country);
+    const current = countryCounts.get(key);
+    countryCounts.set(key, { country: current?.country ?? court.country.trim(), count: (current?.count ?? 0) + 1 });
+  }
   return {
     courts: courts.length,
     localities: new Set(courts.map((court) => `${normalize(court.country)}|${normalize(court.province)}|${normalize(court.locality)}`)).size,
     players: courts.reduce((total, court) => total + court.totalPlayers, 0),
-    withSchool: courts.filter((court) => court.hasSchool).length,
+    byCountry: [...countryCounts.values()].sort((left, right) => right.count - left.count || left.country.localeCompare(right.country, 'es', { sensitivity: 'base' })),
   };
 }
 

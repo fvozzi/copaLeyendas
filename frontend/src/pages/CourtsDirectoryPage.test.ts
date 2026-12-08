@@ -30,7 +30,13 @@ it('filters public courts by location, sex and age range', () => {
 });
 
 it('calculates compact public indicators and geographic distance', () => {
-  expect(calculateDirectoryStats(courts)).toEqual({ courts: 2, localities: 2, players: 32, withSchool: 1 });
+  const repeatedCountry = { ...courts[0], id: 3, country: ' argentina ', province: 'Santa Fe', locality: 'Rosario', totalPlayers: 8 };
+  expect(calculateDirectoryStats([...courts, repeatedCountry])).toEqual({
+    courts: 3,
+    localities: 3,
+    players: 40,
+    byCountry: [{ country: 'Argentina', count: 2 }, { country: 'Uruguay', count: 1 }],
+  });
   expect(distanceInKilometers({ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 1 })).toBeCloseTo(111.19, 1);
 });
 
@@ -81,6 +87,9 @@ it('uses the institution as the main card title and the court name as secondary 
   const card = container.querySelector('#cancha-1')!;
   expect(card.querySelector('h2')?.textContent).toBe('Club Paraná');
   expect(card.querySelector('.community-court-name')?.textContent).toContain('Cancha principal');
+  const stats = container.querySelector('.court-directory-stats')!;
+  expect(stats.textContent).toContain('Argentina1');
+  expect(stats.textContent).not.toContain('Con escuelita');
 
   await act(async () => root.unmount());
   container.remove();

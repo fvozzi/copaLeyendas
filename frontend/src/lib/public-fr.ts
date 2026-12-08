@@ -77,6 +77,7 @@ export const publicFrenchMessages: Record<string, string> = {
   "Dar de alta una cancha": "Ajouter un terrain",
   "Agregar cancha": "Ajouter un terrain",
   "Canchas": "Terrains",
+  "Canchas por país": "Terrains par pays",
   "Localidades": "Localités",
   "Jugadores/as informados": "Joueuses et joueurs recensés",
   "cancha encontrada": "terrain trouvé",

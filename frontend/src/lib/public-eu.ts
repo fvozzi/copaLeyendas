@@ -77,6 +77,7 @@ export const publicBasqueMessages: Record<string, string> = {
   "Dar de alta una cancha": "Kantxa bat erregistratu",
   "Agregar cancha": "Kantxa gehitu",
   "Canchas": "Kantxak",
+  "Canchas por país": "Kantxak herrialdeka",
   "Localidades": "Herriak",
   "Jugadores/as informados": "Jakinarazitako jokalariak",
   "cancha encontrada": "kantxa aurkitu da",
