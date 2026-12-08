@@ -92,4 +92,13 @@ describe('community court directory', () => {
     expect(repository.findOne).toHaveBeenCalledWith({ where: { id: 1 }, relations: { photos: true } });
     expect(repository.delete).toHaveBeenCalledWith(1);
   });
+
+  it('confirms the current location and publishes a hidden imported court', async () => {
+    const item = court({ active: false, locationConfirmed: false });
+    const repository = { findOne: vi.fn(async () => item), save: vi.fn(async () => item) };
+    const service = new CourtDirectoryService(repository as never, {} as never);
+
+    await expect(service.adminConfirmAndPublish(1)).resolves.toMatchObject({ id: 1, active: true, locationConfirmed: true });
+    expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({ active: true, locationConfirmed: true }));
+  });
 });

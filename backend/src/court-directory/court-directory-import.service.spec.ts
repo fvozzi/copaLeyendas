@@ -36,9 +36,10 @@ describe('community court bulk import', () => {
       'AR-0002': { latitude: -36.7769, longitude: -59.8585, locationConfirmed: false },
     }));
 
-    expect(result).toMatchObject({ created: 2, skipped: 1, createdIds: [100, 101] });
+    expect(result).toMatchObject({ created: 2, published: 1, hidden: 1, skipped: 1, createdIds: [100, 101] });
     expect(save).toHaveBeenCalledOnce();
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ institutionName: 'Club Nuevo, Norte', active: false, locationConfirmed: false, latitude: -36.7769 }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ institutionName: 'Club Coordenado', active: true, locationConfirmed: true }));
     expect(create).not.toHaveBeenCalledWith(expect.objectContaining({ institutionName: 'Club Deportivo Alberti' }));
   });
 });

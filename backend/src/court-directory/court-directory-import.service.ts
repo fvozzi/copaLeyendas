@@ -126,17 +126,21 @@ export class CourtDirectoryImportService {
       currentlyInUse: false,
       lengthMeters: candidate.lengthMeters,
       widthMeters: candidate.widthMeters,
-      active: false,
+      active: candidate.locationConfirmed,
       playerGroups: [],
       photos: [],
     }));
     const saved = entities.length ? await this.courts.save(entities) : [];
+    const published = saved.filter((court) => court.active).length;
+    const hidden = saved.length - published;
     return {
       created: saved.length,
+      published,
+      hidden,
       skipped: selectedRecordIds.length - saved.length,
       createdIds: saved.map((court) => court.id),
       message: saved.length
-        ? `${saved.length} ficha${saved.length === 1 ? '' : 's'} creada${saved.length === 1 ? '' : 's'} como oculta${saved.length === 1 ? '' : 's'}.`
+        ? `${saved.length} ficha${saved.length === 1 ? '' : 's'} creada${saved.length === 1 ? '' : 's'}: ${published} publicada${published === 1 ? '' : 's'} y ${hidden} oculta${hidden === 1 ? '' : 's'} por ubicación pendiente.`
         : 'No se creó ninguna ficha porque las coincidencias cambiaron o requieren revisión.',
     };
   }

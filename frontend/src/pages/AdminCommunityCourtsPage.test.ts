@@ -7,7 +7,7 @@ import type { AdminCommunityCourt } from '../types';
 import { AdminCommunityCourtsPage, filterAdminCommunityCourts, offsetCoordinates } from './AdminCommunityCourtsPage';
 
 vi.mock('../lib/api', () => ({
-  getAdminCommunityCourts: vi.fn(), deleteAdminCommunityCourt: vi.fn(), previewCommunityCourtImport: vi.fn(), confirmCommunityCourtImport: vi.fn(), searchCommunityCourtLocation: vi.fn(),
+  getAdminCommunityCourts: vi.fn(), deleteAdminCommunityCourt: vi.fn(), confirmAndPublishAdminCommunityCourt: vi.fn(), previewCommunityCourtImport: vi.fn(), confirmCommunityCourtImport: vi.fn(), searchCommunityCourtLocation: vi.fn(),
 }));
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { role: 'DIRECTOR' } }) }));
 
@@ -60,6 +60,8 @@ it('matches names and locations without requiring accents', () => {
   expect(filterAdminCommunityCourts(courts, 'pena')).toEqual(courts);
   expect(filterAdminCommunityCourts(courts, 'jesus maria')).toEqual(courts);
   expect(filterAdminCommunityCourts(courts, 'visible')).toEqual([]);
+  expect(filterAdminCommunityCourts(courts, '', 'PENDING')).toEqual(courts);
+  expect(filterAdminCommunityCourts(courts, '', 'CONFIRMED')).toEqual([]);
 });
 
 it('separates approximate markers that share a locality', () => {

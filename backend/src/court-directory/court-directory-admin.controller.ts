@@ -44,6 +44,12 @@ export class CourtDirectoryAdminController {
     return this.directory.adminGet(id);
   }
 
+  @Patch(':id/confirm-and-publish')
+  confirmAndPublish(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) {
+    this.assertDirector(user);
+    return this.directory.adminConfirmAndPublish(id);
+  }
+
   @Patch(':id')
   @UseInterceptors(FileFieldsInterceptor([{ name: 'photos', maxCount: 6 }, { name: 'crest', maxCount: 1 }], { storage: memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 7 } }))
   update(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateCommunityCourtDto, @UploadedFiles() files: { photos?: Express.Multer.File[]; crest?: Express.Multer.File[] } = {}) {

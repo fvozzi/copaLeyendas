@@ -63,6 +63,7 @@ export function createPublicCourt(payload: CommunityCourtPayload, photos: File[]
 }
 export function getAdminCommunityCourts() { return request<AdminCommunityCourt[]>('/court-directory', {}, true); }
 export function getAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}`, {}, true); }
+export function confirmAndPublishAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}/confirm-and-publish`, { method: 'PATCH' }, true); }
 export function previewCommunityCourtImport(file: File, coordinateOverrides: Record<string, { latitude: number; longitude: number; locationConfirmed: boolean }> = {}) {
   const formData = new FormData(); formData.append('file', file); formData.append('coordinateOverrides', JSON.stringify(coordinateOverrides));
   return request<CommunityCourtImportPreview>('/court-directory/import/preview', { method: 'POST', body: formData }, true);

@@ -89,6 +89,15 @@ export class CourtDirectoryService {
     return adminCourt(court);
   }
 
+  async adminConfirmAndPublish(id: number) {
+    const court = await this.courts.findOne({ where: { id }, relations: { playerGroups: true, photos: true } });
+    if (!court) throw new NotFoundException('Cancha no encontrada.');
+    if (!Number.isFinite(Number(court.latitude)) || !Number.isFinite(Number(court.longitude))) throw new BadRequestException('La cancha necesita coordenadas válidas antes de publicarse.');
+    court.locationConfirmed = true;
+    court.active = true;
+    return adminCourt(await this.courts.save(court));
+  }
+
   async adminUpdate(id: number, dto: UpdateCommunityCourtDto, photoFiles: Express.Multer.File[] = [], crestFile?: Express.Multer.File) {
     this.validateGroups(dto);
     const court = await this.courts.findOne({ where: { id }, relations: { playerGroups: true, photos: true } });

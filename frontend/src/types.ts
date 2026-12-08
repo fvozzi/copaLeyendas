@@ -162,7 +162,7 @@ export interface CommunityCourtImportPreview {
   counts: { total: number; ready: number; locationRequired: number; existing: number; review: number; invalid: number };
   rows: CommunityCourtImportPreviewRow[];
 }
-export interface CommunityCourtImportResult { created: number; skipped: number; createdIds: number[]; message: string }
+export interface CommunityCourtImportResult { created: number; published: number; hidden: number; skipped: number; createdIds: number[]; message: string }
 
 export interface AdminUser {
   id: number;
