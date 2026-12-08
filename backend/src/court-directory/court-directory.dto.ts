@@ -1,4 +1,4 @@
-import { plainToInstance, Transform, Type } from 'class-transformer';
+import { plainToInstance, Transform, TransformFnParams, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { CommunityPlayerGender } from './community-court-player-group.entity';
 import { CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonBackType, FrontonTambur, FrontonWallOrientation, TrinquetShareMaterial } from './community-court.entity';
@@ -23,7 +23,7 @@ export class CreateCommunityCourtDto {
   @Transform(({ value }) => optionalText(value, 100)) @IsOptional() @IsString() @MaxLength(100) trinquetShareMaterialOther?: string;
   @ValidateIf((dto: CreateCommunityCourtDto) => dto.courtType === CommunityCourtType.FRONTON) @IsEnum(FrontonWallOrientation) frontonWallOrientation?: FrontonWallOrientation;
   @ValidateIf((dto: CreateCommunityCourtDto) => dto.courtType === CommunityCourtType.FRONTON) @IsEnum(FrontonTambur) frontonTambur?: FrontonTambur;
-  @ValidateIf((dto: CreateCommunityCourtDto) => dto.courtType === CommunityCourtType.FRONTON) @Transform(({ value }) => value === true || value === 'true') @IsBoolean() frontonHasCacerola?: boolean;
+  @ValidateIf((dto: CreateCommunityCourtDto) => dto.courtType === CommunityCourtType.FRONTON) @Transform(formBoolean) @IsBoolean() frontonHasCacerola?: boolean;
   @ValidateIf((dto: CreateCommunityCourtDto) => dto.courtType === CommunityCourtType.FRONTON) @IsEnum(FrontonBackType) frontonBackType?: FrontonBackType;
   @Transform(({ value }) => optionalText(value, 100)) @IsOptional() @IsString() @MaxLength(100) frontonReboundMaterial?: string;
   @IsEnum(CommunityFrontisFinish) frontisFinish: CommunityFrontisFinish;
@@ -35,12 +35,12 @@ export class CreateCommunityCourtDto {
   @Transform(({ value }) => optionalEmail(value)) @IsOptional() @IsEmail() @MaxLength(160) contactEmail?: string;
   @Transform(({ value }) => optionalText(value, 300)) @IsOptional() @IsString() @MaxLength(300) contactUrl?: string;
   @Transform(({ value }) => optionalText(value, 300)) @IsOptional() @IsString() @MaxLength(300) contactInstagram?: string;
-  @Transform(({ value }) => value === true || value === 'true') @IsBoolean() hasSchool: boolean;
-  @Transform(({ value }) => value === true || value === 'true') @IsBoolean() hasCourtKeeper: boolean;
-  @Transform(({ value }) => value === true || value === 'true') @IsBoolean() currentlyInUse: boolean;
+  @Transform(formBoolean) @IsBoolean() hasSchool: boolean;
+  @Transform(formBoolean) @IsBoolean() hasCourtKeeper: boolean;
+  @Transform(formBoolean) @IsBoolean() currentlyInUse: boolean;
   @Type(() => Number) @IsNumber() @Min(-90) @Max(90) latitude: number;
   @Type(() => Number) @IsNumber() @Min(-180) @Max(180) longitude: number;
-  @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() locationConfirmed?: boolean;
+  @IsOptional() @Transform(formBoolean) @IsBoolean() locationConfirmed?: boolean;
   @Transform(({ value }) => optionalMeasurement(value)) @IsOptional() @IsNumber() @Min(1) @Max(200) lengthMeters?: number | null;
   @Transform(({ value }) => optionalMeasurement(value)) @IsOptional() @IsNumber() @Min(1) @Max(200) widthMeters?: number | null;
   @Transform(({ value }) => parsePlayerGroups(value)) @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true })
@@ -48,7 +48,19 @@ export class CreateCommunityCourtDto {
 }
 
 export class UpdateCommunityCourtDto extends CreateCommunityCourtDto {
-  @Transform(({ value }) => value === true || value === 'true') @IsBoolean() active: boolean;
+  @Transform(formBoolean) @IsBoolean() active: boolean;
+}
+
+function formBoolean({ value, obj, key }: TransformFnParams) {
+  const rawValue = obj && typeof obj === 'object' && key in obj
+    ? (obj as Record<string, unknown>)[key]
+    : value;
+  if (typeof rawValue === 'boolean') return rawValue;
+  if (typeof rawValue !== 'string') return rawValue;
+  const normalized = rawValue.trim().toLowerCase();
+  if (['true', '1', 'on'].includes(normalized)) return true;
+  if (['false', '0', 'off'].includes(normalized)) return false;
+  return rawValue;
 }
 
 function parsePlayerGroups(value: unknown) {

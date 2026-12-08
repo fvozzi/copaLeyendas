@@ -71,6 +71,7 @@ SEED_ADMIN_PASSWORD=cambia-esto
 SEED_ADMIN_NAME=Direccion Copa Leyendas
 PAYMENT_PROOF_STORAGE_DIR=/var/www/copa-leyendas/shared/payment-proofs
 MATCH_RESULT_PHOTO_STORAGE_DIR=/var/www/copa-leyendas/shared/match-results
+COMMUNITY_COURT_PHOTO_STORAGE_DIR=/var/www/copa-leyendas/shared/community-courts
 # Carpeta raiz "Copa Leyendas" en Drive. La aplicacion crea carpetas por edicion.
 GOOGLE_DRIVE_ROOT_FOLDER_ID=ID_DE_CARPETA
 # JSON de cuenta de servicio en una linea, preferentemente codificado base64.
@@ -191,9 +192,23 @@ sudo FORCE_SERVER_BUILD=true bash /var/www/copa-leyendas/app/deploy/server/deplo
 - Abrir solo `22`, `80` y `443` en el firewall.
 - Habilitar backups del Droplet y de la base PostgreSQL.
 - Guardar comprobantes en `shared/payment-proofs`, no dentro del release.
+- Guardar las fotos de canchas en `shared/community-courts`, no dentro del release.
 - Mantener `DB_SYNCHRONIZE=false` en produccion.
 
-## 8. Backups de la base
+## 8. Importar fotos de canchas desde un manifiesto
+
+El ZIP se descomprime fuera del release. El importador primero simula la carga y vincula cada foto con la cancha mediante `ficha_fuente`/`sourceUrl`:
+
+```bash
+cd /var/www/copa-leyendas/app/backend
+sudo -u copa-leyendas npm run community-court-photos:import:prod -- \
+  --manifest /tmp/frontons-net-2026-12-08/manifest_fotos.csv \
+  --photos-dir /tmp/frontons-net-2026-12-08/fotos
+```
+
+Si el resumen es correcto, repetir el comando agregando `--apply`. La carga es idempotente: una foto ya asociada con el mismo nombre de archivo se omite.
+
+## 9. Backups de la base
 
 El panel de Dirección incorpora **Backups**: ejecución diaria (03:00 Argentina por defecto), creación a demanda y descarga. Se conservan 30 copias completadas; horario y retención son configurables. El deploy crea `shared/backups` fuera del release y aplica la migración de configuración/historial. El servidor necesita `pg_dump` compatible con su PostgreSQL.
 
