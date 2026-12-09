@@ -14,7 +14,7 @@ describe('buildTypeUpdatePlan', () => {
     const courts = [
       { id: 1, name: 'Cancha Central', institutionName: 'Club Central', country: 'Argentina', province: 'Cordoba', locality: 'Cordoba', address: null, latitude: -31.4, longitude: -64.2, courtType: null, photos: [] },
       { id: 2, name: 'Club Norte', institutionName: 'Club Norte', country: 'Argentina', province: 'Buenos Aires', locality: 'Avellaneda', address: null, latitude: -34.6, longitude: -58.4, courtType: CommunityCourtType.TRINQUET, photos: [] },
-    ] as CommunityCourt[];
+    ] as unknown as CommunityCourt[];
 
     const plan = buildTypeUpdatePlan(parseCommunityCourtImportCsv(csv), courts);
 
