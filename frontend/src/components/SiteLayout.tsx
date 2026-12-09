@@ -44,7 +44,7 @@ function SiteLayoutContent() {
             Preguntas frecuentes
           </NavLink>
           <NavLink to="/canchas" className="site-nav-link">
-            Canchas
+            {sectionMeta.canchas.label}
           </NavLink>
           <label className="site-language-switcher" onClick={(event) => event.stopPropagation()}>
             <span className="site-language-label">Idioma</span>

@@ -32,7 +32,7 @@ it('announces the tentative 2027 edition without exposing registration', async (
   expect(container.textContent).not.toContain('Cimadamore');
   expect(container.querySelector('a[href="/inscripcion"]')).toBeNull();
   expect(container.querySelector('a[href="/preguntas-frecuentes"]')).not.toBeNull();
-  expect([...container.querySelectorAll('.hero-actions a')].find((item) => item.textContent?.trim() === 'Canchas')?.getAttribute('href')).toBe('/canchas');
+  expect([...container.querySelectorAll('.hero-actions a')].find((item) => item.textContent?.trim() === 'Mapa de Canchas')?.getAttribute('href')).toBe('/canchas');
   expect(container.querySelector('a[href="/secciones/leyendas"]')).toBeNull();
   expect(container.querySelector('a[href="/secciones/canchas"]')).toBeNull();
   expect(container.querySelector('.section-grid a[href="/canchas"]')?.textContent).toContain('Abrir mapa');

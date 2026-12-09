@@ -24,6 +24,7 @@ it('shows FAQ and social channels while keeping registration and Museo out of pu
   expect(navigation.querySelector('a[href="/preguntas-frecuentes"]')).not.toBeNull();
   expect(navigation.querySelector('a[href="/inscripcion"]')).toBeNull();
   expect(navigation.querySelector('a[href="/museo-pelotari"]')).toBeNull();
+  expect(navigation.querySelector('a[href="/canchas"]')?.textContent).toBe('Mapa de Canchas');
   expect(navigation.querySelector('a[aria-label*="Instagram"]')).not.toBeNull();
   expect(navigation.querySelector('a[aria-label*="YouTube"]')).not.toBeNull();
   expect(navigation.querySelector('.site-language-switcher select')).not.toBeNull();
@@ -44,6 +45,7 @@ it('shows FAQ and social channels while keeping registration and Museo out of pu
   expect(countryOption.textContent).toBe('République de Guinée');
   expect(countryOption.value).toBe('República de Guinea');
   expect(document.documentElement.lang).toBe('fr');
+  expect(navigation.querySelector('a[href="/canchas"]')?.textContent).toBe('Carte des terrains');
   expect(localStorage.getItem('copa-leyendas-public-language')).toBe('fr');
   expect(navigation.classList.contains('is-open')).toBe(false);
 
@@ -56,5 +58,6 @@ it('shows FAQ and social channels while keeping registration and Museo out of pu
   await vi.waitFor(() => expect(navigation.textContent).toContain('Ohiko galderak'));
   expect(countryOption.textContent).toBe('Gineako Errepublika');
   expect(document.documentElement.lang).toBe('eu');
+  expect(navigation.querySelector('a[href="/canchas"]')?.textContent).toBe('Kantxen mapa');
   expect(localStorage.getItem('copa-leyendas-public-language')).toBe('eu');
 });

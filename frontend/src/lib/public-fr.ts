@@ -76,6 +76,7 @@ export const publicFrenchMessages: Record<string, string> = {
   "Encontrá dónde jugar, conocé su comunidad y ayudanos a construir el mapa más completo de canchas.": "Trouvez où jouer, découvrez la communauté locale et aidez-nous à construire la carte de terrains la plus complète.",
   "Dar de alta una cancha": "Ajouter un terrain",
   "Agregar cancha": "Ajouter un terrain",
+  "Mapa de Canchas": "Carte des terrains",
   "Canchas": "Terrains",
   "Canchas por país": "Terrains par pays",
   "Localidades": "Localités",

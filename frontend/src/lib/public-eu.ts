@@ -76,6 +76,7 @@ export const publicBasqueMessages: Record<string, string> = {
   "Encontrá dónde jugar, conocé su comunidad y ayudanos a construir el mapa más completo de canchas.": "Aurkitu non jokatu, ezagutu komunitatea eta lagundu kantxen maparik osatuena eraikitzen.",
   "Dar de alta una cancha": "Kantxa bat erregistratu",
   "Agregar cancha": "Kantxa gehitu",
+  "Mapa de Canchas": "Kantxen mapa",
   "Canchas": "Kantxak",
   "Canchas por país": "Kantxak herrialdeka",
   "Localidades": "Herriak",

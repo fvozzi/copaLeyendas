@@ -33,7 +33,7 @@ export function HomePage() {
                 Ver ediciones
               </Link>
               <Link to="/preguntas-frecuentes" className="secondary-button">Preguntas frecuentes</Link>
-              <Link to="/canchas" className="secondary-button">Canchas</Link>
+              <Link to="/canchas" className="secondary-button">{sectionMeta.canchas.label}</Link>
             </div>
           </div>
 
