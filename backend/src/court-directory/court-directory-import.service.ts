@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CommunityCourt, CommunityCourtOrganizationType, CommunityCourtType } from './community-court.entity';
 
+const IMPORT_SAVE_CHUNK_SIZE = 250;
+
 export type CommunityCourtImportAction = 'READY' | 'LOCATION_REQUIRED' | 'EXISTING' | 'REVIEW' | 'INVALID';
 
 export interface CommunityCourtImportCandidate {
@@ -130,7 +132,7 @@ export class CourtDirectoryImportService {
       playerGroups: [],
       photos: [],
     }));
-    const saved = entities.length ? await this.courts.save(entities) : [];
+    const saved = entities.length ? await this.courts.save(entities, { chunk: IMPORT_SAVE_CHUNK_SIZE }) : [];
     const published = saved.filter((court) => court.active).length;
     const hidden = saved.length - published;
     return {

@@ -38,8 +38,26 @@ describe('community court bulk import', () => {
 
     expect(result).toMatchObject({ created: 2, published: 1, hidden: 1, skipped: 1, createdIds: [100, 101] });
     expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith(expect.any(Array), { chunk: 250 });
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ institutionName: 'Club Nuevo, Norte', active: false, locationConfirmed: false, latitude: -36.7769 }));
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ institutionName: 'Club Coordenado', active: true, locationConfirmed: true }));
     expect(create).not.toHaveBeenCalledWith(expect.objectContaining({ institutionName: 'Club Deportivo Alberti' }));
+  });
+
+  it('saves a maximum-size import in database-safe chunks', async () => {
+    const rows = Array.from({ length: 2_000 }, (_, index) => [
+      `WORLD-${index + 1}`, `Cancha ${index + 1}`, '', 'Francia', 'Sin informar', `Localidad ${index + 1}`, '',
+      40 + index / 100_000, 1 + index / 100_000, 'OTHER', index % 10 === 0 ? 'TRINQUET' : 'FRONTON', 'Frontons.net',
+    ].join(','));
+    const largeCsv = [csv.split('\r\n')[0], ...rows].join('\r\n');
+    const largeFile = { originalname: 'global.csv', buffer: Buffer.from(largeCsv) } as Express.Multer.File;
+    const save = vi.fn(async (values: Array<Record<string, unknown>>) => values.map((value, index) => ({ ...value, id: index + 1 })));
+    const repository = { find: vi.fn(async () => []), create: vi.fn((value) => value), save };
+    const service = new CourtDirectoryImportService(repository as never);
+
+    const result = await service.confirm(largeFile, JSON.stringify(rows.map((_, index) => `WORLD-${index + 1}`)));
+
+    expect(result).toMatchObject({ created: 2_000, published: 2_000, hidden: 0, skipped: 0 });
+    expect(save).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ institutionName: 'Cancha 1' })]), { chunk: 250 });
   });
 });
