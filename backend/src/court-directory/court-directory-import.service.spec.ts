@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CommunityCourtOrganizationType } from './community-court.entity';
-import { CourtDirectoryImportService, parseCommunityCourtImportCsv, previewCandidate } from './court-directory-import.service';
+import { CourtDirectoryImportService, parseCommunityCourtImportCsv, previewCandidate, previewCandidates } from './court-directory-import.service';
 
 const csv = [
   'registro_id,nombre_institucion,nombre_cancha,pais,provincia,localidad,direccion,latitud,longitud,tipo_institucion,tipo_cancha,fuente_principal',
@@ -24,6 +24,23 @@ describe('community court bulk import', () => {
     expect(previewCandidate(candidates[0], [existingCourt] as never[])).toMatchObject({ action: 'EXISTING', existing: { id: 10 } });
     expect(previewCandidate(candidates[1], [existingCourt] as never[])).toMatchObject({ action: 'LOCATION_REQUIRED' });
     expect(previewCandidate(candidates[2], [existingCourt] as never[])).toMatchObject({ action: 'READY' });
+  });
+
+  it('finds a duplicate through the indexed comparison among thousands of unrelated courts', () => {
+    const candidate = parseCommunityCourtImportCsv(csv)[0];
+    const unrelated = Array.from({ length: 3_000 }, (_, index) => ({
+      ...existingCourt,
+      id: index + 100,
+      name: `Cancha ${index}`,
+      institutionName: `Institución ${index}`,
+      province: `Provincia ${index}`,
+      locality: `Localidad ${index}`,
+      latitude: -20 + index / 10_000,
+      longitude: -70 + index / 10_000,
+      photos: [],
+    }));
+
+    expect(previewCandidates([candidate], [...unrelated, existingCourt] as never[])[0]).toMatchObject({ action: 'EXISTING', existing: { id: 10 } });
   });
 
   it('rechecks duplicates and imports only selected ready rows as hidden', async () => {

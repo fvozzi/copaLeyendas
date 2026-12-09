@@ -62,8 +62,8 @@ export class CourtDirectoryImportService {
   async preview(file?: Express.Multer.File, coordinateOverridesValue?: string) {
     const candidates = parseCommunityCourtImportFile(file);
     applyCoordinateOverrides(candidates, parseCoordinateOverrides(coordinateOverridesValue));
-    const existingCourts = await this.courts.find({ relations: { photos: true } });
-    const rows = candidates.map((candidate) => previewCandidate(candidate, existingCourts));
+    const existingCourts = await this.courts.find();
+    const rows = previewCandidates(candidates, existingCourts);
     return {
       fileName: file!.originalname,
       counts: {
@@ -87,8 +87,8 @@ export class CourtDirectoryImportService {
     const unknown = selectedRecordIds.filter((id) => !candidates.some((candidate) => candidate.recordId === id));
     if (unknown.length) throw new BadRequestException(`El archivo ya no contiene ${unknown.slice(0, 5).join(', ')}.`);
 
-    const existingCourts = await this.courts.find({ relations: { photos: true } });
-    const previewRows = candidates.map((candidate) => previewCandidate(candidate, existingCourts));
+    const existingCourts = await this.courts.find();
+    const previewRows = previewCandidates(candidates, existingCourts);
     const importableIds = new Set(previewRows.filter((row) => row.action === 'READY' && selected.has(row.recordId)).map((row) => row.recordId));
     const entities = candidates.filter((candidate) => importableIds.has(candidate.recordId)).map((candidate) => this.courts.create({
       name: (candidate.courtName || candidate.institutionName).slice(0, 140),
@@ -219,6 +219,88 @@ export function previewCandidate(candidate: CommunityCourtImportCandidate, exist
     || (best.distanceMeters !== null && best.distanceMeters <= 150 && best.sameLocality && best.nameSimilarity >= 0.45)
     || best.score >= 105;
   return previewRow(candidate, confirmed ? 'EXISTING' : 'REVIEW', confirmed ? 'HIGH' : 'MEDIUM', best.reasons, best.court);
+}
+
+export function previewCandidates(candidates: CommunityCourtImportCandidate[], existingCourts: CommunityCourt[]) {
+  const index = buildComparisonIndex(existingCourts);
+  return candidates.map((candidate) => previewCandidate(candidate, comparisonPool(candidate, index)));
+}
+
+type ComparisonIndex = {
+  country: Map<string, CommunityCourt[]>;
+  province: Map<string, CommunityCourt[]>;
+  locality: Map<string, CommunityCourt[]>;
+  name: Map<string, CommunityCourt[]>;
+  address: Map<string, CommunityCourt[]>;
+  grid: Map<string, CommunityCourt[]>;
+};
+
+const COMPARISON_GRID_DEGREES = 0.05;
+
+function buildComparisonIndex(courts: CommunityCourt[]): ComparisonIndex {
+  const index: ComparisonIndex = {
+    country: new Map(), province: new Map(), locality: new Map(), name: new Map(), address: new Map(), grid: new Map(),
+  };
+  for (const court of courts) {
+    const country = normalizeText(court.country);
+    addIndex(index.country, country, court);
+    const province = normalizeProvince(court.province);
+    if (province && province !== 'sin informar') addIndex(index.province, `${country}|${province}`, court);
+    const locality = normalizeLocation(court.locality);
+    if (locality) addIndex(index.locality, `${country}|${locality}`, court);
+    for (const name of [court.name, court.institutionName]) {
+      const normalized = normalizeName(name);
+      if (normalized) addIndex(index.name, `${country}|${normalized}`, court);
+    }
+    const address = normalizeAddress(court.address);
+    if (address) addIndex(index.address, `${country}|${address}`, court);
+    const cell = coordinateCell(court.latitude, court.longitude);
+    if (cell) addIndex(index.grid, `${country}|${cell.latitude}|${cell.longitude}`, court);
+  }
+  return index;
+}
+
+function comparisonPool(candidate: CommunityCourtImportCandidate, index: ComparisonIndex) {
+  const country = normalizeText(candidate.country);
+  const matches = new Map<number, CommunityCourt>();
+  const add = (courts?: CommunityCourt[]) => courts?.forEach((court) => matches.set(court.id, court));
+  const province = normalizeProvince(candidate.province);
+  if (province && province !== 'sin informar') add(index.province.get(`${country}|${province}`));
+  const locality = normalizeLocation(candidate.locality);
+  if (locality) add(index.locality.get(`${country}|${locality}`));
+  for (const name of [candidate.institutionName, candidate.courtName]) {
+    const normalized = normalizeName(name);
+    if (normalized) add(index.name.get(`${country}|${normalized}`));
+  }
+  const address = normalizeAddress(candidate.address);
+  if (address) add(index.address.get(`${country}|${address}`));
+  const cell = coordinateCell(candidate.latitude, candidate.longitude);
+  if (cell) {
+    for (let latitudeOffset = -1; latitudeOffset <= 1; latitudeOffset += 1) {
+      for (let longitudeOffset = -1; longitudeOffset <= 1; longitudeOffset += 1) {
+        add(index.grid.get(`${country}|${cell.latitude + latitudeOffset}|${cell.longitude + longitudeOffset}`));
+      }
+    }
+  }
+  const sameCountry = index.country.get(country) ?? [];
+  if (!matches.size && sameCountry.length <= 250) add(sameCountry);
+  return [...matches.values()];
+}
+
+function addIndex(index: Map<string, CommunityCourt[]>, key: string, court: CommunityCourt) {
+  const values = index.get(key);
+  if (values) values.push(court);
+  else index.set(key, [court]);
+}
+
+function coordinateCell(latitude: number | string | null, longitude: number | string | null) {
+  const parsedLatitude = Number(latitude);
+  const parsedLongitude = Number(longitude);
+  if (!Number.isFinite(parsedLatitude) || !Number.isFinite(parsedLongitude)) return null;
+  return {
+    latitude: Math.floor(parsedLatitude / COMPARISON_GRID_DEGREES),
+    longitude: Math.floor(parsedLongitude / COMPARISON_GRID_DEGREES),
+  };
 }
 
 function parseCommunityCourtImportFile(file?: Express.Multer.File) {
