@@ -27,7 +27,7 @@ import type {
   Tournament, TournamentPayload, TournamentDetail, TournamentMatch, ZoneDetail, ZoneRegistrationPlacement, AdminUser, AdminUserPayload, CashExpense, CashExpensePayload, CashIncomePayload, CashSummary, RegistrationCashIncomePayload, TournamentScheduleSlot,
   ActivityLogPage, TournamentOperations, VenuePlayerRosterItem, ZoneMethodology,
   AnalyticsSummary,
-  AdminCommunityCourt, CommunityCourt, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
+  AdminCommunityCourt, AdminCommunityCourtPage, CommunityCourt, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
   CommunityCourtImportPreview, CommunityCourtImportResult,
 } from '../types';
 
@@ -61,7 +61,9 @@ export function createPublicCourt(payload: CommunityCourtPayload, photos: File[]
   const formData = communityCourtFormData(payload, photos, crest);
   return request<CommunityCourt>('/public/court-directory', { method: 'POST', body: formData });
 }
-export function getAdminCommunityCourts() { return request<AdminCommunityCourt[]>('/court-directory', {}, true); }
+export function getAdminCommunityCourts(params: { page?: number; pageSize?: number; search?: string; country?: string; location?: 'CONFIRMED' | 'PENDING' } = {}) {
+  return request<AdminCommunityCourtPage>(`/court-directory${buildQuery(params)}`, {}, true);
+}
 export function getAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}`, {}, true); }
 export function confirmAndPublishAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}/confirm-and-publish`, { method: 'PATCH' }, true); }
 export function previewCommunityCourtImport(file: File, coordinateOverrides: Record<string, { latitude: number; longitude: number; locationConfirmed: boolean }> = {}) {
@@ -150,6 +152,8 @@ async function readError(response: Response) {
     const message = parsed.message ?? body;
     return parsed.requestId ? `${message} (código ${parsed.requestId.slice(0, 8)})` : message;
   } catch {
+    if (response.status === 504) return 'El servidor tardó demasiado en responder. Probá nuevamente.';
+    if (response.headers.get('content-type')?.includes('text/html') || /^\s*</.test(body)) return `Error del servidor (${response.status}).`;
     return body;
   }
 }

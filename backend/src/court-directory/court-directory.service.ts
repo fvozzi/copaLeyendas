@@ -78,9 +78,40 @@ export class CourtDirectoryService {
     }
   }
 
-  async adminList() {
-    const courts = await this.courts.find({ relations: { playerGroups: true, photos: true }, order: { country: 'ASC', province: 'ASC', locality: 'ASC', name: 'ASC' } });
-    return courts.map(adminCourt);
+  async adminList(filters: { page?: string; pageSize?: string; search?: string; country?: string; location?: string } = {}) {
+    const page = positiveInteger(filters.page, 1);
+    const pageSize = Math.min(200, positiveInteger(filters.pageSize, 100));
+    const query = this.courts.createQueryBuilder('court')
+      .select([
+        'court.id', 'court.name', 'court.organizationType', 'court.institutionName', 'court.country', 'court.province',
+        'court.locality', 'court.courtType', 'court.locationConfirmed', 'court.active',
+      ])
+      .orderBy('court.country', 'ASC')
+      .addOrderBy('court.province', 'ASC')
+      .addOrderBy('court.locality', 'ASC')
+      .addOrderBy('court.name', 'ASC');
+    const country = filters.country?.trim();
+    if (country) query.andWhere('court.country = :country', { country });
+    if (filters.location === 'CONFIRMED') query.andWhere('court.locationConfirmed = :locationConfirmed', { locationConfirmed: true });
+    if (filters.location === 'PENDING') query.andWhere('court.locationConfirmed = :locationConfirmed', { locationConfirmed: false });
+    const search = normalize(filters.search ?? '');
+    if (search) {
+      query.andWhere(`translate(lower(concat_ws(' ', court.name, court.institutionName, court.country, court.province, court.locality, court."organizationType", court."courtType")), 'áàäâãéèëêíìïîóòöôõúùüûñç', 'aaaaaeeeeiiiiooooouuuunc') LIKE :search`, { search: `%${search}%` });
+    }
+    const [courts, total] = await query.skip((page - 1) * pageSize).take(pageSize).getManyAndCount();
+    const countryRows = await this.courts.createQueryBuilder('court')
+      .select('DISTINCT court.country', 'country')
+      .where("court.country <> ''")
+      .orderBy('court.country', 'ASC')
+      .getRawMany<{ country: string }>();
+    return {
+      items: courts.map(adminCourtSummary),
+      total,
+      page,
+      pageSize,
+      pages: Math.max(1, Math.ceil(total / pageSize)),
+      countries: countryRows.map((row) => row.country),
+    };
   }
 
   async adminGet(id: number) {
@@ -259,8 +290,28 @@ function adminCourt(court: CommunityCourt) {
   return { ...publicCourt(court), active: court.active };
 }
 
+function adminCourtSummary(court: CommunityCourt) {
+  return {
+    id: court.id,
+    name: court.name,
+    organizationType: court.organizationType,
+    institutionName: court.institutionName,
+    country: court.country,
+    province: court.province,
+    locality: court.locality,
+    courtType: court.courtType,
+    locationConfirmed: court.locationConfirmed,
+    active: court.active,
+  };
+}
+
 function normalize(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
+}
+
+function positiveInteger(value: string | undefined, fallback: number) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 export function normalizeContactWebsite(value?: string | null) {

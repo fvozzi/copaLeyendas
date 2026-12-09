@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Patch, Post, UploadedFile, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Patch, Post, Query, UploadedFile, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { CurrentUser, type AuthenticatedUser } from '../auth/current-user.decorator';
@@ -14,9 +14,16 @@ export class CourtDirectoryAdminController {
   constructor(private readonly directory: CourtDirectoryService, private readonly importer: CourtDirectoryImportService) {}
 
   @Get()
-  list(@CurrentUser() user: AuthenticatedUser) {
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('search') search?: string,
+    @Query('country') country?: string,
+    @Query('location') location?: string,
+  ) {
     this.assertDirector(user);
-    return this.directory.adminList();
+    return this.directory.adminList({ page, pageSize, search, country, location });
   }
 
   @Post('import/preview')

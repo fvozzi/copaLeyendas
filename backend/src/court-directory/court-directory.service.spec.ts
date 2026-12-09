@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const court = (overrides = {}) => ({
   id: 1, name: 'Cancha principal', organizationType: CommunityCourtOrganizationType.CLUB, institutionName: 'Club Paraná', country: 'Argentina', province: 'Entre Ríos', locality: 'Paraná', address: 'Centro',
-  latitude: -31.73, longitude: -60.53, lengthMeters: 30, widthMeters: 10, active: true, createdAt: new Date(),
+  latitude: -31.73, longitude: -60.53, locationConfirmed: true, lengthMeters: 30, widthMeters: 10, active: true, createdAt: new Date(),
   courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD, trinquetShareMaterialOther: null,
   frontisFinish: CommunityFrontisFinish.TRADITIONAL, courtColor: CommunityCourtColor.WHITE, history: 'Fundada por la comunidad local.', inaugurationDate: '1950-05-10',
   contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com',
@@ -50,6 +50,27 @@ describe('community court directory', () => {
     expect(normalizeInstagramProfile('instagram.com/museopelotari')).toBe('https://www.instagram.com/museopelotari/');
     expect(() => normalizeContactWebsite('esto no es una web')).toThrow('web no parece válida');
     expect(() => normalizeInstagramProfile('usuario con espacios')).toThrow('Instagram no parece válido');
+  });
+
+  it('paginates the lightweight admin list with search, country and location filters', async () => {
+    const listQuery = {} as Record<string, ReturnType<typeof vi.fn>>;
+    for (const method of ['select', 'orderBy', 'addOrderBy', 'andWhere', 'skip', 'take']) listQuery[method] = vi.fn(() => listQuery);
+    listQuery.getManyAndCount = vi.fn(async () => [[court()], 245]);
+    const countryQuery = {} as Record<string, ReturnType<typeof vi.fn>>;
+    for (const method of ['select', 'where', 'orderBy']) countryQuery[method] = vi.fn(() => countryQuery);
+    countryQuery.getRawMany = vi.fn(async () => [{ country: 'Argentina' }, { country: 'Uruguay' }]);
+    const repository = { createQueryBuilder: vi.fn().mockReturnValueOnce(listQuery).mockReturnValueOnce(countryQuery) };
+    const service = new CourtDirectoryService(repository as never, {} as never);
+
+    await expect(service.adminList({ page: '2', pageSize: '100', search: 'parana', country: 'Argentina', location: 'CONFIRMED' })).resolves.toMatchObject({
+      total: 245, page: 2, pageSize: 100, pages: 3, countries: ['Argentina', 'Uruguay'],
+      items: [{ id: 1, institutionName: 'Club Paraná', active: true, locationConfirmed: true }],
+    });
+    expect(listQuery.select).toHaveBeenCalledWith(expect.not.arrayContaining(['court.photos', 'court.playerGroups']));
+    expect(listQuery.andWhere).toHaveBeenCalledWith('court.country = :country', { country: 'Argentina' });
+    expect(listQuery.andWhere).toHaveBeenCalledWith('court.locationConfirmed = :locationConfirmed', { locationConfirmed: true });
+    expect(listQuery.skip).toHaveBeenCalledWith(100);
+    expect(listQuery.take).toHaveBeenCalledWith(100);
   });
 
   it('geocodes through the identified backend request and caches repeated searches', async () => {

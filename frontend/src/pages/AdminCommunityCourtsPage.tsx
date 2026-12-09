@@ -1,20 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { AdminDataGrid } from '../components/AdminDataGrid';
 import { confirmAndPublishAdminCommunityCourt, confirmCommunityCourtImport, deleteAdminCommunityCourt, getAdminCommunityCourts, previewCommunityCourtImport, searchCommunityCourtLocation } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { communityCourtOrganizationLabels, communityCourtTypeLabels, pelotaCountryGeocodingCode } from '../lib/court-directory';
-import type { AdminCommunityCourt, CommunityCourtImportAction, CommunityCourtImportPreview, CommunityCourtImportPreviewRow } from '../types';
+import type { AdminCommunityCourtPage, AdminCommunityCourtSummary, CommunityCourtImportAction, CommunityCourtImportPreview, CommunityCourtImportPreviewRow } from '../types';
+
+const emptyPage: AdminCommunityCourtPage = { items: [], total: 0, page: 1, pageSize: 100, pages: 1, countries: [] };
 
 export function AdminCommunityCourtsPage() {
   const { user } = useAuth();
-  const [items, setItems] = useState<AdminCommunityCourt[]>([]);
+  const [data, setData] = useState<AdminCommunityCourtPage>(emptyPage);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [publishingId, setPublishingId] = useState<number | null>(null);
+  const [draftSearch, setDraftSearch] = useState('');
   const [search, setSearch] = useState('');
+  const [country, setCountry] = useState('');
   const [locationFilter, setLocationFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING'>('ALL');
+  const [page, setPage] = useState(1);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importPreview, setImportPreview] = useState<CommunityCourtImportPreview | null>(null);
   const [selectedImportIds, setSelectedImportIds] = useState<Set<string>>(new Set());
@@ -23,28 +28,37 @@ export function AdminCommunityCourtsPage() {
   const [geocodingProgress, setGeocodingProgress] = useState<{ done: number; total: number } | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (user?.role !== 'DIRECTOR') {
-      setLoading(false);
-      return;
-    }
-    getAdminCommunityCourts().then(setItems).catch((reason: Error) => setError(reason.message)).finally(() => setLoading(false));
-  }, [user?.role]);
+  const load = useCallback(async (requestedPage = page) => {
+    setLoading(true); setError(null);
+    try {
+      setData(await getAdminCommunityCourts({
+        page: requestedPage,
+        pageSize: 100,
+        search: search || undefined,
+        country: country || undefined,
+        location: locationFilter === 'ALL' ? undefined : locationFilter,
+      }));
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo cargar el directorio.'); }
+    finally { setLoading(false); }
+  }, [page, search, country, locationFilter]);
 
-  const remove = async (item: AdminCommunityCourt) => {
+  useEffect(() => {
+    if (user?.role === 'DIRECTOR') void load();
+    else setLoading(false);
+  }, [user?.role, load]);
+
+  const remove = async (item: AdminCommunityCourtSummary) => {
     if (!window.confirm(`¿Eliminar definitivamente “${item.name}”?\n\nTambién se borrarán sus fotos y su escudo. Esta acción no se puede deshacer.`)) return;
     setError(null); setDeletingId(item.id);
     try {
       await deleteAdminCommunityCourt(item.id);
-      setItems((current) => current.filter((court) => court.id !== item.id));
+      await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo eliminar la cancha.');
     } finally { setDeletingId(null); }
   };
 
-  const filteredItems = useMemo(() => filterAdminCommunityCourts(items, search, locationFilter), [items, search, locationFilter]);
-
-  const confirmAndPublish = async (item: AdminCommunityCourt) => {
+  const confirmAndPublish = async (item: AdminCommunityCourtSummary) => {
     const message = item.locationConfirmed
       ? `¿Publicar “${item.name}” con su ubicación actual?`
       : `¿Confirmar la ubicación actual y publicar “${item.name}”?\n\nUsá esta acción sólo si verificaste que el punto es correcto.`;
@@ -52,7 +66,7 @@ export function AdminCommunityCourtsPage() {
     setError(null); setPublishingId(item.id);
     try {
       const updated = await confirmAndPublishAdminCommunityCourt(item.id);
-      setItems((current) => current.map((court) => court.id === updated.id ? updated : court));
+      setData((current) => ({ ...current, items: current.items.map((court) => court.id === updated.id ? updated : court) }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo confirmar y publicar la cancha.'); }
     finally { setPublishingId(null); }
   };
@@ -115,9 +129,8 @@ export function AdminCommunityCourtsPage() {
     try {
       const result = await confirmCommunityCourtImport(importFile, [...selectedImportIds], coordinateOverrides);
       setImportNotice(`${result.message}${result.skipped ? ` ${result.skipped} quedaron sin importar porque cambiaron o requieren revisión.` : ''}`);
-      setItems(await getAdminCommunityCourts());
-      const preview = await previewCommunityCourtImport(importFile, coordinateOverrides);
-      applyImportPreview(preview, setImportPreview, setSelectedImportIds);
+      setImportPreview(null); setImportFile(null); setSelectedImportIds(new Set()); setCoordinateOverrides({});
+      setPage(1); await load(1);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo completar la importación.'); }
     finally { setImportBusy(false); }
   };
@@ -136,18 +149,18 @@ export function AdminCommunityCourtsPage() {
       <div className="admin-data-grid-wrap preserve-table-mobile" role="region" aria-label="Previsualización de importación" tabIndex={0}><table className="admin-data-grid court-import-table"><thead><tr><th>Importar</th><th>Institución / cancha</th><th>Ubicación</th><th>Resultado</th><th>Coincidencia existente</th></tr></thead><tbody>{sortImportRows(importPreview.rows).map((row) => <tr key={row.recordId}><td>{row.action === 'READY' ? <input type="checkbox" aria-label={`Importar ${row.institutionName}`} checked={selectedImportIds.has(row.recordId)} onChange={(event) => setSelectedImportIds((current) => toggleSetValue(current, row.recordId, event.target.checked))} /> : '—'}</td><td><strong>{row.institutionName}</strong>{row.courtName && row.courtName !== row.institutionName ? <><br /><small>{row.courtName}</small></> : null}<br /><small>{row.recordId} · {row.sourceName ?? 'Sin fuente'}</small></td><td>{row.locality}, {row.province}<br /><small>{row.address ?? 'Sin dirección'} · {row.latitude !== null && row.longitude !== null ? `${row.latitude.toFixed(5)}, ${row.longitude.toFixed(5)}` : 'Sin coordenadas'} · {row.locationConfirmed ? 'Confirmada' : 'Por confirmar'}</small></td><td><span className={`status-chip import-status-${row.action.toLocaleLowerCase('es')}`}>{importActionLabel(row.action)}</span><br /><small>{row.reasons.join(' ')}</small></td><td>{row.existing ? <><strong>{row.existing.institutionName}</strong><br /><small>{row.existing.name} · {row.existing.locality} · {row.existing.photoCount} fotos · {row.existing.active ? 'Visible' : 'Oculta'}</small></> : '—'}</td></tr>)}</tbody></table></div>
       <div className="form-actions"><button type="button" className="primary-button" disabled={importBusy || !selectedImportIds.size} onClick={() => void confirmImport()}>{importBusy ? 'Procesando...' : `Importar ${selectedImportIds.size} fichas`}</button></div>
     </section>}
-    <div className="toolbar"><input type="search" aria-label="Buscar cancha del directorio" placeholder="Buscar por cancha, institución, tipo o ubicación" value={search} onChange={(event) => setSearch(event.target.value)} /><select aria-label="Filtrar confirmación de ubicación" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value as typeof locationFilter)}><option value="ALL">Todas las ubicaciones</option><option value="PENDING">Ubicación por confirmar</option><option value="CONFIRMED">Ubicación confirmada</option></select></div>
-    <section className="data-card"><AdminDataGrid rows={filteredItems} emptyMessage={loading ? 'Cargando canchas...' : search.trim() || locationFilter !== 'ALL' ? 'No hay canchas que coincidan con los filtros.' : 'No hay canchas en el directorio.'} columns={[
+    <form className="toolbar" onSubmit={(event) => { event.preventDefault(); setPage(1); const next = draftSearch.trim(); if (next === search) void load(1); else setSearch(next); }}><input type="search" aria-label="Buscar cancha del directorio" placeholder="Buscar por cancha, institución, tipo o ubicación" value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} /><select aria-label="Filtrar por país" value={country} onChange={(event) => { setPage(1); setCountry(event.target.value); }}><option value="">Todos los países</option>{data.countries.map((item) => <option key={item} value={item}>{item}</option>)}</select><select aria-label="Filtrar confirmación de ubicación" value={locationFilter} onChange={(event) => { setPage(1); setLocationFilter(event.target.value as typeof locationFilter); }}><option value="ALL">Todas las ubicaciones</option><option value="PENDING">Ubicación por confirmar</option><option value="CONFIRMED">Ubicación confirmada</option></select><button className="secondary-button">Buscar</button></form>
+    <section className="data-card"><div className="registrations-section-heading"><h2>Canchas</h2><p>{data.total} registros</p></div><AdminDataGrid rows={data.items} emptyMessage={loading ? 'Cargando canchas...' : search || country || locationFilter !== 'ALL' ? 'No hay canchas que coincidan con los filtros.' : 'No hay canchas en el directorio.'} columns={[
       { label: 'Nombre', render: (item) => <strong>{item.name}</strong> },
       { label: 'Institución', render: (item) => <><strong>{item.institutionName}</strong><br /><small>{item.organizationType ? communityCourtOrganizationLabels[item.organizationType] : 'Sin informar'}</small></> },
       { label: 'Tipo', render: (item) => item.courtType ? communityCourtTypeLabels[item.courtType] : 'Sin informar' },
       { label: 'Ubicación', render: (item) => <>{item.locality}, {item.province}<br /><small>{item.locationConfirmed ? 'Ubicación confirmada' : 'Ubicación por confirmar'}</small></> },
       { label: 'Estado', render: (item) => <span className={`status-chip ${item.active ? 'status-live' : 'status-draft'}`}>{item.active ? 'Visible' : 'Oculta'}</span> },
-    ]} renderActions={(item) => <>{!item.active && <button type="button" className="inline-link" disabled={publishingId === item.id} onClick={() => void confirmAndPublish(item)}>{publishingId === item.id ? 'Publicando...' : item.locationConfirmed ? 'Publicar' : 'Confirmar y publicar'}</button>}<Link className="inline-link" to={`/app/directorio-canchas/${item.id}/editar`}>Editar</Link><button type="button" className="danger-link" disabled={deletingId === item.id} onClick={() => void remove(item)}>{deletingId === item.id ? 'Eliminando...' : 'Eliminar'}</button></>} /></section>
+    ]} renderActions={(item) => <>{!item.active && <button type="button" className="inline-link" disabled={publishingId === item.id} onClick={() => void confirmAndPublish(item)}>{publishingId === item.id ? 'Publicando...' : item.locationConfirmed ? 'Publicar' : 'Confirmar y publicar'}</button>}<Link className="inline-link" to={`/app/directorio-canchas/${item.id}/editar`}>Editar</Link><button type="button" className="danger-link" disabled={deletingId === item.id} onClick={() => void remove(item)}>{deletingId === item.id ? 'Eliminando...' : 'Eliminar'}</button></>} /><div className="activity-pagination"><button type="button" className="secondary-button" disabled={data.page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Anterior</button><span>Página {data.page} de {data.pages}</span><button type="button" className="secondary-button" disabled={data.page >= data.pages || loading} onClick={() => setPage((current) => current + 1)}>Siguiente</button></div></section>
   </div>;
 }
 
-export function filterAdminCommunityCourts(items: AdminCommunityCourt[], search: string, locationFilter: 'ALL' | 'CONFIRMED' | 'PENDING' = 'ALL') {
+export function filterAdminCommunityCourts(items: AdminCommunityCourtSummary[], search: string, locationFilter: 'ALL' | 'CONFIRMED' | 'PENDING' = 'ALL') {
   const term = normalizeSearchText(search);
   return items.filter((item) => {
     if (locationFilter === 'CONFIRMED' && !item.locationConfirmed) return false;

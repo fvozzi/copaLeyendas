@@ -139,6 +139,19 @@ export interface AdminCommunityCourt extends CommunityCourt {
   active: boolean;
 }
 
+export type AdminCommunityCourtSummary = Pick<AdminCommunityCourt,
+  'id' | 'name' | 'organizationType' | 'institutionName' | 'country' | 'province' | 'locality' | 'courtType' | 'locationConfirmed' | 'active'
+>;
+
+export interface AdminCommunityCourtPage {
+  items: AdminCommunityCourtSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pages: number;
+  countries: string[];
+}
+
 export type CommunityCourtImportAction = 'READY' | 'LOCATION_REQUIRED' | 'EXISTING' | 'REVIEW' | 'INVALID';
 export interface CommunityCourtImportPreviewRow {
   recordId: string;
