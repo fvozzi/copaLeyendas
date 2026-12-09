@@ -20,7 +20,8 @@
     "migration:revert": "npm run typeorm -- migration:revert --transaction each",
     "migration:run:prod": "npm run typeorm:prod -- migration:run --transaction each",
     "migration:revert:prod": "npm run typeorm:prod -- migration:revert --transaction each",
-    "community-court-photos:import:prod": "node dist/database/import-community-court-photos.js"
+    "community-court-photos:import:prod": "node dist/database/import-community-court-photos.js",
+    "community-court-types:update:prod": "node dist/database/update-community-court-types.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",

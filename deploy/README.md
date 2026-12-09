@@ -208,7 +208,19 @@ sudo -u copa-leyendas npm run community-court-photos:import:prod -- \
 
 Si el resumen es correcto, repetir el comando agregando `--apply`. La carga es idempotente: una foto ya asociada con el mismo nombre de archivo se omite.
 
-## 9. Backups de la base
+## 9. Actualizar tipos de canchas existentes desde CSV
+
+El actualizador masivo solo modifica coincidencias de alta confianza ya existentes. Primero se ejecuta en modo simulación:
+
+```bash
+cd /var/www/copa-leyendas/app/backend
+sudo -u copa-leyendas npm run community-court-types:update:prod -- \
+  --file /tmp/tipos-trinquete-cordoba-fmp.csv
+```
+
+Revisar `updates`, `alreadyCorrect`, `unmatched` y `conflicts`. Si el resumen es correcto, repetir el comando agregando `--apply`. El proceso no crea canchas ni cambia ubicación, visibilidad o fotos.
+
+## 10. Backups de la base
 
 El panel de Dirección incorpora **Backups**: ejecución diaria (03:00 Argentina por defecto), creación a demanda y descarga. Se conservan 30 copias completadas; horario y retención son configurables. El deploy crea `shared/backups` fuera del release y aplica la migración de configuración/historial. El servidor necesita `pg_dump` compatible con su PostgreSQL.
 
