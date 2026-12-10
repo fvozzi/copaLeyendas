@@ -30,6 +30,7 @@ type CliOptions = {
   manifestPath: string;
   photosDir: string;
   apply: boolean;
+  continueOnError: boolean;
 };
 
 export function parseCsv(content: string): string[][] {
@@ -87,21 +88,23 @@ export function parseManifest(content: string): ManifestRow[] {
   });
 }
 
-function parseArguments(argv: string[]): CliOptions {
+export function parsePhotoImportArguments(argv: string[]): CliOptions {
   let manifestPath = '';
   let photosDir = '';
   let apply = false;
+  let continueOnError = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--manifest') manifestPath = argv[++index] ?? '';
     else if (argument === '--photos-dir') photosDir = argv[++index] ?? '';
     else if (argument === '--apply') apply = true;
+    else if (argument === '--continue-on-error') continueOnError = true;
     else throw new Error(`Argumento desconocido: ${argument}`);
   }
   if (!manifestPath || !photosDir) {
-    throw new Error('Uso: node dist/database/import-community-court-photos.js --manifest RUTA --photos-dir RUTA [--apply]');
+    throw new Error('Uso: node dist/database/import-community-court-photos.js --manifest RUTA --photos-dir RUTA [--apply] [--continue-on-error]');
   }
-  return { manifestPath: resolve(manifestPath), photosDir: resolve(photosDir), apply };
+  return { manifestPath: resolve(manifestPath), photosDir: resolve(photosDir), apply, continueOnError };
 }
 
 function normalizeSourceUrl(value: string) {
@@ -191,7 +194,7 @@ async function buildPlan(rows: ManifestRow[], courts: CommunityCourt[], photosDi
 }
 
 async function run() {
-  const options = parseArguments(process.argv.slice(2));
+  const options = parsePhotoImportArguments(process.argv.slice(2));
   const manifest = parseManifest(await readFile(options.manifestPath, 'utf8'));
   await dataSource.initialize();
   try {
@@ -215,7 +218,8 @@ async function run() {
     if (plan.errors.length) {
       console.error('Errores de validacion:');
       for (const error of plan.errors) console.error(`- ${error}`);
-      throw new Error('No se importo ninguna foto porque el manifiesto tiene errores.');
+      if (!options.continueOnError) throw new Error('No se importo ninguna foto porque el manifiesto tiene errores. Repeti con --continue-on-error para omitir solo esas filas.');
+      console.error(`Se omitiran ${plan.errors.length} filas con errores y continuara la reconciliacion.`);
     }
     if (!options.apply) {
       console.log('Simulacion terminada. Repeti el comando con --apply para guardar las fotos.');
@@ -224,9 +228,11 @@ async function run() {
 
     const photoRepository = dataSource.getRepository(CommunityCourtPhoto);
     let imported = 0;
+    let failed = 0;
     for (const item of plan.planned) {
-      const storedName = await storeCommunityCourtPhoto(await readFile(item.filePath));
+      let storedName: string | null = null;
       try {
+        storedName = await storeCommunityCourtPhoto(await readFile(item.filePath));
         await photoRepository.save(photoRepository.create({
           courtId: item.court.id,
           storedName,
@@ -236,11 +242,13 @@ async function run() {
         }));
         imported += 1;
       } catch (error) {
-        await removeCommunityCourtPhoto(storedName);
-        throw error;
+        if (storedName) await removeCommunityCourtPhoto(storedName);
+        if (!options.continueOnError) throw error;
+        failed += 1;
+        console.error(`No se pudo importar ${item.row.archivo} para la cancha ${item.court.id}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    console.log(`Importacion terminada: ${imported} fotos guardadas.`);
+    console.log(`Reconciliacion terminada: ${imported} fotos guardadas, ${plan.duplicates.length} ya existentes, ${plan.unmatched.length} sin cancha y ${plan.errors.length + failed} omitidas por error.`);
   } finally {
     await dataSource.destroy();
   }

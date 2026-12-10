@@ -597,6 +597,7 @@ function duplicateMatch(left: DuplicateCourtRecord, right: DuplicateCourtRecord)
   const sameName = normalize(left.name) === normalize(right.name) || normalize(left.institutionName) === normalize(right.institutionName);
   const sameAddress = Boolean(left.address && right.address && normalize(left.address) === normalize(right.address));
   const sameSubtype = Boolean(leftSubtype && rightSubtype && leftSubtype === rightSubtype);
+  const sameSource = Boolean(left.sourceUrl && right.sourceUrl && normalizeSourceUrl(left.sourceUrl) === normalizeSourceUrl(right.sourceUrl));
   if (!(
     (distanceMeters <= 25 && (sameSubtype || sameName || sameAddress))
     || (distanceMeters <= 80 && sameLocality && (sameSubtype || sameName || sameAddress))
@@ -608,9 +609,8 @@ function duplicateMatch(left: DuplicateCourtRecord, right: DuplicateCourtRecord)
   if (sameSubtype) reasons.push(`Coincide el subtipo ${sourceCourtSubtypeLabel(leftSubtype)}.`);
   if (sameName) reasons.push('Coinciden el nombre o la institución.');
   if (sameAddress) reasons.push('Coincide la dirección.');
-  const sameIdentity = sameLocality && sameName && sameAddress && (sameSubtype || (!leftSubtype && !rightSubtype));
-  const sameNearbyNamedSubtype = distanceMeters <= 80 && sameLocality && sameName && sameSubtype;
-  const highConfidence = (distanceMeters <= 35 && (sameSubtype || sameAddress)) || sameIdentity || sameNearbyNamedSubtype;
+  const sameIdentity = distanceMeters <= 80 && sameLocality && sameName && sameAddress;
+  const highConfidence = sameSource || sameIdentity;
   return { distanceMeters, confidence: highConfidence ? 'HIGH' as const : 'MEDIUM' as const, reasons };
 }
 

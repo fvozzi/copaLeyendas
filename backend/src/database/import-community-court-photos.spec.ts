@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCsv, parseManifest } from './import-community-court-photos';
+import { parseCsv, parseManifest, parsePhotoImportArguments } from './import-community-court-photos';
 
 describe('community court photo manifest', () => {
   it('parses quoted commas, escaped quotes and line endings', () => {
@@ -19,5 +19,15 @@ describe('community court photo manifest', () => {
       foto_url_origen: 'https://img.example/1.jpg',
       ficha_fuente: 'https://example.com/cancha',
     }]);
+  });
+
+  it('supports an idempotent full repair that skips isolated errors', () => {
+    const options = parsePhotoImportArguments([
+      '--manifest', './manifest.csv', '--photos-dir', './fotos', '--apply', '--continue-on-error',
+    ]);
+
+    expect(options).toMatchObject({ apply: true, continueOnError: true });
+    expect(options.manifestPath).toMatch(/manifest\.csv$/);
+    expect(options.photosDir).toMatch(/fotos$/);
   });
 });

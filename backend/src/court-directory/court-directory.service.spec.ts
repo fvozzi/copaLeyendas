@@ -142,6 +142,24 @@ describe('community court directory', () => {
     expect(findCommunityCourtDuplicatePairs(candidates)).toEqual([]);
   });
 
+  it('keeps the Gómara trinquet and fronton as distinct facilities', () => {
+    const candidates = [
+      court({ id: 5101, name: 'Trinquete de Gómara (Soria)', institutionName: 'Trinquete de Gómara (Soria)', country: 'España', province: 'Soria', locality: 'Gómara', address: 'C. Taberna 42120 Gómara, Soria', latitude: 41.623316, longitude: -2.225074, courtType: CommunityCourtType.TRINQUET, sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/trinquete/c-taberna-42120-gomara-soria-espana-5101.html' }),
+      court({ id: 5103, name: 'Frontón de Gómara (Soria)', institutionName: 'Frontón de Gómara (Soria)', country: 'España', province: 'Soria', locality: 'Gómara', address: '42120 Gómara, Soria', latitude: 41.623098, longitude: -2.228842, courtType: CommunityCourtType.FRONTON, sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/fronton-pared-izquierda/42120-gomara-soria-espana-5103.html' }),
+    ];
+
+    expect(findCommunityCourtDuplicatePairs(candidates)).toEqual([]);
+  });
+
+  it('requires matching identity data before assigning high confidence', () => {
+    const candidates = [
+      court({ id: 1, name: 'Frontón A', institutionName: 'Frontón A', country: 'España', locality: 'Complejo deportivo', address: 'Pista 1', latitude: 40, longitude: -3, courtType: CommunityCourtType.FRONTON, sourceUrl: 'https://frontons.net/fronton-pared-izquierda/1' }),
+      court({ id: 2, name: 'Frontón B', institutionName: 'Frontón B', country: 'España', locality: 'Complejo deportivo', address: 'Pista 2', latitude: 40.00005, longitude: -3, courtType: CommunityCourtType.FRONTON, sourceUrl: 'https://frontons.net/fronton-pared-izquierda/2' }),
+    ];
+
+    expect(findCommunityCourtDuplicatePairs(candidates)).toMatchObject([{ confidence: 'MEDIUM' }]);
+  });
+
   it('groups overlapping high-confidence pairs so every duplicate is removed only once', () => {
     const records = [1, 2, 3].map((id) => court({ id, sourceName: 'Frontons.net', sourceUrl: `https://frontons.net/trinquete/${id}` }));
     const pair = (left: number, right: number) => ({ left: records[left - 1], right: records[right - 1], distanceMeters: 8, confidence: 'HIGH' as const, reasons: [] });
