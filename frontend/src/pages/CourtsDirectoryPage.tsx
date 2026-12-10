@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CourtMap } from '../components/CourtMap';
 import { buildCourtPhotoSlides, CourtPhotoCarousel } from '../components/CourtPhotoCarousel';
 import { getPublicCourtCatalog, getPublicCourtDetails, resolveApiAssetUrl } from '../lib/api';
-import { ageRangeLabel, communityCourtOrganizationLabels, communityCourtTypeLabels, communityGenderLabels, courtFeatureLabels, pelotaCountries } from '../lib/court-directory';
+import { ageRangeLabel, communityCourtOrganizationLabels, communityCourtTypeLabels, communityGenderLabels, courtFeatureLabels, frontonsNetHomepage, frontonsNetRecordUrl, isFrontonsNetCourt, pelotaCountries } from '../lib/court-directory';
 import type { CommunityCourt, CommunityCourtCatalogItem, CommunityCourtDirectoryStats, CommunityCourtType, CommunityPlayerGender } from '../types';
 
 export type CommunityCourtSort = 'DEFAULT' | 'NAME' | 'LOCALITY' | 'DISTANCE' | 'PLAYERS' | 'OLDEST' | 'NEWEST';
@@ -139,6 +139,11 @@ export function CourtsDirectoryPage() {
       <span className="court-directory-search-hint">{search ? `${visible.length} ${visible.length === 1 ? 'cancha encontrada' : 'canchas encontradas'}` : 'Los resultados se actualizan mientras escribís.'}</span>
     </section>
 
+    <aside className="court-directory-source-note">
+      <span><strong>Fuente de datos internacionales:</strong> las fichas identificadas como provenientes de Frontons.net utilizan información recopilada por su comunidad.</span>
+      <a href={frontonsNetHomepage} target="_blank" rel="noreferrer">Frontons.net ↗</a>
+    </aside>
+
     <section className="court-directory-stats" aria-label="Indicadores del directorio">
       <article className="court-directory-stat-courts">
         <div className="court-directory-stat-total"><strong>{stats.courts}</strong><span>Canchas</span></div>
@@ -193,6 +198,7 @@ export function CourtsDirectoryPage() {
       {court.history && <details className="community-court-history"><summary>Historia de la cancha</summary><p>{court.history}</p></details>}
       {(court.contactName || court.contactPhone || court.contactEmail || court.contactUrl || court.contactInstagram || court.hasCourtKeeper) && <details className="community-court-contact"><summary>Datos de contacto</summary><div><span>{court.hasCourtKeeper ? 'Tiene canchero' : 'No tiene canchero'}</span>{court.contactName && <strong>{court.contactName}</strong>}{court.contactPhone && <a href={`tel:${court.contactPhone.replace(/[^+\d]/g, '')}`}>{court.contactPhone}</a>}{court.contactEmail && <a href={`mailto:${court.contactEmail}`}>{court.contactEmail}</a>}{court.contactUrl && <a href={court.contactUrl} target="_blank" rel="noreferrer">Web ↗</a>}{court.contactInstagram && <a href={court.contactInstagram} target="_blank" rel="noreferrer">Instagram ↗</a>}</div></details>}
       <ul>{court.playerGroups.map((group, index) => <li key={group.id ?? `${group.gender}-${index}`}><strong>{group.playerCount}</strong><span>{communityGenderLabels[group.gender]} · {ageRangeLabel(group)}</span></li>)}</ul>
+      {isFrontonsNetCourt(court) && <div className="community-court-source"><span>Fuente</span><a href={frontonsNetHomepage} target="_blank" rel="noreferrer">Frontons.net ↗</a>{frontonsNetRecordUrl(court.sourceUrl) && <a href={frontonsNetRecordUrl(court.sourceUrl)!} target="_blank" rel="noreferrer">Ver ficha original ↗</a>}</div>}
       <button type="button" className="inline-link" onClick={() => selectCourt(court)}>Ver en el mapa</button>
     </article>)}</div>{resultPages > 1 && <div className="activity-pagination court-directory-pagination"><button type="button" className="secondary-button" disabled={visiblePage <= 1} onClick={() => setResultPage((current) => Math.max(1, current - 1))}>Anterior</button><span>{`Página ${visiblePage} de ${resultPages}`}</span><button type="button" className="secondary-button" disabled={visiblePage >= resultPages} onClick={() => setResultPage((current) => Math.min(resultPages, current + 1))}>Siguiente</button></div>}</div></>}
     {carouselIndex !== null && <CourtPhotoCarousel slides={photoSlides} initialIndex={carouselIndex} onClose={() => setCarouselIndex(null)} />}

@@ -107,6 +107,22 @@
 .court-directory-search-field button { position: absolute; right: 0.75rem; min-height: 38px; padding: 0.35rem 0.7rem; border-radius: 8px; background: rgba(23, 63, 57, 0.1); color: var(--forest); font-size: 0.72rem; font-weight: 800; }
 .court-directory-search-hint { grid-column: 2; margin: 0; color: rgba(255, 255, 255, 0.7); font-size: 0.72rem; font-weight: 700; }
 
+.court-directory-source-note {
+  display: flex;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(23, 63, 57, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.court-directory-source-note strong { color: var(--forest); }
+.court-directory-source-note a { flex: 0 0 auto; color: var(--clay); font-weight: 800; }
+
 .court-directory-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -485,6 +501,15 @@
   font-weight: 800;
 }
 
+.court-map-popup .court-map-popup-source {
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.7rem;
+}
+
+.court-map-popup-source a { color: var(--clay); font-weight: 800; }
+
 .court-legend-icon {
   display: grid;
   width: 24px;
@@ -705,6 +730,26 @@
   color: var(--clay);
   font-size: 1.1rem;
 }
+
+.community-court-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  align-items: center;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+
+.community-court-source > span {
+  color: var(--forest);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.community-court-source a { color: var(--clay); font-weight: 800; }
 
 .court-submission-form {
   display: grid;
@@ -1024,6 +1069,7 @@
   .court-directory-search-copy h2 { font-size: 2rem; }
   .court-directory-search-field input { min-height: 60px; padding-right: 5.5rem; font-size: 16px; }
   .court-directory-search-hint { grid-column: 1; }
+  .court-directory-source-note { display: grid; justify-items: start; }
   .court-directory-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
   .court-directory-stat-courts { grid-column: 1 / -1; grid-template-columns: 1fr; gap: 0.7rem; }
   .court-directory-stats > article,

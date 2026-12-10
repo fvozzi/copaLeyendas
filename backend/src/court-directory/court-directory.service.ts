@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { CommunityCourtPlayerGroup } from './community-court-player-group.entity';
 import { CommunityCourtPhoto } from './community-court-photo.entity';
-import { readCommunityCourtPhoto, removeCommunityCourtPhoto, storeCommunityCourtCrest, storeCommunityCourtPhoto } from './community-court-photo-storage';
+import { readCommunityCourtPhoto, readFrontonsNetCommunityCourtPhoto, removeCommunityCourtPhoto, storeCommunityCourtCrest, storeCommunityCourtPhoto } from './community-court-photo-storage';
 import { CommunityCourt, CommunityCourtType, FrontonBackType, TrinquetShareMaterial } from './community-court.entity';
 import { CreateCommunityCourtDto, QueryCommunityCourtsDto, UpdateCommunityCourtDto } from './court-directory.dto';
 
@@ -42,6 +42,7 @@ export class CourtDirectoryService {
         inaugurationDate: true, hasSchool: true, hasCourtKeeper: true, currentlyInUse: true,
         latitude: true, longitude: true, locationConfirmed: true, createdAt: true,
         history: true, contactName: true, contactPhone: true, contactEmail: true, contactUrl: true, contactInstagram: true,
+        sourceName: true, sourceUrl: true,
       },
       order: { country: 'ASC', province: 'ASC', locality: 'ASC', name: 'ASC' },
     });
@@ -351,7 +352,10 @@ export class CourtDirectoryService {
     const photo = await this.photos.findOne({ where: { id: photoId, courtId }, relations: { court: true } });
     if (!photo?.court.active) throw new NotFoundException('Foto no encontrada.');
     try {
-      return { buffer: await readCommunityCourtPhoto(photo.storedName), mimeType: photo.mimeType, originalName: photo.originalName };
+      const buffer = isFrontonsNetSource(photo.court.sourceName, photo.court.sourceUrl)
+        ? await readFrontonsNetCommunityCourtPhoto(photo.storedName)
+        : await readCommunityCourtPhoto(photo.storedName);
+      return { buffer, mimeType: photo.mimeType, originalName: photo.originalName };
     } catch {
       throw new NotFoundException('Foto no encontrada.');
     }
@@ -408,6 +412,7 @@ export class CourtDirectoryService {
 
 function publicCourt(court: CommunityCourt) {
   const playerGroups = [...(court.playerGroups ?? [])].sort((left, right) => left.gender.localeCompare(right.gender) || (left.minAge ?? -1) - (right.minAge ?? -1));
+  const frontonsNetSource = isFrontonsNetSource(court.sourceName, court.sourceUrl);
   return {
     id: court.id, name: court.name, organizationType: court.organizationType, institutionName: court.institutionName, country: court.country, province: court.province, locality: court.locality,
     crestUrl: court.crestStoredName ? `/api/public/court-directory/${court.id}/crest?v=${encodeURIComponent(court.crestStoredName)}` : null,
@@ -422,7 +427,7 @@ function publicCourt(court: CommunityCourt) {
     lengthMeters: court.lengthMeters === null ? null : Number(court.lengthMeters), widthMeters: court.widthMeters === null ? null : Number(court.widthMeters),
     playerGroups: playerGroups.map(({ id, gender, minAge, maxAge, playerCount }) => ({ id, gender, minAge, maxAge, playerCount })),
     photos: [...(court.photos ?? [])].sort((left, right) => left.sortOrder - right.sortOrder || left.id - right.id).map((photo) => ({
-      id: photo.id, url: `/api/public/court-directory/${court.id}/photos/${photo.id}`, originalName: photo.originalName,
+      id: photo.id, url: `/api/public/court-directory/${court.id}/photos/${photo.id}${frontonsNetSource ? '?v=frontons-watermark-1' : ''}`, originalName: photo.originalName,
     })),
     totalPlayers: playerGroups.reduce((total, group) => total + group.playerCount, 0), createdAt: court.createdAt,
   };
@@ -465,8 +470,8 @@ function publicCatalogCourt(court: CommunityCourt, groups: CommunityCourtPlayerG
     latitude: Number(court.latitude),
     longitude: Number(court.longitude),
     locationConfirmed: court.locationConfirmed,
-    sourceName: null,
-    sourceUrl: null,
+    sourceName: court.sourceName,
+    sourceUrl: court.sourceUrl,
     lengthMeters: null,
     widthMeters: null,
     playerGroups: playerGroups.map(({ id, gender, minAge, maxAge, playerCount }) => ({ id, gender, minAge, maxAge, playerCount })),
@@ -719,6 +724,17 @@ async function mergeDuplicatePlayerGroups(manager: EntityManager, keep: Communit
 
 function normalizeSourceUrl(value: string) {
   return value.trim().replace(/\/$/, '');
+}
+
+export function isFrontonsNetSource(sourceName?: string | null, sourceUrl?: string | null) {
+  if (normalize(sourceName ?? '').replace(/\s/g, '').includes('frontons.net')) return true;
+  if (!sourceUrl) return false;
+  try {
+    const hostname = new URL(sourceUrl).hostname.toLocaleLowerCase('en').replace(/^www\./, '');
+    return hostname === 'frontons.net' || hostname.endsWith('.frontons.net');
+  } catch {
+    return normalize(sourceUrl).includes('frontons.net');
+  }
 }
 
 function normalize(value: string) {

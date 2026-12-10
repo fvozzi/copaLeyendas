@@ -50,6 +50,29 @@ export const communityGenderLabels: Record<CommunityPlayerGender, string> = {
 };
 
 export const communityCourtTypeLabels: Record<CommunityCourtType, string> = { TRINQUET: 'Trinquete', FRONTON: 'Frontón' };
+
+export const frontonsNetHomepage = 'https://www.frontons.net';
+
+export function isFrontonsNetCourt(court: Pick<CommunityCourt, 'sourceName' | 'sourceUrl'>) {
+  if (normalizeSource(court.sourceName).replace(/\s/g, '').includes('frontons.net')) return true;
+  if (!court.sourceUrl) return false;
+  try {
+    const hostname = new URL(court.sourceUrl).hostname.toLocaleLowerCase('en').replace(/^www\./, '');
+    return hostname === 'frontons.net' || hostname.endsWith('.frontons.net');
+  } catch {
+    return normalizeSource(court.sourceUrl).includes('frontons.net');
+  }
+}
+
+export function frontonsNetRecordUrl(sourceUrl?: string | null) {
+  if (!sourceUrl || !isFrontonsNetCourt({ sourceName: null, sourceUrl })) return null;
+  try {
+    const url = new URL(sourceUrl);
+    return url.pathname === '/' && !url.search && !url.hash ? null : url.href;
+  } catch {
+    return null;
+  }
+}
 export const communityCourtOrganizationLabels: Record<CommunityCourtOrganizationType, string> = {
   CLUB: 'Club', ASSOCIATION: 'Asociación', PRIVATE_ESTABLISHMENT: 'Establecimiento privado', EDUCATIONAL_INSTITUTION: 'Institución educativa',
   MUNICIPAL_PUBLIC: 'Municipio / espacio público', UNION_MUTUAL: 'Sindicato / mutual', NEIGHBORHOOD_CENTER: 'Sociedad de fomento / centro vecinal', OTHER: 'Otro',
@@ -101,6 +124,10 @@ export function courtFeatureLabels(court: CommunityCourt) {
     court.frontonBackType === 'REBOUND' ? `Rebote: ${court.frontonReboundMaterial || 'material sin informar'}` : court.frontonBackType ? frontonBackLabels[court.frontonBackType] : 'Fondo sin informar',
   ];
   return [...commonFeatures, 'Tipo de cancha sin informar'];
+}
+
+function normalizeSource(value?: string | null) {
+  return (value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
 }
 
 function formatCourtDate(value: string) {

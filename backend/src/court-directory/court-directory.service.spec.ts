@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommunityCourtPlayerGroup, CommunityPlayerGender } from './community-court-player-group.entity';
 import { CommunityCourt, CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonTambur, TrinquetShareMaterial } from './community-court.entity';
-import { buildDuplicateClusters, CourtDirectoryService, findCommunityCourtDuplicatePairs, normalizeContactWebsite, normalizeInstagramProfile } from './court-directory.service';
+import { buildDuplicateClusters, CourtDirectoryService, findCommunityCourtDuplicatePairs, isFrontonsNetSource, normalizeContactWebsite, normalizeInstagramProfile } from './court-directory.service';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -32,7 +32,7 @@ describe('community court directory', () => {
   });
 
   it('builds the initial public catalog without loading photo records or full relations', async () => {
-    const item = court({ history: 'Historia extensa', contactInstagram: 'https://instagram.com/club' });
+    const item = court({ history: 'Historia extensa', contactInstagram: 'https://instagram.com/club', sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/fronton/1' });
     const groupRepository = { find: vi.fn(async () => item.playerGroups.map((group) => ({ ...group, courtId: item.id }))) };
     const repository = {
       find: vi.fn(async () => [item]),
@@ -46,7 +46,7 @@ describe('community court directory', () => {
 
     await expect(service.catalog()).resolves.toMatchObject({
       stats: { courts: 1, localities: 1, players: 24, byCountry: [{ country: 'Argentina', count: 1 }] },
-      items: [{ id: 1, photos: [], hasPhotos: true, hasContact: true, totalPlayers: 24, history: null }],
+      items: [{ id: 1, photos: [], hasPhotos: true, hasContact: true, totalPlayers: 24, history: null, sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/fronton/1' }],
     });
     expect(repository.find).toHaveBeenCalledWith(expect.not.objectContaining({ relations: expect.anything() }));
     expect(groupRepository.find).toHaveBeenCalledTimes(1);
@@ -72,6 +72,20 @@ describe('community court directory', () => {
     expect(normalizeInstagramProfile('instagram.com/museopelotari')).toBe('https://www.instagram.com/museopelotari/');
     expect(() => normalizeContactWebsite('esto no es una web')).toThrow('web no parece válida');
     expect(() => normalizeInstagramProfile('usuario con espacios')).toThrow('Instagram no parece válido');
+  });
+
+  it('identifies Frontons.net records and versions their watermarked photo URLs', async () => {
+    expect(isFrontonsNetSource('Frontons.net', null)).toBe(true);
+    expect(isFrontonsNetSource(null, 'https://www.frontons.net/fronton/12')).toBe(true);
+    expect(isFrontonsNetSource(null, 'https://frontons.net.evil.example/fronton/12')).toBe(false);
+    expect(isFrontonsNetSource('Otra fuente', 'https://example.com')).toBe(false);
+
+    const repository = { find: vi.fn(async () => [court({
+      sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/fronton/12',
+      photos: [{ id: 7, sortOrder: 0, originalName: 'fronton.jpg' }],
+    })]) };
+    const service = new CourtDirectoryService(repository as never, {} as never);
+    await expect(service.list({})).resolves.toMatchObject([{ photos: [{ url: '/api/public/court-directory/1/photos/7?v=frontons-watermark-1' }] }]);
   });
 
   it('paginates the lightweight admin list with search, country and location filters', async () => {

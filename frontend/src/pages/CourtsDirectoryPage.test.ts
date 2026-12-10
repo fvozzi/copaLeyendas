@@ -69,6 +69,7 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
   expect(searchPanel.querySelector('h2')?.textContent).toBe('Encontrá una cancha');
   expect(searchPanel.querySelector('input[type="search"]')?.getAttribute('placeholder')).toBe('Nombre de cancha, club, localidad o provincia');
   expect(searchPanel.compareDocumentPosition(container.querySelector('.court-directory-stats')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(container.querySelector<HTMLAnchorElement>('.court-directory-source-note a')?.href).toBe('https://www.frontons.net/');
   const sortSelect = container.querySelector('.court-directory-result-tools select') as HTMLSelectElement;
   expect(sortSelect).not.toBeNull();
   expect(sortSelect.options).toHaveLength(7);
@@ -86,11 +87,12 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
 it('uses the institution as the main card title and the court name as secondary information', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
+  const frontonsCourt = { ...courts[0], sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/trinquet/1' };
   vi.mocked(getPublicCourtCatalog).mockResolvedValueOnce({
-    items: [{ ...courts[0], photos: [], hasPhotos: true, hasContact: true, searchText: 'cancha principal club parana' }],
+    items: [{ ...frontonsCourt, photos: [], hasPhotos: true, hasContact: true, searchText: 'cancha principal club parana' }],
     stats: { courts: 1, localities: 1, players: 20, byCountry: [{ country: 'Argentina', count: 1 }] },
   });
-  vi.mocked(getPublicCourtDetails).mockResolvedValueOnce([courts[0]]);
+  vi.mocked(getPublicCourtDetails).mockResolvedValueOnce([frontonsCourt]);
   const container = document.createElement('div'); document.body.append(container);
   const root = createRoot(container);
   await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtsDirectoryPage))));
@@ -98,6 +100,8 @@ it('uses the institution as the main card title and the court name as secondary 
   const card = container.querySelector('#cancha-1')!;
   expect(card.querySelector('h2')?.textContent).toBe('Club Paraná');
   expect(card.querySelector('.community-court-name')?.textContent).toContain('Cancha principal');
+  expect(card.querySelector<HTMLAnchorElement>('.community-court-source a[href="https://www.frontons.net"]')).not.toBeNull();
+  expect(card.querySelector<HTMLAnchorElement>('.community-court-source a[href="https://www.frontons.net/trinquet/1"]')).not.toBeNull();
   const stats = container.querySelector('.court-directory-stats')!;
   expect(stats.textContent).toContain('Argentina1');
   expect(stats.textContent).not.toContain('Con escuelita');

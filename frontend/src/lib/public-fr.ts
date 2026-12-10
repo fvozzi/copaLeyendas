@@ -437,4 +437,8 @@ export const publicFrenchMessages: Record<string, string> = {
   "Memoria viva del deporte": "Mémoire vivante du sport",
   "Cronicas, entrevistas y recuerdos para contar la historia de la paleta desde una mirada federal.": "Chroniques, entretiens et souvenirs pour raconter l’histoire de la pelote dans une perspective fédérale.",
   "La seccion Historias queda pensada para notas largas, archivo y relatos de clubes, localidades y protagonistas. Tambien puede alojar coberturas posteriores a cada edicion.": "La rubrique Histoires est conçue pour les articles longs, les archives et les récits de clubs, de localités et de protagonistes. Elle peut également accueillir les comptes rendus de chaque édition.",
+  "Fuente de datos internacionales:": "Source des données internationales :",
+  "las fichas identificadas como provenientes de Frontons.net utilizan información recopilada por su comunidad.": "les fiches identifiées comme provenant de Frontons.net utilisent des informations recueillies par sa communauté.",
+  "Fuente": "Source",
+  "Ver ficha original ↗": "Voir la fiche originale ↗",
 };

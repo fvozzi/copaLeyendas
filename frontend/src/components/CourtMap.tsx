@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { CommunityCourt } from '../types';
-import { communityCourtOrganizationLabels, communityCourtTypeLabels } from '../lib/court-directory';
+import { communityCourtOrganizationLabels, communityCourtTypeLabels, frontonsNetHomepage, isFrontonsNetCourt } from '../lib/court-directory';
 
 const southAmericaCenter: LatLngExpression = [-22, -59];
 const iconCache = new Map<string, L.DivIcon>();
@@ -44,6 +44,7 @@ export function CourtMapPopupContent({ court, onDetails }: { court: CommunityCou
     {court.address && <small>{court.address}</small>}
     <div className="court-map-popup-badges"><span>{court.currentlyInUse ? 'En uso' : 'Fuera de uso'}</span>{court.hasSchool && <span>Con escuelita</span>}</div>
     <span><strong>{court.totalPlayers}</strong> jugadores/as registrados</span>
+    {isFrontonsNetCourt(court) && <span className="court-map-popup-source">Fuente: <a href={frontonsNetHomepage} target="_blank" rel="noreferrer">Frontons.net ↗</a></span>}
     <a href={`#cancha-${court.id}`} onClick={(event) => { if (!onDetails) return; event.preventDefault(); onDetails(court); }}>Ver ficha completa</a>
   </article>;
 }

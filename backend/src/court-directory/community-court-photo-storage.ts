@@ -41,6 +41,39 @@ export function readCommunityCourtPhoto(storedName: string) {
   return readFile(join(resolveCommunityCourtPhotoDir(), storedName));
 }
 
+export async function readFrontonsNetCommunityCourtPhoto(storedName: string) {
+  const directory = resolveCommunityCourtPhotoDir();
+  const watermarkedPath = join(directory, `${storedName}.frontons-net.jpg`);
+  try { return await readFile(watermarkedPath); }
+  catch { /* La versión derivada se genera una sola vez. */ }
+  const watermarked = await watermarkFrontonsNetPhoto(await readFile(join(directory, storedName)));
+  await writeFile(watermarkedPath, watermarked, { flag: 'wx' }).catch(() => undefined);
+  return watermarked;
+}
+
+export async function watermarkFrontonsNetPhoto(buffer: Buffer) {
+  const metadata = await sharp(buffer).metadata();
+  const imageWidth = metadata.width ?? 1200;
+  const imageHeight = metadata.height ?? 800;
+  const markWidth = Math.min(imageWidth, Math.max(80, Math.min(460, Math.round(imageWidth * 0.32))));
+  const markHeight = Math.min(imageHeight, Math.max(24, Math.round(markWidth * 0.22)));
+  const fontSize = Math.max(10, Math.round(markHeight * 0.4));
+  const watermark = await sharp({
+    create: { width: markWidth, height: markHeight, channels: 4, background: { r: 8, g: 25, b: 23, alpha: 0.8 } },
+  }).composite([{
+    input: { text: { text: '<span foreground="white"><b>Frontons.net</b></span>', font: `Arial ${fontSize}`, rgba: true } },
+    gravity: 'center',
+  }]).png().toBuffer();
+  return sharp(buffer)
+    .composite([{ input: watermark, gravity: 'southeast' }])
+    .jpeg({ quality: 86 })
+    .toBuffer();
+}
+
 export async function removeCommunityCourtPhoto(storedName: string) {
-  await unlink(join(resolveCommunityCourtPhotoDir(), storedName)).catch(() => undefined);
+  const directory = resolveCommunityCourtPhotoDir();
+  await Promise.all([
+    unlink(join(directory, storedName)).catch(() => undefined),
+    unlink(join(directory, `${storedName}.frontons-net.jpg`)).catch(() => undefined),
+  ]);
 }

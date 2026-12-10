@@ -436,4 +436,8 @@ export const publicBasqueMessages: Record<string, string> = {
   "Ademas de la Copa Leyendas, la plataforma puede publicar torneos invitados, convocatorias y fechas previas o posteriores a noviembre para sostener la comunidad activa durante todo el ano.": "Copa Leyendasez gain, plataformak gonbidatutako txapelketak, deialdiak eta azaroaren aurreko edo ondorengo datak argitara ditzake komunitatea urte osoan aktibo mantentzeko.",
   "Cronicas, entrevistas y recuerdos para contar la historia de la paleta desde una mirada federal.": "Paletaren historia ikuspegi federaletik kontatzeko kronikak, elkarrizketak eta oroitzapenak.",
   "La seccion Historias queda pensada para notas largas, archivo y relatos de clubes, localidades y protagonistas. Tambien puede alojar coberturas posteriores a cada edicion.": "Istorioak atala artikulu luzeetarako, artxiborako eta klub, herri eta protagonisten kontakizunetarako pentsatuta dago. Edizio bakoitzaren ondorengo kronikak ere har ditzake.",
+  "Fuente de datos internacionales:": "Nazioarteko datuen iturria:",
+  "las fichas identificadas como provenientes de Frontons.net utilizan información recopilada por su comunidad.": "Frontons.net-etik datozen fitxek haren komunitateak bildutako informazioa erabiltzen dute.",
+  "Fuente": "Iturria",
+  "Ver ficha original ↗": "Jatorrizko fitxa ikusi ↗",
 };

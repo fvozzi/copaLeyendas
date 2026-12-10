@@ -16,6 +16,7 @@ const court: CommunityCourt = {
   trinquetShareMaterial: 'WOOD', trinquetShareMaterialOther: null, frontonWallOrientation: null, frontonTambur: null,
   frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -31, longitude: -60, locationConfirmed: true,
   lengthMeters: null, widthMeters: null, photos: [], totalPlayers: 20, createdAt: '', playerGroups: [],
+  sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/fronton/12',
 };
 
 it('shows useful court information and links to the full card', async () => {
@@ -29,6 +30,7 @@ it('shows useful court information and links to the full card', async () => {
   expect(container.textContent).toContain('Trinquete');
   expect(container.textContent).toContain('Con escuelita');
   expect(container.textContent).toContain('20 jugadores/as registrados');
+  expect(container.querySelector<HTMLAnchorElement>('.court-map-popup-source a')?.href).toBe('https://www.frontons.net/');
   const link = container.querySelector<HTMLAnchorElement>('a[href="#cancha-12"]')!;
   await act(async () => link.click());
   expect(onDetails).toHaveBeenCalledWith(court);
