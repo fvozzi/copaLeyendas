@@ -106,6 +106,7 @@
 .court-directory-search-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .court-directory-search-field button { position: absolute; right: 0.75rem; min-height: 38px; padding: 0.35rem 0.7rem; border-radius: 8px; background: rgba(23, 63, 57, 0.1); color: var(--forest); font-size: 0.72rem; font-weight: 800; }
 .court-directory-search-hint { grid-column: 2; margin: 0; color: rgba(255, 255, 255, 0.7); font-size: 0.72rem; font-weight: 700; }
+.court-directory-mobile-add { display: none; }
 
 .court-directory-source-note {
   display: flex;
@@ -1062,9 +1063,13 @@
   .court-directory-hero,
   .court-submission-heading,
   .court-form-card .section-heading { display: grid; align-items: start; }
-  .court-directory-hero h1,
+  .court-directory-hero { gap: 0; }
+  .court-directory-hero .eyebrow { margin: 0 0 0.2rem; font-size: 0.68rem; }
+  .court-directory-hero h1 { max-width: 12ch; font-size: clamp(2.1rem, 10vw, 2.75rem); line-height: 0.92; }
+  .court-directory-hero p:not(.eyebrow) { display: none; }
   .court-submission-heading h1 { font-size: clamp(2.5rem, 13vw, 3.8rem); }
-  .court-directory-hero .primary-button { width: 100%; }
+  .court-directory-desktop-add { display: none; }
+  .court-directory-mobile-add { display: flex; width: 100%; }
   .court-directory-search-panel { grid-template-columns: 1fr; gap: 0.85rem; padding: 1.1rem; border-radius: 12px; }
   .court-directory-search-copy h2 { font-size: 2rem; }
   .court-directory-search-field input { min-height: 60px; padding-right: 5.5rem; font-size: 16px; }

@@ -66,9 +66,11 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(container.querySelector('#court-directory-filters')).toBeNull();
   const searchPanel = container.querySelector('.court-directory-search-panel')!;
+  const mobileAdd = container.querySelector('.court-directory-mobile-add')!;
   expect(searchPanel.querySelector('h2')?.textContent).toBe('Encontrá una cancha');
   expect(searchPanel.querySelector('input[type="search"]')?.getAttribute('placeholder')).toBe('Nombre de cancha, club, localidad o provincia');
   expect(searchPanel.compareDocumentPosition(container.querySelector('.court-directory-stats')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(searchPanel.compareDocumentPosition(mobileAdd) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(container.querySelector<HTMLAnchorElement>('.court-directory-source-note a')?.href).toBe('https://www.frontons.net/');
   const sortSelect = container.querySelector('.court-directory-result-tools select') as HTMLSelectElement;
   expect(sortSelect).not.toBeNull();

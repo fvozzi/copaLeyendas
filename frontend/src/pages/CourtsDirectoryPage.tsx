@@ -126,7 +126,7 @@ export function CourtsDirectoryPage() {
   return <section className="content-band court-directory-page">
     <header className="court-directory-hero">
       <div><p className="eyebrow">Mapa comunitario</p><h1>Canchas de pelota paleta</h1><p>Encontrá dónde jugar, conocé su comunidad y ayudanos a construir el mapa más completo de canchas.</p></div>
-      <Link to="/canchas/nueva" className="primary-button">Dar de alta una cancha</Link>
+      <Link to="/canchas/nueva" className="primary-button court-directory-desktop-add">Dar de alta una cancha</Link>
     </header>
 
     <section className="court-directory-search-panel" aria-label="Buscar una cancha">
@@ -138,6 +138,8 @@ export function CourtsDirectoryPage() {
       </label>
       <span className="court-directory-search-hint">{search ? `${visible.length} ${visible.length === 1 ? 'cancha encontrada' : 'canchas encontradas'}` : 'Los resultados se actualizan mientras escribís.'}</span>
     </section>
+
+    <Link to="/canchas/nueva" className="primary-button court-directory-mobile-add">Dar de alta una cancha</Link>
 
     <aside className="court-directory-source-note">
       <span><strong>Fuente de datos internacionales:</strong> las fichas identificadas como provenientes de Frontons.net utilizan información recopilada por su comunidad.</span>
