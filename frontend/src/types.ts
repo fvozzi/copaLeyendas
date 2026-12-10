@@ -185,6 +185,8 @@ export interface AdminCommunityCourtDuplicatePage {
   pageSize: number;
   pages: number;
   countries: string[];
+  highConfidencePairs: number;
+  highConfidenceRemovals: number;
 }
 
 export type CommunityCourtImportAction = 'READY' | 'LOCATION_REQUIRED' | 'EXISTING' | 'REVIEW' | 'INVALID';

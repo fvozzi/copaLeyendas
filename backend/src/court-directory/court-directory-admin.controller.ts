@@ -4,7 +4,7 @@ import { memoryStorage } from 'multer';
 import { CurrentUser, type AuthenticatedUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UserRole } from '../auth/user.entity';
-import { MergeCommunityCourtDuplicateDto, UpdateCommunityCourtDto } from './court-directory.dto';
+import { MergeCommunityCourtDuplicateDto, MergeHighConfidenceCommunityCourtDuplicatesDto, UpdateCommunityCourtDto } from './court-directory.dto';
 import { CourtDirectoryImportService } from './court-directory-import.service';
 import { CourtDirectoryService } from './court-directory.service';
 
@@ -60,6 +60,12 @@ export class CourtDirectoryAdminController {
   mergeDuplicate(@CurrentUser() user: AuthenticatedUser, @Body() dto: MergeCommunityCourtDuplicateDto) {
     this.assertDirector(user);
     return this.directory.adminMergeDuplicate(dto.keepId, dto.removeId);
+  }
+
+  @Post('duplicates/merge-high-confidence')
+  mergeHighConfidenceDuplicates(@CurrentUser() user: AuthenticatedUser, @Body() dto: MergeHighConfidenceCommunityCourtDuplicatesDto) {
+    this.assertDirector(user);
+    return this.directory.adminMergeHighConfidenceDuplicates(dto.country);
   }
 
   @Get(':id')

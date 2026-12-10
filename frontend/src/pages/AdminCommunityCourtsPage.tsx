@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { AdminDataGrid } from '../components/AdminDataGrid';
-import { confirmAndPublishAdminCommunityCourt, confirmCommunityCourtImport, deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, mergeAdminCommunityCourtDuplicate, previewCommunityCourtImport, searchCommunityCourtLocation } from '../lib/api';
+import { confirmAndPublishAdminCommunityCourt, confirmCommunityCourtImport, deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, mergeAdminCommunityCourtDuplicate, mergeHighConfidenceAdminCommunityCourtDuplicates, previewCommunityCourtImport, searchCommunityCourtLocation } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { communityCourtOrganizationLabels, communityCourtTypeLabels, pelotaCountryGeocodingCode } from '../lib/court-directory';
 import type { AdminCommunityCourtDuplicatePage, AdminCommunityCourtDuplicateSummary, AdminCommunityCourtPage, AdminCommunityCourtSummary, CommunityCourtImportAction, CommunityCourtImportPreview, CommunityCourtImportPreviewRow } from '../types';
 
 const emptyPage: AdminCommunityCourtPage = { items: [], total: 0, page: 1, pageSize: 100, pages: 1, countries: [] };
-const emptyDuplicatePage: AdminCommunityCourtDuplicatePage = { items: [], total: 0, page: 1, pageSize: 25, pages: 1, countries: [] };
+const emptyDuplicatePage: AdminCommunityCourtDuplicatePage = { items: [], total: 0, page: 1, pageSize: 25, pages: 1, countries: [], highConfidencePairs: 0, highConfidenceRemovals: 0 };
 
 export function AdminCommunityCourtsPage() {
   const { user } = useAuth();
@@ -95,6 +95,20 @@ export function AdminCommunityCourtsPage() {
     finally { setMergingPair(null); }
   };
 
+  const mergeAllHighConfidence = async () => {
+    if (!duplicateData?.highConfidenceRemovals) return;
+    const scope = duplicateCountry ? ` de ${duplicateCountry}` : '';
+    const warning = `Se fusionarán todos los grupos de alta coincidencia${scope} y se eliminarán ${duplicateData.highConfidenceRemovals} fichas duplicadas.\n\nSe conservará automáticamente la ficha con más fotos y datos completos. Las fotos, grupos y referencias de las eliminadas se trasladarán a la principal. La operación se ejecuta en una única transacción.\n\nAntes de continuar conviene tener un backup reciente. ¿Continuar?`;
+    if (!window.confirm(warning)) return;
+    setError(null); setMergingPair('bulk');
+    try {
+      const result = await mergeHighConfidenceAdminCommunityCourtDuplicates(duplicateCountry || undefined);
+      setImportNotice(`Se fusionaron ${result.mergedGroups} grupos y se eliminaron ${result.removed} fichas duplicadas.`);
+      await Promise.all([loadDuplicates(1), load(page)]);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudieron fusionar las coincidencias altas.'); }
+    finally { setMergingPair(null); }
+  };
+
   const chooseImportFile = async (file: File | null) => {
     if (!file) return;
     setError(null); setImportNotice(null); setImportPreview(null); setCoordinateOverrides({}); setSelectedImportIds(new Set());
@@ -166,7 +180,7 @@ export function AdminCommunityCourtsPage() {
     {error && <div className="inline-state" role="alert">{error}</div>}
     {importNotice && <div className="inline-state-success" role="status">{importNotice}</div>}
     {duplicateData && <section className="data-card court-duplicate-card">
-      <div className="registrations-section-heading"><div><p className="eyebrow">Control de calidad</p><h2>Posibles duplicados</h2><p>Se comparan tipo, subtipo de Frontons.net, distancia, nombre y dirección. Nunca se unen automáticamente.</p></div><strong>{duplicateData.total} pares</strong></div>
+      <div className="registrations-section-heading"><div><p className="eyebrow">Control de calidad</p><h2>Posibles duplicados</h2><p>Se comparan tipo, subtipo de Frontons.net, distancia, nombre y dirección. Las coincidencias altas pueden fusionarse juntas.</p></div><div className="court-duplicate-bulk"><strong>{duplicateData.total} pares · {duplicateData.highConfidenceRemovals} duplicados de alta coincidencia</strong>{duplicateData.highConfidenceRemovals > 0 && <button type="button" className="primary-button" disabled={mergingPair !== null} onClick={() => void mergeAllHighConfidence()}>{mergingPair === 'bulk' ? 'Fusionando...' : `Fusionar y eliminar ${duplicateData.highConfidenceRemovals} ${duplicateData.highConfidenceRemovals === 1 ? 'duplicado' : 'duplicados'}`}</button>}</div></div>
       <div className="toolbar"><select aria-label="Filtrar duplicados por país" value={duplicateCountry} onChange={(event) => { const next = event.target.value; setDuplicateCountry(next); void loadDuplicates(1, next); }}><option value="">Todos los países</option>{duplicateData.countries.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
       {duplicateData.items.length === 0 ? <div className="inline-state">No hay posibles duplicados con este filtro.</div> : <div className="court-duplicate-list">{duplicateData.items.map((pair) => <article className="court-duplicate-pair" key={`${pair.left.id}|${pair.right.id}`}>
         <div className="court-duplicate-reason"><span className={`status-chip ${pair.confidence === 'HIGH' ? 'status-live' : 'status-draft'}`}>{pair.confidence === 'HIGH' ? 'Alta coincidencia' : 'Revisar'}</span><strong>{pair.distanceMeters} m</strong><span>{pair.reasons.join(' ')}</span></div>

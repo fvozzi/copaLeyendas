@@ -2,12 +2,12 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
-import { deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, mergeAdminCommunityCourtDuplicate } from '../lib/api';
+import { deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, mergeAdminCommunityCourtDuplicate, mergeHighConfidenceAdminCommunityCourtDuplicates } from '../lib/api';
 import type { AdminCommunityCourtDuplicatePage, AdminCommunityCourtPage, AdminCommunityCourtSummary } from '../types';
 import { AdminCommunityCourtsPage, filterAdminCommunityCourts, offsetCoordinates } from './AdminCommunityCourtsPage';
 
 vi.mock('../lib/api', () => ({
-  getAdminCommunityCourts: vi.fn(), getAdminCommunityCourtDuplicates: vi.fn(), mergeAdminCommunityCourtDuplicate: vi.fn(), deleteAdminCommunityCourt: vi.fn(), confirmAndPublishAdminCommunityCourt: vi.fn(), previewCommunityCourtImport: vi.fn(), confirmCommunityCourtImport: vi.fn(), searchCommunityCourtLocation: vi.fn(),
+  getAdminCommunityCourts: vi.fn(), getAdminCommunityCourtDuplicates: vi.fn(), mergeAdminCommunityCourtDuplicate: vi.fn(), mergeHighConfidenceAdminCommunityCourtDuplicates: vi.fn(), deleteAdminCommunityCourt: vi.fn(), confirmAndPublishAdminCommunityCourt: vi.fn(), previewCommunityCourtImport: vi.fn(), confirmCommunityCourtImport: vi.fn(), searchCommunityCourtLocation: vi.fn(),
 }));
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { role: 'DIRECTOR' } }) }));
 
@@ -84,7 +84,7 @@ it('reviews a duplicate pair and explicitly chooses which record to keep', async
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.mocked(getAdminCommunityCourts).mockResolvedValue(page([]));
   const duplicatePage: AdminCommunityCourtDuplicatePage = {
-    total: 1, page: 1, pageSize: 25, pages: 1, countries: ['Francia'],
+    total: 1, page: 1, pageSize: 25, pages: 1, countries: ['Francia'], highConfidencePairs: 1, highConfidenceRemovals: 1,
     items: [{
       confidence: 'HIGH', distanceMeters: 14, reasons: ['Coincide el subtipo trinquete.'],
       left: { id: 1375, name: "Trinquete de Villenave-d'Ornon", institutionName: "Trinquete de Villenave-d'Ornon", country: 'Francia', province: 'Sin informar', locality: "Villenave-d'Ornon", address: "33140 Villenave-d'Ornon", latitude: 44.788256, longitude: -0.567805, courtType: 'TRINQUET', sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/trinquete/1375', sourceSubtype: 'trinquete', photoCount: 1, active: true },
@@ -104,6 +104,28 @@ it('reviews a duplicate pair and explicitly chooses which record to keep', async
 
   expect(mergeAdminCommunityCourtDuplicate).toHaveBeenCalledWith(1375, 1376);
   expect(container.textContent).toContain('Se fusionó la ficha #1376 dentro de la #1375');
+});
+
+it('merges every high-confidence duplicate with one confirmed action', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.mocked(getAdminCommunityCourts).mockResolvedValue(page([]));
+  const court = (id: number) => ({ id, name: 'Frontón de Leganés', institutionName: 'Frontón de Leganés', country: 'España', province: 'Madrid', locality: 'Leganés', address: '28914 Leganés', latitude: 40.3197, longitude: -3.7729, courtType: 'FRONTON' as const, sourceName: 'Frontons.net', sourceUrl: `https://frontons.net/fronton-pared-izquierda/${id}`, sourceSubtype: 'frontón de pared izquierda', photoCount: 0, active: true });
+  const duplicates: AdminCommunityCourtDuplicatePage = {
+    total: 1, page: 1, pageSize: 25, pages: 1, countries: ['España'], highConfidencePairs: 1, highConfidenceRemovals: 1,
+    items: [{ left: court(3301), right: court(3314), distanceMeters: 8, confidence: 'HIGH', reasons: ['Coincide la dirección.'] }],
+  };
+  vi.mocked(getAdminCommunityCourtDuplicates).mockResolvedValueOnce(duplicates).mockResolvedValueOnce({ ...duplicates, total: 0, highConfidencePairs: 0, highConfidenceRemovals: 0, items: [] });
+  vi.mocked(mergeHighConfidenceAdminCommunityCourtDuplicates).mockResolvedValue({ mergedGroups: 1, removed: 1, keptIds: [3301] });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(AdminCommunityCourtsPage))));
+
+  await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Revisar duplicados')!.click());
+  await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Fusionar y eliminar 1 duplicado')!.click());
+
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('única transacción'));
+  expect(mergeHighConfidenceAdminCommunityCourtDuplicates).toHaveBeenCalledWith(undefined);
+  expect(container.textContent).toContain('Se fusionaron 1 grupos y se eliminaron 1 fichas duplicadas');
 });
 
 it('matches names and locations without requiring accents', () => {

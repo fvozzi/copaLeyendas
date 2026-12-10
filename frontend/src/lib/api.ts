@@ -70,6 +70,9 @@ export function getAdminCommunityCourtDuplicates(params: { page?: number; pageSi
 export function mergeAdminCommunityCourtDuplicate(keepId: number, removeId: number) {
   return request<{ kept: AdminCommunityCourt; removedId: number }>('/court-directory/duplicates/merge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keepId, removeId }) }, true);
 }
+export function mergeHighConfidenceAdminCommunityCourtDuplicates(country?: string) {
+  return request<{ mergedGroups: number; removed: number; keptIds: number[] }>('/court-directory/duplicates/merge-high-confidence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ country: country || undefined }) }, true);
+}
 export function getAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}`, {}, true); }
 export function confirmAndPublishAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}/confirm-and-publish`, { method: 'PATCH' }, true); }
 export function previewCommunityCourtImport(file: File, coordinateOverrides: Record<string, { latitude: number; longitude: number; locationConfirmed: boolean }> = {}) {

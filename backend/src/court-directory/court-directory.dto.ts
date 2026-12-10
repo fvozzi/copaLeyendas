@@ -56,6 +56,10 @@ export class MergeCommunityCourtDuplicateDto {
   @IsInt() @Min(1) removeId: number;
 }
 
+export class MergeHighConfidenceCommunityCourtDuplicatesDto {
+  @IsOptional() @IsString() @MaxLength(80) country?: string;
+}
+
 function formBoolean({ value, obj, key }: TransformFnParams) {
   const rawValue = obj && typeof obj === 'object' && key in obj
     ? (obj as Record<string, unknown>)[key]

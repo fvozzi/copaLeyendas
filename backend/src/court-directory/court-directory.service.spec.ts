@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommunityCourtPlayerGroup, CommunityPlayerGender } from './community-court-player-group.entity';
-import { CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonTambur, TrinquetShareMaterial } from './community-court.entity';
-import { CourtDirectoryService, findCommunityCourtDuplicatePairs, normalizeContactWebsite, normalizeInstagramProfile } from './court-directory.service';
+import { CommunityCourt, CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonTambur, TrinquetShareMaterial } from './community-court.entity';
+import { buildDuplicateClusters, CourtDirectoryService, findCommunityCourtDuplicatePairs, normalizeContactWebsite, normalizeInstagramProfile } from './court-directory.service';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -94,6 +94,13 @@ describe('community court directory', () => {
     expect(findCommunityCourtDuplicatePairs(candidates)).toEqual([]);
   });
 
+  it('groups overlapping high-confidence pairs so every duplicate is removed only once', () => {
+    const records = [1, 2, 3].map((id) => court({ id, sourceName: 'Frontons.net', sourceUrl: `https://frontons.net/trinquete/${id}` }));
+    const pair = (left: number, right: number) => ({ left: records[left - 1], right: records[right - 1], distanceMeters: 8, confidence: 'HIGH' as const, reasons: [] });
+
+    expect(buildDuplicateClusters([pair(1, 2), pair(2, 3), pair(1, 3)])).toEqual([[1, 2, 3]]);
+  });
+
   it('geocodes through the identified backend request and caches repeated searches', async () => {
     const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response(JSON.stringify([{ lat: '-36.77698', lon: '-59.85854', display_name: 'Azul, Buenos Aires, Argentina' }]), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
@@ -162,6 +169,22 @@ describe('community court directory', () => {
       sourceAliases: expect.arrayContaining(['https://frontons.net/trinquete/1376', 'https://example.test/old-source']),
     }));
     expect(manager.delete).toHaveBeenCalledWith(expect.anything(), { id: 2 });
+  });
+
+  it('merges all high-confidence groups in one transaction and keeps the richest record', async () => {
+    const candidates = [
+      court({ id: 1, country: 'Francia', latitude: 44.78825, longitude: -0.5678, sourceUrl: 'https://frontons.net/trinquete/1', photos: [], playerGroups: [] }),
+      court({ id: 2, country: 'Francia', latitude: 44.78830, longitude: -0.5678, sourceUrl: 'https://frontons.net/trinquete/2', photos: [{ id: 20, courtId: 2, storedName: 'best.webp', originalName: 'best.jpg', mimeType: 'image/jpeg', sortOrder: 0 }], playerGroups: [] }),
+      court({ id: 3, country: 'Francia', latitude: 44.78835, longitude: -0.5678, sourceUrl: 'https://frontons.net/trinquete/3', photos: [], playerGroups: [] }),
+    ];
+    const manager = { update: vi.fn(), delete: vi.fn(), transaction: vi.fn(async (work: (transaction: unknown) => unknown) => work(manager)) };
+    const repository = { find: vi.fn().mockResolvedValueOnce(candidates).mockResolvedValueOnce(candidates), manager };
+    const service = new CourtDirectoryService(repository as never, {} as never);
+
+    await expect(service.adminMergeHighConfidenceDuplicates('Francia')).resolves.toEqual({ mergedGroups: 1, removed: 2, keptIds: [2] });
+    expect(manager.transaction).toHaveBeenCalledTimes(1);
+    expect(manager.delete).toHaveBeenCalledWith(CommunityCourt, { id: 1 });
+    expect(manager.delete).toHaveBeenCalledWith(CommunityCourt, { id: 3 });
   });
 
   it('confirms the current location and publishes a hidden imported court', async () => {

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { CommunityCourtPlayerGroup } from './community-court-player-group.entity';
 import { CommunityCourtPhoto } from './community-court-photo.entity';
 import { readCommunityCourtPhoto, removeCommunityCourtPhoto, storeCommunityCourtCrest, storeCommunityCourtPhoto } from './community-court-photo-storage';
@@ -126,6 +126,8 @@ export class CourtDirectoryService {
     const countries = [...new Set(courts.map((court) => court.country).filter(Boolean))].sort((left, right) => left.localeCompare(right, 'es'));
     const country = filters.country?.trim();
     const candidates = findCommunityCourtDuplicatePairs(country ? courts.filter((court) => court.country === country) : courts);
+    const highConfidencePairs = candidates.filter((pair) => pair.confidence === 'HIGH');
+    const highConfidenceClusters = buildDuplicateClusters(highConfidencePairs);
     const pageItems = candidates.slice((page - 1) * pageSize, page * pageSize);
     const candidateIds = [...new Set(pageItems.flatMap((pair) => [pair.left.id, pair.right.id]))];
     const photoCounts = new Map<number, number>();
@@ -149,6 +151,8 @@ export class CourtDirectoryService {
       pageSize,
       pages: Math.max(1, Math.ceil(candidates.length / pageSize)),
       countries,
+      highConfidencePairs: highConfidencePairs.length,
+      highConfidenceRemovals: highConfidenceClusters.reduce((total, cluster) => total + cluster.length - 1, 0),
     };
   }
 
@@ -163,29 +167,51 @@ export class CourtDirectoryService {
       throw new BadRequestException('Las fichas ya no cumplen los criterios seguros de posible duplicado.');
     }
 
-    const discardedCrest = keep.crestStoredName && remove.crestStoredName ? remove.crestStoredName : null;
+    let discardedCrest: string | null = null;
     await this.courts.manager.transaction(async (manager) => {
-      const changes = mergeMissingCourtData(keep, remove);
-      changes.active = keep.active || remove.active;
-      changes.locationConfirmed = keep.locationConfirmed || remove.locationConfirmed;
-      const aliases = new Set([...(keep.sourceAliases ?? []), ...(remove.sourceAliases ?? [])]);
-      if (keep.sourceUrl && remove.sourceUrl && normalizeSourceUrl(keep.sourceUrl) !== normalizeSourceUrl(remove.sourceUrl)) aliases.add(remove.sourceUrl);
-      if (!keep.sourceUrl && remove.sourceUrl) changes.sourceUrl = remove.sourceUrl;
-      const primarySourceUrl = changes.sourceUrl ?? keep.sourceUrl;
-      changes.sourceAliases = [...aliases].filter((alias) => !primarySourceUrl || normalizeSourceUrl(alias) !== normalizeSourceUrl(primarySourceUrl));
-      if (!keep.crestStoredName && remove.crestStoredName) {
-        changes.crestStoredName = remove.crestStoredName;
-        changes.crestOriginalName = remove.crestOriginalName;
-        changes.crestMimeType = remove.crestMimeType;
-      }
-
-      await transferDuplicatePhotos(manager, keep, remove);
-      await mergeDuplicatePlayerGroups(manager, keep, remove);
-      await manager.update(CommunityCourt, { id: keepId }, changes);
-      await manager.delete(CommunityCourt, { id: removeId });
+      discardedCrest = await mergeDuplicateEntities(manager, keep, remove);
     });
     if (discardedCrest) await removeCommunityCourtPhoto(discardedCrest);
     return { kept: await this.adminGet(keepId), removedId: removeId };
+  }
+
+  async adminMergeHighConfidenceDuplicates(country?: string) {
+    const selectedCountry = country?.trim();
+    const records = await this.courts.find({
+      select: {
+        id: true, name: true, institutionName: true, country: true, province: true, locality: true, address: true,
+        latitude: true, longitude: true, courtType: true, sourceName: true, sourceUrl: true, active: true,
+      },
+    });
+    const filtered = selectedCountry ? records.filter((court) => court.country === selectedCountry) : records;
+    const highConfidencePairs = findCommunityCourtDuplicatePairs(filtered).filter((pair) => pair.confidence === 'HIGH');
+    const clusters = buildDuplicateClusters(highConfidencePairs);
+    if (!clusters.length) return { mergedGroups: 0, removed: 0, keptIds: [] as number[] };
+
+    const candidateIds = [...new Set(clusters.flat())];
+    const courts = await this.courts.find({ where: { id: In(candidateIds) }, relations: { photos: true, playerGroups: true } });
+    const courtsById = new Map(courts.map((court) => [court.id, court]));
+    const plans = clusters.flatMap((cluster) => {
+      const members = cluster.map((id) => courtsById.get(id)).filter((court): court is CommunityCourt => Boolean(court));
+      if (members.length < 2) return [];
+      const keep = chooseBulkDuplicateKeeper(members);
+      return [{ keep, remove: members.filter((court) => court.id !== keep.id) }];
+    });
+    const discardedCrests: string[] = [];
+    await this.courts.manager.transaction(async (manager) => {
+      for (const plan of plans) {
+        for (const remove of plan.remove) {
+          const discardedCrest = await mergeDuplicateEntities(manager, plan.keep, remove);
+          if (discardedCrest) discardedCrests.push(discardedCrest);
+        }
+      }
+    });
+    await Promise.all(discardedCrests.map(removeCommunityCourtPhoto));
+    return {
+      mergedGroups: plans.length,
+      removed: plans.reduce((total, plan) => total + plan.remove.length, 0),
+      keptIds: plans.map((plan) => plan.keep.id),
+    };
   }
 
   async adminGet(id: number) {
@@ -418,6 +444,37 @@ export function findCommunityCourtDuplicatePairs(courts: DuplicateCourtRecord[])
   ));
 }
 
+export function buildDuplicateClusters(pairs: CommunityCourtDuplicatePair[]) {
+  const parents = new Map<number, number>();
+  const recordsById = new Map<number, DuplicateCourtRecord>();
+  const find = (id: number): number => {
+    const parent = parents.get(id) ?? id;
+    if (parent === id) { parents.set(id, id); return id; }
+    const root = find(parent);
+    parents.set(id, root);
+    return root;
+  };
+  const union = (left: number, right: number) => {
+    const leftRoot = find(left);
+    const rightRoot = find(right);
+    if (leftRoot !== rightRoot) parents.set(Math.max(leftRoot, rightRoot), Math.min(leftRoot, rightRoot));
+  };
+  for (const pair of pairs) {
+    recordsById.set(pair.left.id, pair.left);
+    recordsById.set(pair.right.id, pair.right);
+    union(pair.left.id, pair.right.id);
+  }
+  const clusters = new Map<number, number[]>();
+  for (const id of parents.keys()) {
+    const root = find(id);
+    clusters.set(root, [...(clusters.get(root) ?? []), id]);
+  }
+  return [...clusters.values()]
+    .map((cluster) => cluster.sort((left, right) => left - right))
+    .filter((cluster) => new Set(cluster.map((id) => sourceCourtSubtype(recordsById.get(id)?.sourceUrl ?? null)).filter(Boolean)).size <= 1)
+    .sort((left, right) => left[0] - right[0]);
+}
+
 function duplicateMatch(left: DuplicateCourtRecord, right: DuplicateCourtRecord) {
   if (normalize(left.country) !== normalize(right.country) || left.courtType !== right.courtType) return null;
   const leftSubtype = sourceCourtSubtype(left.sourceUrl);
@@ -468,6 +525,48 @@ function haversineMeters(left: Pick<CommunityCourt, 'latitude' | 'longitude'>, r
   return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function chooseBulkDuplicateKeeper(courts: CommunityCourt[]) {
+  return [...courts].sort((left, right) => duplicateKeeperScore(right) - duplicateKeeperScore(left) || left.id - right.id)[0];
+}
+
+function duplicateKeeperScore(court: CommunityCourt) {
+  const usefulFields: Array<keyof CommunityCourt> = [
+    'address', 'history', 'inaugurationDate', 'contactName', 'contactPhone', 'contactEmail', 'contactUrl', 'contactInstagram',
+    'trinquetShareMaterial', 'frontonWallOrientation', 'frontonTambur', 'frontonBackType', 'frontisFinish', 'courtColor', 'lengthMeters', 'widthMeters',
+  ];
+  const record = court as unknown as Record<string, unknown>;
+  const completeness = usefulFields.filter((field) => record[field] !== null && record[field] !== '' && record[field] !== undefined).length;
+  return (court.photos?.length ?? 0) * 100_000
+    + (court.crestStoredName ? 10_000 : 0)
+    + completeness * 100
+    + (court.locationConfirmed ? 10 : 0)
+    + (court.active ? 1 : 0);
+}
+
+async function mergeDuplicateEntities(manager: EntityManager, keep: CommunityCourt, remove: CommunityCourt) {
+  const discardedCrest = keep.crestStoredName && remove.crestStoredName ? remove.crestStoredName : null;
+  const changes = mergeMissingCourtData(keep, remove);
+  changes.active = keep.active || remove.active;
+  changes.locationConfirmed = keep.locationConfirmed || remove.locationConfirmed;
+  const aliases = new Set([...(keep.sourceAliases ?? []), ...(remove.sourceAliases ?? [])]);
+  if (keep.sourceUrl && remove.sourceUrl && normalizeSourceUrl(keep.sourceUrl) !== normalizeSourceUrl(remove.sourceUrl)) aliases.add(remove.sourceUrl);
+  if (!keep.sourceUrl && remove.sourceUrl) changes.sourceUrl = remove.sourceUrl;
+  const primarySourceUrl = changes.sourceUrl ?? keep.sourceUrl;
+  changes.sourceAliases = [...aliases].filter((alias) => !primarySourceUrl || normalizeSourceUrl(alias) !== normalizeSourceUrl(primarySourceUrl));
+  if (!keep.crestStoredName && remove.crestStoredName) {
+    changes.crestStoredName = remove.crestStoredName;
+    changes.crestOriginalName = remove.crestOriginalName;
+    changes.crestMimeType = remove.crestMimeType;
+  }
+
+  await transferDuplicatePhotos(manager, keep, remove);
+  await mergeDuplicatePlayerGroups(manager, keep, remove);
+  await manager.update(CommunityCourt, { id: keep.id }, changes);
+  await manager.delete(CommunityCourt, { id: remove.id });
+  Object.assign(keep, changes);
+  return discardedCrest;
+}
+
 function mergeMissingCourtData(keep: CommunityCourt, remove: CommunityCourt): Partial<CommunityCourt> {
   const changes: Partial<CommunityCourt> = {};
   const fields: Array<keyof CommunityCourt> = [
@@ -486,6 +585,9 @@ async function transferDuplicatePhotos(manager: EntityManager, keep: CommunityCo
   const start = (keep.photos ?? []).reduce((maximum, photo) => Math.max(maximum, photo.sortOrder + 1), 0);
   for (const [index, photo] of (remove.photos ?? []).entries()) {
     await manager.update(CommunityCourtPhoto, { id: photo.id }, { courtId: keep.id, sortOrder: start + index });
+    photo.courtId = keep.id;
+    photo.sortOrder = start + index;
+    keep.photos = [...(keep.photos ?? []), photo];
   }
 }
 
@@ -493,10 +595,15 @@ async function mergeDuplicatePlayerGroups(manager: EntityManager, keep: Communit
   for (const group of remove.playerGroups ?? []) {
     const existing = (keep.playerGroups ?? []).find((candidate) => candidate.gender === group.gender && candidate.minAge === group.minAge && candidate.maxAge === group.maxAge);
     if (existing) {
-      if (group.playerCount > existing.playerCount) await manager.update(CommunityCourtPlayerGroup, { id: existing.id }, { playerCount: group.playerCount });
+      if (group.playerCount > existing.playerCount) {
+        await manager.update(CommunityCourtPlayerGroup, { id: existing.id }, { playerCount: group.playerCount });
+        existing.playerCount = group.playerCount;
+      }
       await manager.delete(CommunityCourtPlayerGroup, { id: group.id });
     } else {
       await manager.update(CommunityCourtPlayerGroup, { id: group.id }, { courtId: keep.id });
+      group.courtId = keep.id;
+      keep.playerGroups = [...(keep.playerGroups ?? []), group];
     }
   }
 }
