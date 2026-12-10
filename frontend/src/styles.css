@@ -55,6 +55,58 @@
   color: var(--ink-soft);
 }
 
+.court-directory-search-panel {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.7fr) minmax(320px, 1.3fr);
+  gap: 0.8rem 1.5rem;
+  align-items: center;
+  padding: 1.35rem 1.5rem;
+  border: 2px solid var(--forest);
+  border-radius: 16px;
+  background: linear-gradient(120deg, #0d302c 0%, var(--forest) 72%, #24584f 100%);
+  box-shadow: 0 18px 45px rgba(12, 37, 34, 0.2);
+  color: var(--white);
+}
+
+.court-directory-search-copy { display: grid; gap: 0.2rem; }
+.court-directory-search-copy .eyebrow { margin: 0; color: #f2ae98; }
+.court-directory-search-copy h2 { margin: 0; color: var(--white); font-family: 'Newsreader', serif; font-size: clamp(1.8rem, 3vw, 2.6rem); line-height: 1; }
+.court-directory-search-copy p:not(.eyebrow) { margin: 0.25rem 0 0; color: rgba(255, 255, 255, 0.75); font-size: 0.82rem; }
+
+.court-directory-search-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.court-directory-search-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 64px;
+  padding: 0.9rem 6rem 0.9rem 3.5rem;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  outline: 0;
+  background: var(--white);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.court-directory-search-field input:focus {
+  border-color: #f2ae98;
+  box-shadow: 0 0 0 4px rgba(242, 174, 152, 0.24), 0 8px 22px rgba(0, 0, 0, 0.18);
+}
+
+.court-directory-search-field input::placeholder { color: #6c787a; font-weight: 500; }
+.court-directory-search-icon { position: absolute; z-index: 1; left: 1.1rem; display: grid; width: 24px; height: 24px; place-items: center; margin: 0; color: var(--forest); pointer-events: none; }
+.court-directory-search-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.court-directory-search-field button { position: absolute; right: 0.75rem; min-height: 38px; padding: 0.35rem 0.7rem; border-radius: 8px; background: rgba(23, 63, 57, 0.1); color: var(--forest); font-size: 0.72rem; font-weight: 800; }
+.court-directory-search-hint { grid-column: 2; margin: 0; color: rgba(255, 255, 255, 0.7); font-size: 0.72rem; font-weight: 700; }
+
 .court-directory-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -146,12 +198,10 @@
   background: rgba(255, 255, 255, 0.82);
 }
 
-.court-directory-filter-primary {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto;
-  gap: 0.8rem;
-  align-items: end;
-}
+.court-directory-filter-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.court-directory-filter-heading > div { display: grid; gap: 0.15rem; }
+.court-directory-filter-heading strong { color: var(--forest); font-size: 0.85rem; }
+.court-directory-filter-heading > div span { color: var(--ink-soft); font-size: 0.72rem; }
 
 .court-directory-filters {
   display: grid;
@@ -166,7 +216,6 @@
 }
 
 .court-directory-filters label,
-.court-directory-filter-primary label,
 .court-submission-form label {
   display: grid;
   min-width: 0;
@@ -184,7 +233,6 @@
 
 .court-directory-filters input,
 .court-directory-filters select,
-.court-directory-filter-primary input,
 .court-submission-form input,
 .court-submission-form select,
 .court-submission-form textarea {
@@ -972,6 +1020,10 @@
   .court-directory-hero h1,
   .court-submission-heading h1 { font-size: clamp(2.5rem, 13vw, 3.8rem); }
   .court-directory-hero .primary-button { width: 100%; }
+  .court-directory-search-panel { grid-template-columns: 1fr; gap: 0.85rem; padding: 1.1rem; border-radius: 12px; }
+  .court-directory-search-copy h2 { font-size: 2rem; }
+  .court-directory-search-field input { min-height: 60px; padding-right: 5.5rem; font-size: 16px; }
+  .court-directory-search-hint { grid-column: 1; }
   .court-directory-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
   .court-directory-stat-courts { grid-column: 1 / -1; grid-template-columns: 1fr; gap: 0.7rem; }
   .court-directory-stats > article,
@@ -1002,9 +1054,7 @@
   .court-directory-filter-panel {
     overflow: hidden;
   }
-  .court-directory-filter-primary {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
+  .court-directory-filter-heading { align-items: center; }
   .court-directory-filter-toggle {
     display: flex;
     width: auto;

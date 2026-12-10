@@ -65,7 +65,10 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
   const toggle = container.querySelector('.court-directory-filter-toggle') as HTMLButtonElement;
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(container.querySelector('#court-directory-filters')).toBeNull();
-  expect(container.querySelector('.court-directory-filter-primary input[type="search"]')).not.toBeNull();
+  const searchPanel = container.querySelector('.court-directory-search-panel')!;
+  expect(searchPanel.querySelector('h2')?.textContent).toBe('Encontrá una cancha');
+  expect(searchPanel.querySelector('input[type="search"]')?.getAttribute('placeholder')).toBe('Nombre de cancha, club, localidad o provincia');
+  expect(searchPanel.compareDocumentPosition(container.querySelector('.court-directory-stats')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const sortSelect = container.querySelector('.court-directory-result-tools select') as HTMLSelectElement;
   expect(sortSelect).not.toBeNull();
   expect(sortSelect.options).toHaveLength(7);

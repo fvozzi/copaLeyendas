@@ -76,7 +76,7 @@ export function CourtsDirectoryPage() {
   }, [pageCatalogCourts, courtDetails, mobileView]);
 
   const totalPlayers = visible.reduce((total, court) => total + court.totalPlayers, 0);
-  const activeFilterCount = [search, country, courtType, gender, age, currentlyInUse, hasSchool, hasPhotos, hasContact].filter(Boolean).length;
+  const activeFilterCount = [country, courtType, gender, age, currentlyInUse, hasSchool, hasPhotos, hasContact].filter(Boolean).length;
   const selectCourt = (court: CommunityCourt) => {
     setSelectedCourtId(court.id); setMobileView('map');
     window.setTimeout(() => document.getElementById('court-directory-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
@@ -129,6 +129,16 @@ export function CourtsDirectoryPage() {
       <Link to="/canchas/nueva" className="primary-button">Dar de alta una cancha</Link>
     </header>
 
+    <section className="court-directory-search-panel" aria-label="Buscar una cancha">
+      <div className="court-directory-search-copy"><p className="eyebrow">Buscador de canchas</p><h2>Encontrá una cancha</h2><p>Buscá por nombre, club, localidad o provincia.</p></div>
+      <label className="court-directory-search-field">
+        <span className="court-directory-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg></span>
+        <input type="search" aria-label="Buscar una cancha" placeholder="Nombre de cancha, club, localidad o provincia" value={search} onChange={(event) => setSearch(event.target.value)} />
+        {search && <button type="button" onClick={() => setSearch('')} aria-label="Limpiar búsqueda">Limpiar</button>}
+      </label>
+      <span className="court-directory-search-hint">{search ? `${visible.length} ${visible.length === 1 ? 'cancha encontrada' : 'canchas encontradas'}` : 'Los resultados se actualizan mientras escribís.'}</span>
+    </section>
+
     <section className="court-directory-stats" aria-label="Indicadores del directorio">
       <article className="court-directory-stat-courts">
         <div className="court-directory-stat-total"><strong>{stats.courts}</strong><span>Canchas</span></div>
@@ -143,8 +153,8 @@ export function CourtsDirectoryPage() {
     </section>
 
     <div className={`court-directory-filter-panel${filtersOpen ? ' is-open' : ''}`}>
-      <div className="court-directory-filter-primary">
-        <label>Buscar<input type="search" placeholder="Cancha, localidad o provincia" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+      <div className="court-directory-filter-heading">
+        <div><strong>Más formas de explorar</strong><span>Combiná ubicación, tipo y características.</span></div>
         <button type="button" className="court-directory-filter-toggle" aria-expanded={filtersOpen} aria-controls="court-directory-filters" onClick={() => setFiltersOpen((current) => !current)}>
           <span>Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span><span className="filter-toggle-icon" aria-hidden="true">⌄</span>
         </button>
