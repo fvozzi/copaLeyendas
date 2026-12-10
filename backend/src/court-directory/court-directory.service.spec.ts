@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommunityCourtPlayerGroup, CommunityPlayerGender } from './community-court-player-group.entity';
 import { CommunityCourtColor, CommunityCourtOrganizationType, CommunityCourtType, CommunityFrontisFinish, FrontonTambur, TrinquetShareMaterial } from './community-court.entity';
-import { CourtDirectoryService, normalizeContactWebsite, normalizeInstagramProfile } from './court-directory.service';
+import { CourtDirectoryService, findCommunityCourtDuplicatePairs, normalizeContactWebsite, normalizeInstagramProfile } from './court-directory.service';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -11,6 +11,7 @@ const court = (overrides = {}) => ({
   courtType: CommunityCourtType.TRINQUET, trinquetShareMaterial: TrinquetShareMaterial.WOOD, trinquetShareMaterialOther: null,
   frontisFinish: CommunityFrontisFinish.TRADITIONAL, courtColor: CommunityCourtColor.WHITE, history: 'Fundada por la comunidad local.', inaugurationDate: '1950-05-10',
   contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com',
+  sourceName: null, sourceUrl: null, sourceAliases: [],
   crestStoredName: null, crestOriginalName: null, crestMimeType: null,
   hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, photos: [],
   frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null,
@@ -73,6 +74,26 @@ describe('community court directory', () => {
     expect(listQuery.take).toHaveBeenCalledWith(100);
   });
 
+  it('finds nearby duplicates with the same Frontons.net subtype', () => {
+    const candidates = [
+      court({ id: 1375, name: "Trinquete de Villenave-d'Ornon", institutionName: "Trinquete de Villenave-d'Ornon", country: 'Francia', province: 'Sin informar', locality: "Villenave-d'Ornon", address: "33140 Villenave-d'Ornon", latitude: 44.788256, longitude: -0.567805, sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/trinquete/1375' }),
+      court({ id: 1376, name: "Trinquete de Villenave-d'Ornon", institutionName: "Trinquete de Villenave-d'Ornon", country: 'Francia', province: 'Sin informar', locality: "Villenave-d'Ornon", address: "33140 Villenave-d'Ornon", latitude: 44.788383, longitude: -0.567797, sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/trinquete/1376' }),
+    ];
+
+    expect(findCommunityCourtDuplicatePairs(candidates)).toMatchObject([{
+      left: { id: 1375 }, right: { id: 1376 }, confidence: 'HIGH', reasons: expect.arrayContaining([expect.stringContaining('trinquete')]),
+    }]);
+  });
+
+  it('does not mix nearby Frontons.net facilities with different subtypes', () => {
+    const candidates = [
+      court({ id: 251, name: 'Frontón de Villefranque', institutionName: 'Frontón de Villefranque', country: 'Francia', locality: 'Villefranque', latitude: 43.436374, longitude: -1.452907, courtType: CommunityCourtType.FRONTON, sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/fronton-plaza-libre/251' }),
+      court({ id: 1424, name: 'Frontón de Villefranque', institutionName: 'Frontón de Villefranque', country: 'Francia', locality: 'Villefranque', latitude: 43.437235, longitude: -1.453063, courtType: CommunityCourtType.FRONTON, sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/fronton-pared-izquierda/1424' }),
+    ];
+
+    expect(findCommunityCourtDuplicatePairs(candidates)).toEqual([]);
+  });
+
   it('geocodes through the identified backend request and caches repeated searches', async () => {
     const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response(JSON.stringify([{ lat: '-36.77698', lon: '-59.85854', display_name: 'Azul, Buenos Aires, Argentina' }]), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
@@ -112,6 +133,35 @@ describe('community court directory', () => {
     await expect(service.adminDelete(1)).resolves.toEqual({ id: 1 });
     expect(repository.findOne).toHaveBeenCalledWith({ where: { id: 1 }, relations: { photos: true } });
     expect(repository.delete).toHaveBeenCalledWith(1);
+  });
+
+  it('merges a reviewed duplicate transactionally and preserves photos and source references', async () => {
+    const kept = court({
+      id: 1, address: null, sourceUrl: 'https://frontons.net/trinquete/1375', sourceAliases: [],
+      latitude: 44.788256, longitude: -0.567805,
+      photos: [{ id: 11, courtId: 1, storedName: 'keep.webp', originalName: 'keep.jpg', mimeType: 'image/jpeg', sortOrder: 0 }],
+    });
+    const removed = court({
+      id: 2, address: "33140 Villenave-d'Ornon", sourceUrl: 'https://frontons.net/trinquete/1376', sourceAliases: ['https://example.test/old-source'],
+      latitude: 44.788383, longitude: -0.567797,
+      photos: [{ id: 22, courtId: 2, storedName: 'remove.webp', originalName: 'remove.jpg', mimeType: 'image/jpeg', sortOrder: 0 }],
+      playerGroups: [],
+    });
+    const manager = { update: vi.fn(), delete: vi.fn(), transaction: vi.fn(async (work: (transaction: unknown) => unknown) => work(manager)) };
+    const repository = {
+      findOne: vi.fn(async ({ where }: { where: { id: number } }) => where.id === 1 ? kept : removed),
+      manager,
+    };
+    const service = new CourtDirectoryService(repository as never, {} as never);
+
+    await expect(service.adminMergeDuplicate(1, 2)).resolves.toMatchObject({ kept: { id: 1 }, removedId: 2 });
+    expect(manager.transaction).toHaveBeenCalledTimes(1);
+    expect(manager.update).toHaveBeenCalledWith(expect.anything(), { id: 22 }, { courtId: 1, sortOrder: 1 });
+    expect(manager.update).toHaveBeenCalledWith(expect.anything(), { id: 1 }, expect.objectContaining({
+      address: "33140 Villenave-d'Ornon",
+      sourceAliases: expect.arrayContaining(['https://frontons.net/trinquete/1376', 'https://example.test/old-source']),
+    }));
+    expect(manager.delete).toHaveBeenCalledWith(expect.anything(), { id: 2 });
   });
 
   it('confirms the current location and publishes a hidden imported court', async () => {

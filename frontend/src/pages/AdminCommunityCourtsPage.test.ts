@@ -2,12 +2,12 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
-import { deleteAdminCommunityCourt, getAdminCommunityCourts } from '../lib/api';
-import type { AdminCommunityCourtPage, AdminCommunityCourtSummary } from '../types';
+import { deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, mergeAdminCommunityCourtDuplicate } from '../lib/api';
+import type { AdminCommunityCourtDuplicatePage, AdminCommunityCourtPage, AdminCommunityCourtSummary } from '../types';
 import { AdminCommunityCourtsPage, filterAdminCommunityCourts, offsetCoordinates } from './AdminCommunityCourtsPage';
 
 vi.mock('../lib/api', () => ({
-  getAdminCommunityCourts: vi.fn(), deleteAdminCommunityCourt: vi.fn(), confirmAndPublishAdminCommunityCourt: vi.fn(), previewCommunityCourtImport: vi.fn(), confirmCommunityCourtImport: vi.fn(), searchCommunityCourtLocation: vi.fn(),
+  getAdminCommunityCourts: vi.fn(), getAdminCommunityCourtDuplicates: vi.fn(), mergeAdminCommunityCourtDuplicate: vi.fn(), deleteAdminCommunityCourt: vi.fn(), confirmAndPublishAdminCommunityCourt: vi.fn(), previewCommunityCourtImport: vi.fn(), confirmCommunityCourtImport: vi.fn(), searchCommunityCourtLocation: vi.fn(),
 }));
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { role: 'DIRECTOR' } }) }));
 
@@ -78,6 +78,32 @@ it('paginates and filters the directory by country on the server', async () => {
   const next = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Siguiente')!;
   await act(async () => next.click());
   expect(getAdminCommunityCourts).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'Uruguay', page: 2 }));
+});
+
+it('reviews a duplicate pair and explicitly chooses which record to keep', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.mocked(getAdminCommunityCourts).mockResolvedValue(page([]));
+  const duplicatePage: AdminCommunityCourtDuplicatePage = {
+    total: 1, page: 1, pageSize: 25, pages: 1, countries: ['Francia'],
+    items: [{
+      confidence: 'HIGH', distanceMeters: 14, reasons: ['Coincide el subtipo trinquete.'],
+      left: { id: 1375, name: "Trinquete de Villenave-d'Ornon", institutionName: "Trinquete de Villenave-d'Ornon", country: 'Francia', province: 'Sin informar', locality: "Villenave-d'Ornon", address: "33140 Villenave-d'Ornon", latitude: 44.788256, longitude: -0.567805, courtType: 'TRINQUET', sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/trinquete/1375', sourceSubtype: 'trinquete', photoCount: 1, active: true },
+      right: { id: 1376, name: "Trinquete de Villenave-d'Ornon", institutionName: "Trinquete de Villenave-d'Ornon", country: 'Francia', province: 'Sin informar', locality: "Villenave-d'Ornon", address: "33140 Villenave-d'Ornon", latitude: 44.788383, longitude: -0.567797, courtType: 'TRINQUET', sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/trinquete/1376', sourceSubtype: 'trinquete', photoCount: 0, active: true },
+    }],
+  };
+  vi.mocked(getAdminCommunityCourtDuplicates).mockResolvedValueOnce(duplicatePage).mockResolvedValueOnce({ ...duplicatePage, total: 0, items: [] });
+  vi.mocked(mergeAdminCommunityCourtDuplicate).mockResolvedValue({ kept: {} as never, removedId: 1376 });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(AdminCommunityCourtsPage))));
+
+  await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Revisar duplicados')!.click());
+  expect(container.textContent).toContain('14 m');
+  const keepButtons = [...container.querySelectorAll('button')].filter((button) => button.textContent === 'Conservar esta ficha');
+  await act(async () => keepButtons[0].click());
+
+  expect(mergeAdminCommunityCourtDuplicate).toHaveBeenCalledWith(1375, 1376);
+  expect(container.textContent).toContain('Se fusionó la ficha #1376 dentro de la #1375');
 });
 
 it('matches names and locations without requiring accents', () => {

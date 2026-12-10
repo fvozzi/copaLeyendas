@@ -111,9 +111,14 @@ function normalizeSourceUrl(value: string) {
 async function buildPlan(rows: ManifestRow[], courts: CommunityCourt[], photosDir: string) {
   const courtsBySource = new Map<string, CommunityCourt[]>();
   for (const court of courts) {
-    if (!court.sourceUrl) continue;
-    const key = normalizeSourceUrl(court.sourceUrl);
-    courtsBySource.set(key, [...(courtsBySource.get(key) ?? []), court]);
+    const courtSourceKeys = new Set<string>();
+    for (const sourceUrl of [court.sourceUrl, ...(court.sourceAliases ?? [])]) {
+      if (!sourceUrl) continue;
+      const key = normalizeSourceUrl(sourceUrl);
+      if (courtSourceKeys.has(key)) continue;
+      courtSourceKeys.add(key);
+      courtsBySource.set(key, [...(courtsBySource.get(key) ?? []), court]);
+    }
   }
 
   const planned: PlannedPhoto[] = [];

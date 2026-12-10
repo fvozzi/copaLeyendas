@@ -4113,11 +4113,63 @@ textarea {
 .import-status-existing { background: rgba(70, 89, 96, 0.12); color: var(--ink-soft); }
 .import-status-invalid { background: rgba(207, 100, 72, 0.14); color: #9e3a22; }
 
+.court-duplicate-card,
+.court-duplicate-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.court-duplicate-card .toolbar {
+  grid-template-columns: minmax(15rem, 28rem);
+}
+
+.court-duplicate-pair {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-soft);
+}
+
+.court-duplicate-reason {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.court-duplicate-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.court-duplicate-option {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.court-duplicate-option h3,
+.court-duplicate-option p {
+  margin: 0;
+}
+
+.court-duplicate-option .primary-button {
+  width: 100%;
+}
+
 @media (max-width: 900px) {
   .court-import-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .court-import-heading,
   .court-import-selection,
   .court-import-location { align-items: stretch; flex-direction: column; }
+  .court-duplicate-options { grid-template-columns: 1fr; }
 }
 
 .activity-filters {

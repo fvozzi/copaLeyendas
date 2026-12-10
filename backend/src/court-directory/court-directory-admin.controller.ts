@@ -4,7 +4,7 @@ import { memoryStorage } from 'multer';
 import { CurrentUser, type AuthenticatedUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UserRole } from '../auth/user.entity';
-import { UpdateCommunityCourtDto } from './court-directory.dto';
+import { MergeCommunityCourtDuplicateDto, UpdateCommunityCourtDto } from './court-directory.dto';
 import { CourtDirectoryImportService } from './court-directory-import.service';
 import { CourtDirectoryService } from './court-directory.service';
 
@@ -43,6 +43,23 @@ export class CourtDirectoryAdminController {
   ) {
     this.assertDirector(user);
     return this.importer.confirm(file, selectedRecordIds, coordinateOverrides);
+  }
+
+  @Get('duplicates')
+  duplicates(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('country') country?: string,
+  ) {
+    this.assertDirector(user);
+    return this.directory.adminDuplicateCandidates({ page, pageSize, country });
+  }
+
+  @Post('duplicates/merge')
+  mergeDuplicate(@CurrentUser() user: AuthenticatedUser, @Body() dto: MergeCommunityCourtDuplicateDto) {
+    this.assertDirector(user);
+    return this.directory.adminMergeDuplicate(dto.keepId, dto.removeId);
   }
 
   @Get(':id')

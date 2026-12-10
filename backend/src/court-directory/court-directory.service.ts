@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { CommunityCourtPlayerGroup } from './community-court-player-group.entity';
 import { CommunityCourtPhoto } from './community-court-photo.entity';
 import { readCommunityCourtPhoto, removeCommunityCourtPhoto, storeCommunityCourtCrest, storeCommunityCourtPhoto } from './community-court-photo-storage';
@@ -112,6 +112,80 @@ export class CourtDirectoryService {
       pages: Math.max(1, Math.ceil(total / pageSize)),
       countries: countryRows.map((row) => row.country),
     };
+  }
+
+  async adminDuplicateCandidates(filters: { page?: string; pageSize?: string; country?: string } = {}) {
+    const page = positiveInteger(filters.page, 1);
+    const pageSize = Math.min(100, positiveInteger(filters.pageSize, 25));
+    const courts = await this.courts.find({
+      select: {
+        id: true, name: true, institutionName: true, country: true, province: true, locality: true, address: true,
+        latitude: true, longitude: true, courtType: true, sourceName: true, sourceUrl: true, active: true,
+      },
+    });
+    const countries = [...new Set(courts.map((court) => court.country).filter(Boolean))].sort((left, right) => left.localeCompare(right, 'es'));
+    const country = filters.country?.trim();
+    const candidates = findCommunityCourtDuplicatePairs(country ? courts.filter((court) => court.country === country) : courts);
+    const pageItems = candidates.slice((page - 1) * pageSize, page * pageSize);
+    const candidateIds = [...new Set(pageItems.flatMap((pair) => [pair.left.id, pair.right.id]))];
+    const photoCounts = new Map<number, number>();
+    if (candidateIds.length) {
+      const rows = await this.photos.createQueryBuilder('photo')
+        .select('photo.courtId', 'courtId')
+        .addSelect('COUNT(*)', 'count')
+        .where('photo.courtId IN (:...candidateIds)', { candidateIds })
+        .groupBy('photo.courtId')
+        .getRawMany<{ courtId: string; count: string }>();
+      for (const row of rows) photoCounts.set(Number(row.courtId), Number(row.count));
+    }
+    return {
+      items: pageItems.map((pair) => ({
+        ...pair,
+        left: duplicateCourtSummary(pair.left, photoCounts.get(pair.left.id) ?? 0),
+        right: duplicateCourtSummary(pair.right, photoCounts.get(pair.right.id) ?? 0),
+      })),
+      total: candidates.length,
+      page,
+      pageSize,
+      pages: Math.max(1, Math.ceil(candidates.length / pageSize)),
+      countries,
+    };
+  }
+
+  async adminMergeDuplicate(keepId: number, removeId: number) {
+    if (keepId === removeId) throw new BadRequestException('Elegí dos fichas distintas para fusionar.');
+    const [keep, remove] = await Promise.all([
+      this.courts.findOne({ where: { id: keepId }, relations: { photos: true, playerGroups: true } }),
+      this.courts.findOne({ where: { id: removeId }, relations: { photos: true, playerGroups: true } }),
+    ]);
+    if (!keep || !remove) throw new NotFoundException('Una de las canchas ya no existe.');
+    if (!findCommunityCourtDuplicatePairs([keep, remove]).length) {
+      throw new BadRequestException('Las fichas ya no cumplen los criterios seguros de posible duplicado.');
+    }
+
+    const discardedCrest = keep.crestStoredName && remove.crestStoredName ? remove.crestStoredName : null;
+    await this.courts.manager.transaction(async (manager) => {
+      const changes = mergeMissingCourtData(keep, remove);
+      changes.active = keep.active || remove.active;
+      changes.locationConfirmed = keep.locationConfirmed || remove.locationConfirmed;
+      const aliases = new Set([...(keep.sourceAliases ?? []), ...(remove.sourceAliases ?? [])]);
+      if (keep.sourceUrl && remove.sourceUrl && normalizeSourceUrl(keep.sourceUrl) !== normalizeSourceUrl(remove.sourceUrl)) aliases.add(remove.sourceUrl);
+      if (!keep.sourceUrl && remove.sourceUrl) changes.sourceUrl = remove.sourceUrl;
+      const primarySourceUrl = changes.sourceUrl ?? keep.sourceUrl;
+      changes.sourceAliases = [...aliases].filter((alias) => !primarySourceUrl || normalizeSourceUrl(alias) !== normalizeSourceUrl(primarySourceUrl));
+      if (!keep.crestStoredName && remove.crestStoredName) {
+        changes.crestStoredName = remove.crestStoredName;
+        changes.crestOriginalName = remove.crestOriginalName;
+        changes.crestMimeType = remove.crestMimeType;
+      }
+
+      await transferDuplicatePhotos(manager, keep, remove);
+      await mergeDuplicatePlayerGroups(manager, keep, remove);
+      await manager.update(CommunityCourt, { id: keepId }, changes);
+      await manager.delete(CommunityCourt, { id: removeId });
+    });
+    if (discardedCrest) await removeCommunityCourtPhoto(discardedCrest);
+    return { kept: await this.adminGet(keepId), removedId: removeId };
   }
 
   async adminGet(id: number) {
@@ -303,6 +377,132 @@ function adminCourtSummary(court: CommunityCourt) {
     locationConfirmed: court.locationConfirmed,
     active: court.active,
   };
+}
+
+export type DuplicateCourtRecord = Pick<CommunityCourt,
+  'id' | 'name' | 'institutionName' | 'country' | 'province' | 'locality' | 'address' | 'latitude' | 'longitude' | 'courtType' | 'sourceName' | 'sourceUrl' | 'active'
+>;
+
+export interface CommunityCourtDuplicatePair {
+  left: DuplicateCourtRecord;
+  right: DuplicateCourtRecord;
+  distanceMeters: number;
+  confidence: 'HIGH' | 'MEDIUM';
+  reasons: string[];
+}
+
+export function findCommunityCourtDuplicatePairs(courts: DuplicateCourtRecord[]): CommunityCourtDuplicatePair[] {
+  const cellSize = 0.002;
+  const grid = new Map<string, DuplicateCourtRecord[]>();
+  const pairs: CommunityCourtDuplicatePair[] = [];
+  for (const court of courts) {
+    if (!Number.isFinite(Number(court.latitude)) || !Number.isFinite(Number(court.longitude))) continue;
+    const latitudeCell = Math.floor(Number(court.latitude) / cellSize);
+    const longitudeCell = Math.floor(Number(court.longitude) / cellSize);
+    for (let latitudeOffset = -2; latitudeOffset <= 2; latitudeOffset += 1) {
+      for (let longitudeOffset = -2; longitudeOffset <= 2; longitudeOffset += 1) {
+        const nearby = grid.get(`${latitudeCell + latitudeOffset}|${longitudeCell + longitudeOffset}`) ?? [];
+        for (const other of nearby) {
+          const match = duplicateMatch(other, court);
+          if (match) pairs.push({ left: other, right: court, ...match });
+        }
+      }
+    }
+    const key = `${latitudeCell}|${longitudeCell}`;
+    grid.set(key, [...(grid.get(key) ?? []), court]);
+  }
+  return pairs.sort((left, right) => (
+    (left.confidence === right.confidence ? 0 : left.confidence === 'HIGH' ? -1 : 1)
+    || left.distanceMeters - right.distanceMeters
+    || `${left.left.country}|${left.left.locality}|${left.left.name}`.localeCompare(`${right.left.country}|${right.left.locality}|${right.left.name}`, 'es')
+  ));
+}
+
+function duplicateMatch(left: DuplicateCourtRecord, right: DuplicateCourtRecord) {
+  if (normalize(left.country) !== normalize(right.country) || left.courtType !== right.courtType) return null;
+  const leftSubtype = sourceCourtSubtype(left.sourceUrl);
+  const rightSubtype = sourceCourtSubtype(right.sourceUrl);
+  if (leftSubtype && rightSubtype && leftSubtype !== rightSubtype) return null;
+  const distanceMeters = Math.round(haversineMeters(left, right));
+  if (distanceMeters > 250) return null;
+  const sameLocality = normalize(left.locality) === normalize(right.locality);
+  const sameName = normalize(left.name) === normalize(right.name) || normalize(left.institutionName) === normalize(right.institutionName);
+  const sameAddress = Boolean(left.address && right.address && normalize(left.address) === normalize(right.address));
+  const sameSubtype = Boolean(leftSubtype && rightSubtype && leftSubtype === rightSubtype);
+  if (!(
+    (distanceMeters <= 25 && (sameSubtype || sameName || sameAddress))
+    || (distanceMeters <= 80 && sameLocality && (sameSubtype || sameName || sameAddress))
+    || (sameLocality && sameAddress)
+  )) return null;
+  const reasons: string[] = [];
+  if (distanceMeters <= 25) reasons.push(`Están a ${distanceMeters} m.`);
+  else reasons.push(`Están a ${distanceMeters} m en la misma localidad.`);
+  if (sameSubtype) reasons.push(`Coincide el subtipo ${sourceCourtSubtypeLabel(leftSubtype)}.`);
+  if (sameName) reasons.push('Coinciden el nombre o la institución.');
+  if (sameAddress) reasons.push('Coincide la dirección.');
+  return { distanceMeters, confidence: distanceMeters <= 25 && (sameSubtype || sameAddress) ? 'HIGH' as const : 'MEDIUM' as const, reasons };
+}
+
+function duplicateCourtSummary(court: DuplicateCourtRecord, photoCount: number) {
+  return { ...court, latitude: Number(court.latitude), longitude: Number(court.longitude), photoCount, sourceSubtype: sourceCourtSubtypeLabel(sourceCourtSubtype(court.sourceUrl)) };
+}
+
+function sourceCourtSubtype(sourceUrl: string | null) {
+  const source = normalize(sourceUrl ?? '').replace(/_/g, '-');
+  if (source.includes('trinquete')) return 'TRINQUETE';
+  if (source.includes('fronton-plaza-libre') || source.includes('fronton-de-plaza-libre')) return 'PLAZA_LIBRE';
+  if (source.includes('fronton-pared-izquierda') || source.includes('fronton-de-pared-izquierda')) return 'PARED_IZQUIERDA';
+  return null;
+}
+
+function sourceCourtSubtypeLabel(subtype: string | null) {
+  return ({ TRINQUETE: 'trinquete', PLAZA_LIBRE: 'frontón de plaza libre', PARED_IZQUIERDA: 'frontón de pared izquierda' } as Record<string, string>)[subtype ?? ''] ?? null;
+}
+
+function haversineMeters(left: Pick<CommunityCourt, 'latitude' | 'longitude'>, right: Pick<CommunityCourt, 'latitude' | 'longitude'>) {
+  const toRadians = (degrees: number) => degrees * Math.PI / 180;
+  const latitudeDelta = toRadians(Number(right.latitude) - Number(left.latitude));
+  const longitudeDelta = toRadians(Number(right.longitude) - Number(left.longitude));
+  const a = Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(toRadians(Number(left.latitude))) * Math.cos(toRadians(Number(right.latitude))) * Math.sin(longitudeDelta / 2) ** 2;
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function mergeMissingCourtData(keep: CommunityCourt, remove: CommunityCourt): Partial<CommunityCourt> {
+  const changes: Partial<CommunityCourt> = {};
+  const fields: Array<keyof CommunityCourt> = [
+    'organizationType', 'address', 'trinquetShareMaterial', 'trinquetShareMaterialOther', 'frontonWallOrientation', 'frontonTambur',
+    'frontonHasCacerola', 'frontonBackType', 'frontonReboundMaterial', 'frontisFinish', 'courtColor', 'history', 'inaugurationDate',
+    'contactName', 'contactPhone', 'contactEmail', 'contactUrl', 'contactInstagram', 'lengthMeters', 'widthMeters', 'sourceName',
+  ];
+  const target = changes as Record<string, unknown>;
+  const current = keep as unknown as Record<string, unknown>;
+  const discarded = remove as unknown as Record<string, unknown>;
+  for (const field of fields) if ((current[field] === null || current[field] === '') && discarded[field] !== null && discarded[field] !== '') target[field] = discarded[field];
+  return changes;
+}
+
+async function transferDuplicatePhotos(manager: EntityManager, keep: CommunityCourt, remove: CommunityCourt) {
+  const start = (keep.photos ?? []).reduce((maximum, photo) => Math.max(maximum, photo.sortOrder + 1), 0);
+  for (const [index, photo] of (remove.photos ?? []).entries()) {
+    await manager.update(CommunityCourtPhoto, { id: photo.id }, { courtId: keep.id, sortOrder: start + index });
+  }
+}
+
+async function mergeDuplicatePlayerGroups(manager: EntityManager, keep: CommunityCourt, remove: CommunityCourt) {
+  for (const group of remove.playerGroups ?? []) {
+    const existing = (keep.playerGroups ?? []).find((candidate) => candidate.gender === group.gender && candidate.minAge === group.minAge && candidate.maxAge === group.maxAge);
+    if (existing) {
+      if (group.playerCount > existing.playerCount) await manager.update(CommunityCourtPlayerGroup, { id: existing.id }, { playerCount: group.playerCount });
+      await manager.delete(CommunityCourtPlayerGroup, { id: group.id });
+    } else {
+      await manager.update(CommunityCourtPlayerGroup, { id: group.id }, { courtId: keep.id });
+    }
+  }
+}
+
+function normalizeSourceUrl(value: string) {
+  return value.trim().replace(/\/$/, '');
 }
 
 function normalize(value: string) {

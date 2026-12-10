@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { AdminDataGrid } from '../components/AdminDataGrid';
-import { confirmAndPublishAdminCommunityCourt, confirmCommunityCourtImport, deleteAdminCommunityCourt, getAdminCommunityCourts, previewCommunityCourtImport, searchCommunityCourtLocation } from '../lib/api';
+import { confirmAndPublishAdminCommunityCourt, confirmCommunityCourtImport, deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, mergeAdminCommunityCourtDuplicate, previewCommunityCourtImport, searchCommunityCourtLocation } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { communityCourtOrganizationLabels, communityCourtTypeLabels, pelotaCountryGeocodingCode } from '../lib/court-directory';
-import type { AdminCommunityCourtPage, AdminCommunityCourtSummary, CommunityCourtImportAction, CommunityCourtImportPreview, CommunityCourtImportPreviewRow } from '../types';
+import type { AdminCommunityCourtDuplicatePage, AdminCommunityCourtDuplicateSummary, AdminCommunityCourtPage, AdminCommunityCourtSummary, CommunityCourtImportAction, CommunityCourtImportPreview, CommunityCourtImportPreviewRow } from '../types';
 
 const emptyPage: AdminCommunityCourtPage = { items: [], total: 0, page: 1, pageSize: 100, pages: 1, countries: [] };
+const emptyDuplicatePage: AdminCommunityCourtDuplicatePage = { items: [], total: 0, page: 1, pageSize: 25, pages: 1, countries: [] };
 
 export function AdminCommunityCourtsPage() {
   const { user } = useAuth();
@@ -27,6 +28,10 @@ export function AdminCommunityCourtsPage() {
   const [importBusy, setImportBusy] = useState(false);
   const [geocodingProgress, setGeocodingProgress] = useState<{ done: number; total: number } | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [duplicateData, setDuplicateData] = useState<AdminCommunityCourtDuplicatePage | null>(null);
+  const [duplicateCountry, setDuplicateCountry] = useState('');
+  const [duplicateLoading, setDuplicateLoading] = useState(false);
+  const [mergingPair, setMergingPair] = useState<string | null>(null);
 
   const load = useCallback(async (requestedPage = page) => {
     setLoading(true); setError(null);
@@ -69,6 +74,25 @@ export function AdminCommunityCourtsPage() {
       setData((current) => ({ ...current, items: current.items.map((court) => court.id === updated.id ? updated : court) }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo confirmar y publicar la cancha.'); }
     finally { setPublishingId(null); }
+  };
+
+  const loadDuplicates = async (requestedPage = duplicateData?.page ?? 1, requestedCountry = duplicateCountry) => {
+    setDuplicateLoading(true); setError(null);
+    try { setDuplicateData(await getAdminCommunityCourtDuplicates({ page: requestedPage, pageSize: emptyDuplicatePage.pageSize, country: requestedCountry || undefined })); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudieron buscar posibles duplicados.'); }
+    finally { setDuplicateLoading(false); }
+  };
+
+  const mergeDuplicate = async (keep: AdminCommunityCourtDuplicateSummary, remove: AdminCommunityCourtDuplicateSummary) => {
+    const warning = `Se conservará “${keep.name}” (#${keep.id}) y se eliminará “${remove.name}” (#${remove.id}).\n\nLas fotos, grupos y datos faltantes se pasarán a la ficha conservada. Antes de continuar conviene tener un backup reciente. ¿Fusionar?`;
+    if (!window.confirm(warning)) return;
+    setError(null); setMergingPair(`${keep.id}|${remove.id}`);
+    try {
+      await mergeAdminCommunityCourtDuplicate(keep.id, remove.id);
+      setImportNotice(`Se fusionó la ficha #${remove.id} dentro de la #${keep.id}.`);
+      await Promise.all([loadDuplicates(duplicateData?.page ?? 1), load(page)]);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudieron fusionar las fichas.'); }
+    finally { setMergingPair(null); }
   };
 
   const chooseImportFile = async (file: File | null) => {
@@ -137,10 +161,19 @@ export function AdminCommunityCourtsPage() {
 
   if (user?.role !== 'DIRECTOR') return <Navigate to="/app" replace />;
   return <div className="admin-panel">
-    <div className="panel-header"><div><p className="eyebrow">Directorio público</p><h1>Directorio de canchas</h1></div><div className="list-actions"><label className="secondary-button court-import-file">{importBusy ? 'Procesando...' : 'Importar CSV'}<input type="file" accept=".csv,text/csv" disabled={importBusy} onChange={(event) => void chooseImportFile(event.target.files?.[0] ?? null)} /></label><Link className="primary-button" to="/canchas/nueva">Agregar cancha</Link></div></div>
+    <div className="panel-header"><div><p className="eyebrow">Directorio público</p><h1>Directorio de canchas</h1></div><div className="list-actions"><button type="button" className="secondary-button" disabled={duplicateLoading} onClick={() => duplicateData ? setDuplicateData(null) : void loadDuplicates(1)}>{duplicateData ? 'Cerrar duplicados' : duplicateLoading ? 'Buscando...' : 'Revisar duplicados'}</button><label className="secondary-button court-import-file">{importBusy ? 'Procesando...' : 'Importar CSV'}<input type="file" accept=".csv,text/csv" disabled={importBusy} onChange={(event) => void chooseImportFile(event.target.files?.[0] ?? null)} /></label><Link className="primary-button" to="/canchas/nueva">Agregar cancha</Link></div></div>
     <p className="field-hint">Estas son las fichas geográficas y comunitarias visibles en el mapa público. Son independientes de las canchas operativas utilizadas para programar partidos.</p>
     {error && <div className="inline-state" role="alert">{error}</div>}
     {importNotice && <div className="inline-state-success" role="status">{importNotice}</div>}
+    {duplicateData && <section className="data-card court-duplicate-card">
+      <div className="registrations-section-heading"><div><p className="eyebrow">Control de calidad</p><h2>Posibles duplicados</h2><p>Se comparan tipo, subtipo de Frontons.net, distancia, nombre y dirección. Nunca se unen automáticamente.</p></div><strong>{duplicateData.total} pares</strong></div>
+      <div className="toolbar"><select aria-label="Filtrar duplicados por país" value={duplicateCountry} onChange={(event) => { const next = event.target.value; setDuplicateCountry(next); void loadDuplicates(1, next); }}><option value="">Todos los países</option>{duplicateData.countries.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
+      {duplicateData.items.length === 0 ? <div className="inline-state">No hay posibles duplicados con este filtro.</div> : <div className="court-duplicate-list">{duplicateData.items.map((pair) => <article className="court-duplicate-pair" key={`${pair.left.id}|${pair.right.id}`}>
+        <div className="court-duplicate-reason"><span className={`status-chip ${pair.confidence === 'HIGH' ? 'status-live' : 'status-draft'}`}>{pair.confidence === 'HIGH' ? 'Alta coincidencia' : 'Revisar'}</span><strong>{pair.distanceMeters} m</strong><span>{pair.reasons.join(' ')}</span></div>
+        <div className="court-duplicate-options"><DuplicateCourtOption court={pair.left} busy={mergingPair !== null} onKeep={() => void mergeDuplicate(pair.left, pair.right)} /><DuplicateCourtOption court={pair.right} busy={mergingPair !== null} onKeep={() => void mergeDuplicate(pair.right, pair.left)} /></div>
+      </article>)}</div>}
+      <div className="activity-pagination"><button type="button" className="secondary-button" disabled={duplicateData.page <= 1 || duplicateLoading} onClick={() => void loadDuplicates(duplicateData.page - 1)}>Anterior</button><span>Página {duplicateData.page} de {duplicateData.pages}</span><button type="button" className="secondary-button" disabled={duplicateData.page >= duplicateData.pages || duplicateLoading} onClick={() => void loadDuplicates(duplicateData.page + 1)}>Siguiente</button></div>
+    </section>}
     {importPreview && <section className="data-card court-import-card">
       <div className="court-import-heading"><div><p className="eyebrow">Preimportación</p><h2>{importPreview.fileName}</h2><p>La comparación incluye fichas visibles y ocultas. Sólo se pueden importar registros con coordenadas y sin coincidencias.</p></div><button type="button" className="inline-link" disabled={importBusy} onClick={() => { setImportPreview(null); setImportFile(null); setSelectedImportIds(new Set()); setCoordinateOverrides({}); }}>Cerrar</button></div>
       <div className="court-import-stats"><span><strong>{importPreview.counts.total}</strong> registros</span><span className="import-ready"><strong>{importPreview.counts.ready}</strong> listos</span><span className="import-location"><strong>{importPreview.counts.locationRequired}</strong> sin ubicación</span><span><strong>{importPreview.counts.existing}</strong> existentes</span><span><strong>{importPreview.counts.review}</strong> a revisar</span><span><strong>{importPreview.counts.invalid}</strong> inválidos</span></div>
@@ -157,6 +190,16 @@ export function AdminCommunityCourtsPage() {
       { label: 'Ubicación', render: (item) => <>{item.locality}, {item.province}<br /><small>{item.locationConfirmed ? 'Ubicación confirmada' : 'Ubicación por confirmar'}</small></> },
       { label: 'Estado', render: (item) => <span className={`status-chip ${item.active ? 'status-live' : 'status-draft'}`}>{item.active ? 'Visible' : 'Oculta'}</span> },
     ]} renderActions={(item) => <>{!item.active && <button type="button" className="inline-link" disabled={publishingId === item.id} onClick={() => void confirmAndPublish(item)}>{publishingId === item.id ? 'Publicando...' : item.locationConfirmed ? 'Publicar' : 'Confirmar y publicar'}</button>}<Link className="inline-link" to={`/app/directorio-canchas/${item.id}/editar`}>Editar</Link><button type="button" className="danger-link" disabled={deletingId === item.id} onClick={() => void remove(item)}>{deletingId === item.id ? 'Eliminando...' : 'Eliminar'}</button></>} /><div className="activity-pagination"><button type="button" className="secondary-button" disabled={data.page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Anterior</button><span>Página {data.page} de {data.pages}</span><button type="button" className="secondary-button" disabled={data.page >= data.pages || loading} onClick={() => setPage((current) => current + 1)}>Siguiente</button></div></section>
+  </div>;
+}
+
+function DuplicateCourtOption({ court, busy, onKeep }: { court: AdminCommunityCourtDuplicateSummary; busy: boolean; onKeep: () => void }) {
+  return <div className="court-duplicate-option">
+    <div><span className="status-chip">#{court.id} · {court.active ? 'Visible' : 'Oculta'}</span><h3>{court.name}</h3><strong>{court.institutionName}</strong></div>
+    <p>{court.locality}, {court.province}, {court.country}<br /><small>{court.address ?? 'Sin dirección'} · {court.latitude.toFixed(5)}, {court.longitude.toFixed(5)}</small></p>
+    <p><strong>{court.sourceSubtype ?? (court.courtType ? communityCourtTypeLabels[court.courtType] : 'Tipo sin informar')}</strong><br /><small>{court.photoCount} fotos · {court.sourceName ?? 'Sin fuente'}</small></p>
+    <div className="list-actions"><Link className="inline-link" to={`/app/directorio-canchas/${court.id}/editar`} target="_blank">Ver ficha</Link>{court.sourceUrl && <a className="inline-link" href={court.sourceUrl} target="_blank" rel="noreferrer">Ver fuente</a>}</div>
+    <button type="button" className="primary-button" disabled={busy} onClick={onKeep}>{busy ? 'Procesando...' : 'Conservar esta ficha'}</button>
   </div>;
 }
 

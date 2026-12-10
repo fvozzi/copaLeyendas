@@ -51,6 +51,11 @@ export class UpdateCommunityCourtDto extends CreateCommunityCourtDto {
   @Transform(formBoolean) @IsBoolean() active: boolean;
 }
 
+export class MergeCommunityCourtDuplicateDto {
+  @IsInt() @Min(1) keepId: number;
+  @IsInt() @Min(1) removeId: number;
+}
+
 function formBoolean({ value, obj, key }: TransformFnParams) {
   const rawValue = obj && typeof obj === 'object' && key in obj
     ? (obj as Record<string, unknown>)[key]

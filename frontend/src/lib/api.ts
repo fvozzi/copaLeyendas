@@ -27,7 +27,7 @@ import type {
   Tournament, TournamentPayload, TournamentDetail, TournamentMatch, ZoneDetail, ZoneRegistrationPlacement, AdminUser, AdminUserPayload, CashExpense, CashExpensePayload, CashIncomePayload, CashSummary, RegistrationCashIncomePayload, TournamentScheduleSlot,
   ActivityLogPage, TournamentOperations, VenuePlayerRosterItem, ZoneMethodology,
   AnalyticsSummary,
-  AdminCommunityCourt, AdminCommunityCourtPage, CommunityCourt, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
+  AdminCommunityCourt, AdminCommunityCourtDuplicatePage, AdminCommunityCourtPage, CommunityCourt, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
   CommunityCourtImportPreview, CommunityCourtImportResult,
 } from '../types';
 
@@ -63,6 +63,12 @@ export function createPublicCourt(payload: CommunityCourtPayload, photos: File[]
 }
 export function getAdminCommunityCourts(params: { page?: number; pageSize?: number; search?: string; country?: string; location?: 'CONFIRMED' | 'PENDING' } = {}) {
   return request<AdminCommunityCourtPage>(`/court-directory${buildQuery(params)}`, {}, true);
+}
+export function getAdminCommunityCourtDuplicates(params: { page?: number; pageSize?: number; country?: string } = {}) {
+  return request<AdminCommunityCourtDuplicatePage>(`/court-directory/duplicates${buildQuery(params)}`, {}, true);
+}
+export function mergeAdminCommunityCourtDuplicate(keepId: number, removeId: number) {
+  return request<{ kept: AdminCommunityCourt; removedId: number }>('/court-directory/duplicates/merge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keepId, removeId }) }, true);
 }
 export function getAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}`, {}, true); }
 export function confirmAndPublishAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}/confirm-and-publish`, { method: 'PATCH' }, true); }

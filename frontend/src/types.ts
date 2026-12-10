@@ -152,6 +152,41 @@ export interface AdminCommunityCourtPage {
   countries: string[];
 }
 
+export interface AdminCommunityCourtDuplicateSummary {
+  id: number;
+  name: string;
+  institutionName: string;
+  country: string;
+  province: string;
+  locality: string;
+  address: string | null;
+  latitude: number;
+  longitude: number;
+  courtType: CommunityCourtType | null;
+  sourceName: string | null;
+  sourceUrl: string | null;
+  sourceSubtype: string | null;
+  photoCount: number;
+  active: boolean;
+}
+
+export interface AdminCommunityCourtDuplicatePair {
+  left: AdminCommunityCourtDuplicateSummary;
+  right: AdminCommunityCourtDuplicateSummary;
+  distanceMeters: number;
+  confidence: 'HIGH' | 'MEDIUM';
+  reasons: string[];
+}
+
+export interface AdminCommunityCourtDuplicatePage {
+  items: AdminCommunityCourtDuplicatePair[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pages: number;
+  countries: string[];
+}
+
 export type CommunityCourtImportAction = 'READY' | 'LOCATION_REQUIRED' | 'EXISTING' | 'REVIEW' | 'INVALID';
 export interface CommunityCourtImportPreviewRow {
   recordId: string;
