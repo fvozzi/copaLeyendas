@@ -61,8 +61,8 @@
   gap: 0.75rem;
 }
 
-.court-directory-stats article,
-.court-directory-stats button {
+.court-directory-stats > article,
+.court-directory-stats > button {
   display: grid;
   min-width: 0;
   min-height: 96px;
@@ -107,31 +107,35 @@
 
 .court-directory-stat-total { display: grid; }
 
-.court-directory-country-counts {
-  display: flex;
-  flex-wrap: wrap;
+.court-directory-country-overview { display: grid; min-width: 0; gap: 0.65rem; }
+.court-directory-country-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.court-directory-country-heading b { color: var(--ink); font-size: 0.82rem; }
+.court-directory-country-heading span { margin: 0; color: var(--ink-soft); font-size: 0.7rem; }
+.court-directory-country-ranking { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.45rem; }
+.court-directory-country-ranking button {
+  display: grid;
+  min-width: 0;
+  min-height: 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.45rem;
-}
-
-.court-directory-country-counts span {
-  display: inline-flex;
-  gap: 0.45rem;
-  align-items: baseline;
-  margin: 0;
-  padding: 0.38rem 0.55rem;
+  align-items: center;
+  padding: 0.45rem 0.55rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--paper);
-  color: var(--ink-soft);
+  color: var(--ink);
+  text-align: left;
 }
-
-.court-directory-country-counts b { color: var(--ink); }
-.court-directory-country-counts em {
-  color: var(--forest);
-  font-family: 'Newsreader', serif;
-  font-size: 1rem;
-  font-style: normal;
-}
+.court-directory-country-ranking button > span { display: grid; min-width: 0; gap: 0.25rem; margin: 0; }
+.court-directory-country-ranking button b { overflow: hidden; font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap; }
+.court-directory-country-ranking button i { display: block; height: 3px; border-radius: 999px; background: var(--clay); }
+.court-directory-country-ranking button em { color: var(--forest); font-family: 'Newsreader', serif; font-size: 1rem; font-style: normal; }
+.court-directory-country-ranking button.is-active { border-color: var(--forest); background: rgba(23, 63, 57, 0.08); color: var(--ink); }
+.court-directory-all-countries summary { width: fit-content; color: var(--clay); font-size: 0.7rem; font-weight: 800; cursor: pointer; }
+.court-directory-all-countries > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; margin-top: 0.55rem; }
+.court-directory-all-countries button { display: flex; min-width: 0; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0.45rem; border: 0; border-radius: 6px; background: rgba(23, 63, 57, 0.05); color: var(--ink); font-size: 0.68rem; text-align: left; }
+.court-directory-all-countries button span { overflow: hidden; margin: 0; text-overflow: ellipsis; white-space: nowrap; }
+.court-directory-all-countries button b { color: var(--forest); }
 
 .court-directory-filter-panel {
   display: grid;
@@ -955,6 +959,7 @@
 
 @media (max-width: 1100px) {
   .court-directory-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .court-directory-country-ranking { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .community-court-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -969,9 +974,11 @@
   .court-directory-hero .primary-button { width: 100%; }
   .court-directory-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
   .court-directory-stat-courts { grid-column: 1 / -1; grid-template-columns: 1fr; gap: 0.7rem; }
-  .court-directory-stats article,
-  .court-directory-stats button { min-height: 82px; padding: 0.7rem 0.8rem; }
+  .court-directory-stats > article,
+  .court-directory-stats > button { min-height: 82px; padding: 0.7rem 0.8rem; }
   .court-directory-stats strong { font-size: clamp(1.8rem, 9vw, 2.35rem); }
+  .court-directory-country-ranking,
+  .court-directory-all-countries > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .court-directory-filters,
   .court-form-grid,
   .community-court-grid { grid-template-columns: 1fr; }

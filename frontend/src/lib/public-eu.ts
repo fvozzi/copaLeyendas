@@ -79,6 +79,7 @@ export const publicBasqueMessages: Record<string, string> = {
   "Mapa de Canchas": "Kantxen mapa",
   "Canchas": "Kantxak",
   "Canchas por país": "Kantxak herrialdeka",
+  "Principales ubicaciones": "Kokapen nagusiak",
   "Localidades": "Herriak",
   "Jugadores/as informados": "Jakinarazitako jokalariak",
   "cancha encontrada": "kantxa aurkitu da",

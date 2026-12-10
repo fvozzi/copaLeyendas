@@ -31,6 +31,27 @@ describe('community court directory', () => {
     await expect(service.list({ search: 'secretaria' })).resolves.toMatchObject([{ id: 1 }]);
   });
 
+  it('builds the initial public catalog without loading photo records or full relations', async () => {
+    const item = court({ history: 'Historia extensa', contactInstagram: 'https://instagram.com/club' });
+    const groupRepository = { find: vi.fn(async () => item.playerGroups.map((group) => ({ ...group, courtId: item.id }))) };
+    const repository = {
+      find: vi.fn(async () => [item]),
+      manager: { getRepository: vi.fn(() => groupRepository) },
+    };
+    const photoQuery = {} as Record<string, ReturnType<typeof vi.fn>>;
+    for (const method of ['select', 'addSelect', 'where', 'groupBy']) photoQuery[method] = vi.fn(() => photoQuery);
+    photoQuery.getRawMany = vi.fn(async () => [{ courtId: '1', count: '2' }]);
+    const photos = { createQueryBuilder: vi.fn(() => photoQuery) };
+    const service = new CourtDirectoryService(repository as never, photos as never);
+
+    await expect(service.catalog()).resolves.toMatchObject({
+      stats: { courts: 1, localities: 1, players: 24, byCountry: [{ country: 'Argentina', count: 1 }] },
+      items: [{ id: 1, photos: [], hasPhotos: true, hasContact: true, totalPlayers: 24, history: null }],
+    });
+    expect(repository.find).toHaveBeenCalledWith(expect.not.objectContaining({ relations: expect.anything() }));
+    expect(groupRepository.find).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects an inverted age range before saving', async () => {
     const repository = { create: vi.fn(), save: vi.fn() };
     const service = new CourtDirectoryService(repository as never, {} as never);

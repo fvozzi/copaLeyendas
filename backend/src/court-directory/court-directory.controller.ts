@@ -14,6 +14,18 @@ export class CourtDirectoryController {
     return this.directory.list(query);
   }
 
+  @Get('catalog')
+  catalog(@Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    return this.directory.catalog();
+  }
+
+  @Get('details')
+  details(@Query('ids') ids = '', @Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    return this.directory.details(ids);
+  }
+
   @Get('geocode')
   geocode(@Query() query: GeocodeCommunityCourtDto) {
     return this.directory.geocode(query.query, query.countryCode);

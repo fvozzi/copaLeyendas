@@ -33,6 +33,48 @@ export class CourtDirectoryService {
     }).map(publicCourt);
   }
 
+  async catalog() {
+    const courts = await this.courts.find({
+      where: { active: true },
+      select: {
+        id: true, name: true, organizationType: true, institutionName: true, crestStoredName: true,
+        country: true, province: true, locality: true, address: true, courtType: true,
+        inaugurationDate: true, hasSchool: true, hasCourtKeeper: true, currentlyInUse: true,
+        latitude: true, longitude: true, locationConfirmed: true, createdAt: true,
+        history: true, contactName: true, contactPhone: true, contactEmail: true, contactUrl: true, contactInstagram: true,
+      },
+      order: { country: 'ASC', province: 'ASC', locality: 'ASC', name: 'ASC' },
+    });
+    const courtIds = courts.map((court) => court.id);
+    const groupsByCourt = new Map<number, CommunityCourtPlayerGroup[]>();
+    const photoCounts = new Map<number, number>();
+    if (courtIds.length) {
+      const groups = await this.courts.manager.getRepository(CommunityCourtPlayerGroup).find({
+        where: { courtId: In(courtIds) },
+        select: { id: true, courtId: true, gender: true, minAge: true, maxAge: true, playerCount: true },
+      });
+      for (const group of groups) groupsByCourt.set(group.courtId, [...(groupsByCourt.get(group.courtId) ?? []), group]);
+      const photoRows = await this.photos.createQueryBuilder('photo')
+        .select('photo.courtId', 'courtId')
+        .addSelect('COUNT(*)', 'count')
+        .where('photo.courtId IN (:...courtIds)', { courtIds })
+        .groupBy('photo.courtId')
+        .getRawMany<{ courtId: string; count: string }>();
+      for (const row of photoRows) photoCounts.set(Number(row.courtId), Number(row.count));
+    }
+    const items = courts.map((court) => publicCatalogCourt(court, groupsByCourt.get(court.id) ?? [], photoCounts.get(court.id) ?? 0));
+    return { items, stats: directoryStats(items) };
+  }
+
+  async details(ids: string) {
+    const parsedIds = [...new Set(ids.split(',').map((value) => Number(value.trim())).filter((id) => Number.isInteger(id) && id > 0))];
+    if (!parsedIds.length) return [];
+    if (parsedIds.length > 30) throw new BadRequestException('Se pueden consultar hasta 30 canchas por vez.');
+    const courts = await this.courts.find({ where: { id: In(parsedIds), active: true }, relations: { playerGroups: true, photos: true } });
+    const byId = new Map(courts.map((court) => [court.id, publicCourt(court)]));
+    return parsedIds.map((id) => byId.get(id)).filter(Boolean);
+  }
+
   async create(dto: CreateCommunityCourtDto, photoFiles: Express.Multer.File[] = [], crestFile?: Express.Multer.File) {
     this.validateGroups(dto);
     const storedPhotos: Array<{ file: Express.Multer.File; storedName: string }> = [];
@@ -383,6 +425,70 @@ function publicCourt(court: CommunityCourt) {
       id: photo.id, url: `/api/public/court-directory/${court.id}/photos/${photo.id}`, originalName: photo.originalName,
     })),
     totalPlayers: playerGroups.reduce((total, group) => total + group.playerCount, 0), createdAt: court.createdAt,
+  };
+}
+
+function publicCatalogCourt(court: CommunityCourt, groups: CommunityCourtPlayerGroup[], photoCount: number) {
+  const playerGroups = [...groups].sort((left, right) => left.gender.localeCompare(right.gender) || (left.minAge ?? -1) - (right.minAge ?? -1));
+  return {
+    id: court.id,
+    name: court.name,
+    organizationType: court.organizationType,
+    institutionName: court.institutionName,
+    crestUrl: court.crestStoredName ? `/api/public/court-directory/${court.id}/crest?v=${encodeURIComponent(court.crestStoredName)}` : null,
+    country: court.country,
+    province: court.province,
+    locality: court.locality,
+    address: court.address,
+    courtType: court.courtType,
+    frontisFinish: null,
+    courtColor: null,
+    history: null,
+    inaugurationDate: court.inaugurationDate,
+    contactName: null,
+    contactPhone: null,
+    contactEmail: null,
+    contactUrl: null,
+    contactInstagram: null,
+    hasContact: Boolean(court.contactName || court.contactPhone || court.contactEmail || court.contactUrl || court.contactInstagram),
+    hasPhotos: photoCount > 0,
+    hasSchool: court.hasSchool,
+    hasCourtKeeper: court.hasCourtKeeper,
+    currentlyInUse: court.currentlyInUse,
+    trinquetShareMaterial: null,
+    trinquetShareMaterialOther: null,
+    frontonWallOrientation: null,
+    frontonTambur: null,
+    frontonHasCacerola: null,
+    frontonBackType: null,
+    frontonReboundMaterial: null,
+    latitude: Number(court.latitude),
+    longitude: Number(court.longitude),
+    locationConfirmed: court.locationConfirmed,
+    sourceName: null,
+    sourceUrl: null,
+    lengthMeters: null,
+    widthMeters: null,
+    playerGroups: playerGroups.map(({ id, gender, minAge, maxAge, playerCount }) => ({ id, gender, minAge, maxAge, playerCount })),
+    photos: [],
+    totalPlayers: playerGroups.reduce((total, group) => total + group.playerCount, 0),
+    createdAt: court.createdAt,
+    searchText: normalize([court.name, court.institutionName, court.organizationType, court.locality, court.province, court.country, court.address, court.history, court.inaugurationDate, court.contactName, court.contactUrl, court.contactInstagram].filter(Boolean).join(' ')),
+  };
+}
+
+function directoryStats(courts: ReturnType<typeof publicCatalogCourt>[]) {
+  const countries = new Map<string, { country: string; count: number }>();
+  for (const court of courts) {
+    const key = normalize(court.country);
+    const current = countries.get(key);
+    countries.set(key, { country: current?.country ?? court.country.trim(), count: (current?.count ?? 0) + 1 });
+  }
+  return {
+    courts: courts.length,
+    localities: new Set(courts.map((court) => `${normalize(court.country)}|${normalize(court.province)}|${normalize(court.locality)}`)).size,
+    players: courts.reduce((total, court) => total + court.totalPlayers, 0),
+    byCountry: [...countries.values()].sort((left, right) => right.count - left.count || left.country.localeCompare(right.country, 'es', { sensitivity: 'base' })),
   };
 }
 

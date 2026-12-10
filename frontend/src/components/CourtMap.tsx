@@ -1,6 +1,6 @@
 import L, { type LatLngExpression } from 'leaflet';
 import { useEffect } from 'react';
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { CommunityCourt } from '../types';
 import { communityCourtOrganizationLabels, communityCourtTypeLabels } from '../lib/court-directory';
@@ -21,15 +21,15 @@ interface CourtMapProps {
 
 export function CourtMap({ courts = [], position = null, selectedCourtId = null, onPositionChange, onCourtSelect, onCourtDetails, className = '' }: CourtMapProps) {
   const focus = position ?? (selectedCourtId ? pointFor(courts.find((court) => court.id === selectedCourtId)) : null);
-  return <MapContainer className={`court-map ${className}`} center={southAmericaCenter} zoom={3} minZoom={2} maxZoom={19} scrollWheelZoom>
+  return <MapContainer className={`court-map ${className}`} center={southAmericaCenter} zoom={3} minZoom={2} maxZoom={19} scrollWheelZoom preferCanvas>
     <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
     {onPositionChange && <MapClick onChange={onPositionChange} />}
     <MapFocus position={focus} />
     {courts.length > 0 && <MapLegend />}
     {position && <Marker position={[position.latitude, position.longitude]} icon={locationIcon}><Popup>Ubicación seleccionada</Popup></Marker>}
-    {courts.map((court) => <Marker key={court.id} position={[court.latitude, court.longitude]} icon={markerIcon(court.courtType, court.id === selectedCourtId)} eventHandlers={{ click: () => onCourtSelect?.(court) }}>
+    {courts.map((court) => <CircleMarker key={court.id} center={[court.latitude, court.longitude]} radius={court.id === selectedCourtId ? 9 : 6} pathOptions={courtMarkerStyle(court.courtType, court.id === selectedCourtId)} eventHandlers={{ click: () => onCourtSelect?.(court) }}>
       <Popup><CourtMapPopupContent court={court} onDetails={onCourtDetails} /></Popup>
-    </Marker>)}
+    </CircleMarker>)}
   </MapContainer>;
 }
 
@@ -78,6 +78,11 @@ function markerIcon(type: CommunityCourt['courtType'] | 'LOCATION', selected: bo
   });
   iconCache.set(key, icon);
   return icon;
+}
+
+function courtMarkerStyle(type: CommunityCourt['courtType'], selected: boolean): L.PathOptions {
+  const fillColor = type === 'TRINQUET' ? '#173f39' : type === 'FRONTON' ? '#cf6448' : '#71807d';
+  return { color: '#ffffff', weight: selected ? 3 : 2, fillColor, fillOpacity: 0.92 };
 }
 
 function markerDrawing(type: NonNullable<CommunityCourt['courtType']> | 'LOCATION' | 'UNKNOWN') {

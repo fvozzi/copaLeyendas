@@ -79,6 +79,7 @@ export const publicFrenchMessages: Record<string, string> = {
   "Mapa de Canchas": "Carte des terrains",
   "Canchas": "Terrains",
   "Canchas por país": "Terrains par pays",
+  "Principales ubicaciones": "Principales implantations",
   "Localidades": "Localités",
   "Jugadores/as informados": "Joueuses et joueurs recensés",
   "cancha encontrada": "terrain trouvé",

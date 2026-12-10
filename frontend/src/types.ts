@@ -127,6 +127,24 @@ export interface CommunityCourt {
   createdAt: string;
 }
 
+export interface CommunityCourtCatalogItem extends CommunityCourt {
+  hasContact: boolean;
+  hasPhotos: boolean;
+  searchText: string;
+}
+
+export interface CommunityCourtDirectoryStats {
+  courts: number;
+  localities: number;
+  players: number;
+  byCountry: Array<{ country: string; count: number }>;
+}
+
+export interface CommunityCourtCatalog {
+  items: CommunityCourtCatalogItem[];
+  stats: CommunityCourtDirectoryStats;
+}
+
 export interface CommunityCourtPayload extends Omit<CommunityCourt, 'id' | 'totalPlayers' | 'createdAt' | 'playerGroups' | 'photos' | 'crestUrl' | 'courtType' | 'frontisFinish' | 'courtColor' | 'history'> {
   courtType: CommunityCourtType;
   frontisFinish: CommunityFrontisFinish;

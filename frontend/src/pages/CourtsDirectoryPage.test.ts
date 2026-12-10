@@ -2,12 +2,16 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
-import { getPublicCourts } from '../lib/api';
+import { getPublicCourtCatalog, getPublicCourtDetails } from '../lib/api';
 import type { CommunityCourt } from '../types';
 import { calculateDirectoryStats, CourtsDirectoryPage, distanceInKilometers, filterCommunityCourts, sortCommunityCourts } from './CourtsDirectoryPage';
 
 vi.mock('../components/CourtMap', () => ({ CourtMap: () => null }));
-vi.mock('../lib/api', () => ({ getPublicCourts: vi.fn(async () => []), resolveApiAssetUrl: (path: string) => path }));
+vi.mock('../lib/api', () => ({
+  getPublicCourtCatalog: vi.fn(async () => ({ items: [], stats: { courts: 0, localities: 0, players: 0, byCountry: [] } })),
+  getPublicCourtDetails: vi.fn(async () => []),
+  resolveApiAssetUrl: (path: string) => path,
+}));
 
 const courts: CommunityCourt[] = [
   { id: 1, name: 'Cancha principal', organizationType: 'CLUB', institutionName: 'Club Paraná', crestUrl: '/escudo.webp', country: 'Argentina', province: 'Entre Ríos', locality: 'Paraná', address: null, courtType: 'TRINQUET', frontisFinish: 'TRADITIONAL', courtColor: 'WHITE', history: 'Sede del primer torneo barrial.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, photos: [{ id: 1, url: '/foto.jpg', originalName: 'foto.jpg' }], trinquetShareMaterial: 'WOOD', trinquetShareMaterialOther: null, frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -31, longitude: -60, locationConfirmed: true, lengthMeters: null, widthMeters: null, totalPlayers: 20, createdAt: '', playerGroups: [{ gender: 'FEMALE', minAge: 18, maxAge: 59, playerCount: 20 }] },
@@ -79,7 +83,11 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
 it('uses the institution as the main card title and the court name as secondary information', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
-  vi.mocked(getPublicCourts).mockResolvedValueOnce([courts[0]]);
+  vi.mocked(getPublicCourtCatalog).mockResolvedValueOnce({
+    items: [{ ...courts[0], photos: [], hasPhotos: true, hasContact: true, searchText: 'cancha principal club parana' }],
+    stats: { courts: 1, localities: 1, players: 20, byCountry: [{ country: 'Argentina', count: 1 }] },
+  });
+  vi.mocked(getPublicCourtDetails).mockResolvedValueOnce([courts[0]]);
   const container = document.createElement('div'); document.body.append(container);
   const root = createRoot(container);
   await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtsDirectoryPage))));
@@ -90,6 +98,25 @@ it('uses the institution as the main card title and the court name as secondary 
   const stats = container.querySelector('.court-directory-stats')!;
   expect(stats.textContent).toContain('Argentina1');
   expect(stats.textContent).not.toContain('Con escuelita');
+
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+it('renders only one 24-court detail page while keeping the complete map catalog', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
+  const catalog = Array.from({ length: 25 }, (_, index) => ({ ...courts[0], id: index + 1, name: `Cancha ${index + 1}`, institutionName: `Club ${index + 1}`, photos: [], hasPhotos: false, hasContact: true, searchText: `cancha ${index + 1}` }));
+  vi.mocked(getPublicCourtCatalog).mockResolvedValueOnce({ items: catalog, stats: { courts: 25, localities: 1, players: 500, byCountry: [{ country: 'Argentina', count: 25 }] } });
+  vi.mocked(getPublicCourtDetails).mockImplementation(async (ids) => catalog.filter((court) => ids.includes(court.id)));
+  const container = document.createElement('div'); document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtsDirectoryPage))));
+
+  expect(container.querySelectorAll('.community-court-card')).toHaveLength(24);
+  expect(container.querySelector('.court-directory-pagination')?.textContent).toContain('Página 1 de 2');
+  await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.court-directory-pagination button')].find((button) => button.textContent === 'Siguiente')!.click());
+  expect(container.querySelectorAll('.community-court-card')).toHaveLength(1);
 
   await act(async () => root.unmount());
   container.remove();

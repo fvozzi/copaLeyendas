@@ -27,7 +27,7 @@ import type {
   Tournament, TournamentPayload, TournamentDetail, TournamentMatch, ZoneDetail, ZoneRegistrationPlacement, AdminUser, AdminUserPayload, CashExpense, CashExpensePayload, CashIncomePayload, CashSummary, RegistrationCashIncomePayload, TournamentScheduleSlot,
   ActivityLogPage, TournamentOperations, VenuePlayerRosterItem, ZoneMethodology,
   AnalyticsSummary,
-  AdminCommunityCourt, AdminCommunityCourtDuplicatePage, AdminCommunityCourtPage, CommunityCourt, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
+  AdminCommunityCourt, AdminCommunityCourtDuplicatePage, AdminCommunityCourtPage, CommunityCourt, CommunityCourtCatalog, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
   CommunityCourtImportPreview, CommunityCourtImportResult,
 } from '../types';
 
@@ -54,6 +54,8 @@ export async function recordPageView(payload: { path: string; visitorId: string;
 export function getPublicCourts(filters: { search?: string; country?: string; courtType?: CommunityCourtType; gender?: CommunityPlayerGender; age?: number } = {}) {
   return request<CommunityCourt[]>(`/public/court-directory${buildQuery(filters)}`);
 }
+export function getPublicCourtCatalog() { return request<CommunityCourtCatalog>('/public/court-directory/catalog'); }
+export function getPublicCourtDetails(ids: number[]) { return request<CommunityCourt[]>(`/public/court-directory/details${buildQuery({ ids: ids.join(',') })}`); }
 export function searchCommunityCourtLocation(params: { query: string; countryCode?: string }) {
   return request<{ latitude: number; longitude: number; displayName: string }>(`/public/court-directory/geocode${buildQuery(params)}`);
 }
