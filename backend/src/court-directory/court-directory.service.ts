@@ -497,7 +497,10 @@ function duplicateMatch(left: DuplicateCourtRecord, right: DuplicateCourtRecord)
   if (sameSubtype) reasons.push(`Coincide el subtipo ${sourceCourtSubtypeLabel(leftSubtype)}.`);
   if (sameName) reasons.push('Coinciden el nombre o la institución.');
   if (sameAddress) reasons.push('Coincide la dirección.');
-  return { distanceMeters, confidence: distanceMeters <= 25 && (sameSubtype || sameAddress) ? 'HIGH' as const : 'MEDIUM' as const, reasons };
+  const sameIdentity = sameLocality && sameName && sameAddress && (sameSubtype || (!leftSubtype && !rightSubtype));
+  const sameNearbyNamedSubtype = distanceMeters <= 80 && sameLocality && sameName && sameSubtype;
+  const highConfidence = (distanceMeters <= 35 && (sameSubtype || sameAddress)) || sameIdentity || sameNearbyNamedSubtype;
+  return { distanceMeters, confidence: highConfidence ? 'HIGH' as const : 'MEDIUM' as const, reasons };
 }
 
 function duplicateCourtSummary(court: DuplicateCourtRecord, photoCount: number) {

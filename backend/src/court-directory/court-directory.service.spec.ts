@@ -85,6 +85,19 @@ describe('community court directory', () => {
     }]);
   });
 
+  it('treats identical Frontons.net records slightly beyond 25 metres as high confidence', () => {
+    const candidates = [
+      court({ id: 3695, name: 'Frontón de Alicante', institutionName: 'Frontón de Alicante', country: 'España', province: 'Sin informar', locality: 'Alicante', address: '03700 Alicante', latitude: 38.84481, longitude: 0.09262, courtType: CommunityCourtType.FRONTON, sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/fronton-pared-izquierda/3695' }),
+      court({ id: 3698, name: 'Frontón de Alicante', institutionName: 'Frontón de Alicante', country: 'España', province: 'Sin informar', locality: 'Alicante', address: '03700 Alicante', latitude: 38.84508, longitude: 0.09272, courtType: CommunityCourtType.FRONTON, sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/fronton-pared-izquierda/3698' }),
+    ];
+
+    const matches = findCommunityCourtDuplicatePairs(candidates);
+    expect(matches[0].distanceMeters).toBeGreaterThan(25);
+    expect(matches).toMatchObject([{
+      left: { id: 3695 }, right: { id: 3698 }, confidence: 'HIGH', distanceMeters: expect.any(Number),
+    }]);
+  });
+
   it('does not mix nearby Frontons.net facilities with different subtypes', () => {
     const candidates = [
       court({ id: 251, name: 'Frontón de Villefranque', institutionName: 'Frontón de Villefranque', country: 'Francia', locality: 'Villefranque', latitude: 43.436374, longitude: -1.452907, courtType: CommunityCourtType.FRONTON, sourceName: 'Frontons.net', sourceUrl: 'https://frontons.net/fronton-plaza-libre/251' }),
