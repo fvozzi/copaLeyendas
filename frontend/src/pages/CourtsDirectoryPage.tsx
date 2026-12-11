@@ -17,7 +17,7 @@ export function CourtsDirectoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [country, setCountry] = useState('');
+  const [country, setCountry] = useState(() => defaultDirectoryCountry());
   const [courtType, setCourtType] = useState<CommunityCourtType | ''>('');
   const [gender, setGender] = useState<CommunityPlayerGender | ''>('');
   const [age, setAge] = useState('');
@@ -120,8 +120,7 @@ export function CourtsDirectoryPage() {
     const index = photoSlides.findIndex((slide) => slide.courtId === courtId && slide.photoId === photoId);
     if (index >= 0) setCarouselIndex(index);
   };
-  const topCountries = stats.byCountry.slice(0, 5);
-  const largestCountryCount = topCountries[0]?.count ?? 1;
+  const argentinaCount = stats.byCountry.find((item) => normalize(item.country) === 'argentina')?.count ?? 0;
 
   return <section className="content-band court-directory-page">
     <header className="court-directory-hero">
@@ -138,7 +137,12 @@ export function CourtsDirectoryPage() {
       <span className="court-directory-search-hint">{search ? `${visible.length} ${visible.length === 1 ? 'cancha encontrada' : 'canchas encontradas'}` : 'Los resultados se actualizan mientras escribís.'}</span>
     </section>
 
-    <Link to="/canchas/nueva" className="primary-button court-directory-add">Dar de alta una cancha</Link>
+    <section className="court-directory-argentina-focus" aria-label="Relevamiento de canchas argentinas">
+      <button type="button" className={country === 'Argentina' ? 'court-directory-argentina-count is-active' : 'court-directory-argentina-count'} onClick={() => setCountry('Argentina')} aria-pressed={country === 'Argentina'}>
+        <span>Argentina</span><strong>{argentinaCount}</strong><small>canchas relevadas</small>
+      </button>
+      <div className="court-directory-argentina-copy"><p className="eyebrow">Completemos el mapa argentino</p><h2>¿Conocés una cancha que todavía no figura?</h2><p>Ayudanos a registrar clubes, trinquetes y frontones de todo el país. Cada cancha sumada hace más fácil encontrar dónde jugar.</p><div className="court-directory-argentina-actions"><Link to="/canchas/nueva" className="primary-button court-directory-add">Sumar una cancha de Argentina</Link>{country === 'Argentina' ? <button type="button" className="secondary-button" onClick={() => setCountry('')}>Ver el mapa mundial</button> : <button type="button" className="secondary-button" onClick={() => setCountry('Argentina')}>Ver canchas de Argentina</button>}</div></div>
+    </section>
 
     <aside className="court-directory-source-note">
       <span><strong>Fuente de datos internacionales:</strong> las fichas identificadas como provenientes de Frontons.net utilizan información recopilada por su comunidad.</span>
@@ -146,15 +150,9 @@ export function CourtsDirectoryPage() {
     </aside>
 
     <section className="court-directory-stats" aria-label="Indicadores del directorio">
-      <article className="court-directory-stat-courts">
-        <div className="court-directory-stat-total"><strong>{stats.courts}</strong><span>Canchas</span></div>
-        <div className="court-directory-country-overview" aria-label="Canchas por país">
-          <div className="court-directory-country-heading"><b>{`${stats.byCountry.length} países representados`}</b><span>Principales ubicaciones</span></div>
-          <div className="court-directory-country-ranking">{topCountries.map(({ country: countryName, count }) => <button type="button" key={countryName} className={country === countryName ? 'is-active' : ''} onClick={() => setCountry(country === countryName ? '' : countryName)}><span><b>{countryName}</b><i style={{ width: `${Math.max(8, count / largestCountryCount * 100)}%` }} /></span><em>{count}</em></button>)}</div>
-          {stats.byCountry.length > topCountries.length && <details className="court-directory-all-countries"><summary>{`Ver los ${stats.byCountry.length} países`}</summary><div>{stats.byCountry.map(({ country: countryName, count }) => <button type="button" key={countryName} onClick={() => setCountry(countryName)}><span>{countryName}</span><b>{count}</b></button>)}</div></details>}
-        </div>
-      </article>
-      <article><strong>{stats.localities}</strong><span>Localidades</span></article>
+      <article className="court-directory-stat-world"><strong>{stats.courts}</strong><span>Canchas en todo el mundo</span></article>
+      <article><strong>{stats.byCountry.length}</strong><span>Países representados</span></article>
+      <article><strong>{stats.localities}</strong><span>Localidades relevadas</span></article>
       <article><strong>{stats.players.toLocaleString('es-AR')}</strong><span>Jugadores/as informados</span></article>
     </section>
 
@@ -204,6 +202,17 @@ export function CourtsDirectoryPage() {
     </article>)}</div>{resultPages > 1 && <div className="activity-pagination court-directory-pagination"><button type="button" className="secondary-button" disabled={visiblePage <= 1} onClick={() => setResultPage((current) => Math.max(1, current - 1))}>Anterior</button><span>{`Página ${visiblePage} de ${resultPages}`}</span><button type="button" className="secondary-button" disabled={visiblePage >= resultPages} onClick={() => setResultPage((current) => Math.min(resultPages, current + 1))}>Siguiente</button></div>}</div></>}
     {carouselIndex !== null && <CourtPhotoCarousel slides={photoSlides} initialIndex={carouselIndex} onClose={() => setCarouselIndex(null)} />}
   </section>;
+}
+
+export function defaultDirectoryCountry(
+  locale = typeof navigator === 'undefined' ? '' : navigator.language,
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+) {
+  const argentinaTimeZone = timeZone === 'America/Buenos_Aires' || timeZone.startsWith('America/Argentina/');
+  const argentinaLocale = /(?:^|[-_])AR$/i.test(locale);
+  if (argentinaTimeZone) return 'Argentina';
+  if (timeZone && !['UTC', 'Etc/UTC'].includes(timeZone)) return '';
+  return argentinaLocale ? 'Argentina' : '';
 }
 
 export function filterCommunityCourts<T extends CommunityCourt>(courts: T[], filters: { search: string; country: string; courtType?: CommunityCourtType | ''; gender: CommunityPlayerGender | ''; age?: number; currentlyInUse?: boolean; hasSchool?: boolean; hasPhotos?: boolean; hasContact?: boolean }) {

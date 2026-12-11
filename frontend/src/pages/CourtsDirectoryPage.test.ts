@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { getPublicCourtCatalog, getPublicCourtDetails } from '../lib/api';
 import type { CommunityCourt } from '../types';
-import { calculateDirectoryStats, CourtsDirectoryPage, distanceInKilometers, filterCommunityCourts, sortCommunityCourts } from './CourtsDirectoryPage';
+import { calculateDirectoryStats, CourtsDirectoryPage, defaultDirectoryCountry, distanceInKilometers, filterCommunityCourts, sortCommunityCourts } from './CourtsDirectoryPage';
 
 vi.mock('../components/CourtMap', () => ({ CourtMap: () => null }));
 vi.mock('../lib/api', () => ({
@@ -17,6 +17,13 @@ const courts: CommunityCourt[] = [
   { id: 1, name: 'Cancha principal', organizationType: 'CLUB', institutionName: 'Club Paraná', crestUrl: '/escudo.webp', country: 'Argentina', province: 'Entre Ríos', locality: 'Paraná', address: null, courtType: 'TRINQUET', frontisFinish: 'TRADITIONAL', courtColor: 'WHITE', history: 'Sede del primer torneo barrial.', inaugurationDate: '1950-05-10', contactName: 'Secretaría del club', contactPhone: '+54 9 11 1234-5678', contactEmail: 'club@example.com', contactUrl: 'https://example.com', hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, photos: [{ id: 1, url: '/foto.jpg', originalName: 'foto.jpg' }], trinquetShareMaterial: 'WOOD', trinquetShareMaterialOther: null, frontonWallOrientation: null, frontonTambur: null, frontonHasCacerola: null, frontonBackType: null, frontonReboundMaterial: null, latitude: -31, longitude: -60, locationConfirmed: true, lengthMeters: null, widthMeters: null, totalPlayers: 20, createdAt: '', playerGroups: [{ gender: 'FEMALE', minAge: 18, maxAge: 59, playerCount: 20 }] },
   { id: 2, name: 'Frontón Sur', organizationType: 'ASSOCIATION', institutionName: 'Asociación Sur', crestUrl: null, country: 'Uruguay', province: 'Montevideo', locality: 'Montevideo', address: null, courtType: 'FRONTON', frontisFinish: 'HARD_STONE', courtColor: 'BLUE', history: null, inaugurationDate: null, contactName: null, contactPhone: null, contactEmail: null, contactUrl: null, hasSchool: false, hasCourtKeeper: false, currentlyInUse: false, photos: [], trinquetShareMaterial: null, trinquetShareMaterialOther: null, frontonWallOrientation: 'LEFT_LONG', frontonTambur: 'BOTH', frontonHasCacerola: true, frontonBackType: 'REBOUND', frontonReboundMaterial: 'Material', latitude: -34, longitude: -56, locationConfirmed: true, lengthMeters: null, widthMeters: null, totalPlayers: 12, createdAt: '', playerGroups: [{ gender: 'MALE', minAge: 60, maxAge: 80, playerCount: 12 }] },
 ];
+
+it('focuses Argentina for Argentine browsers and keeps the global view elsewhere', () => {
+  expect(defaultDirectoryCountry('es-AR', 'UTC')).toBe('Argentina');
+  expect(defaultDirectoryCountry('es-ES', 'America/Argentina/Cordoba')).toBe('Argentina');
+  expect(defaultDirectoryCountry('es-AR', 'Europe/Madrid')).toBe('');
+  expect(defaultDirectoryCountry('es-UY', 'America/Montevideo')).toBe('');
+});
 
 it('filters public courts by location, sex and age range', () => {
   expect(filterCommunityCourts(courts, { search: 'parana', country: '', gender: 'FEMALE', age: 40 }).map((court) => court.id)).toEqual([1]);
@@ -106,7 +113,8 @@ it('uses the institution as the main card title and the court name as secondary 
   expect(card.querySelector<HTMLAnchorElement>('.community-court-source a[href="https://www.frontons.net"]')).not.toBeNull();
   expect(card.querySelector<HTMLAnchorElement>('.community-court-source a[href="https://www.frontons.net/trinquet/1"]')).not.toBeNull();
   const stats = container.querySelector('.court-directory-stats')!;
-  expect(stats.textContent).toContain('Argentina1');
+  expect(container.querySelector('.court-directory-argentina-count')?.textContent).toContain('Argentina1');
+  expect(stats.textContent).toContain('1Canchas en todo el mundo');
   expect(stats.textContent).not.toContain('Con escuelita');
 
   await act(async () => root.unmount());

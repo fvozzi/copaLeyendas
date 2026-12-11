@@ -255,6 +255,42 @@
 .court-directory-source-note strong { color: var(--forest); }
 .court-directory-source-note a { flex: 0 0 auto; color: var(--clay); font-weight: 800; }
 
+.court-directory-argentina-focus {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.62fr) minmax(0, 1.8fr);
+  gap: clamp(1rem, 3vw, 2.5rem);
+  align-items: stretch;
+  padding: clamp(1rem, 2.5vw, 1.6rem);
+  border: 1px solid rgba(23, 63, 57, 0.18);
+  border-radius: 18px;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.94), rgba(238, 242, 238, 0.84));
+}
+
+.court-directory-argentina-count {
+  display: grid;
+  min-height: 190px;
+  align-content: center;
+  justify-items: start;
+  padding: 1.25rem 1.4rem;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #0d302c, #1d564e);
+  color: white;
+  text-align: left;
+  cursor: pointer;
+}
+.court-directory-argentina-count:hover,
+.court-directory-argentina-count:focus-visible { transform: translateY(-1px); box-shadow: 0 12px 30px rgba(23, 63, 57, 0.2); }
+.court-directory-argentina-count.is-active { border-color: #f2ae98; }
+.court-directory-argentina-count > span { color: #f2ae98; font-size: 0.82rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; }
+.court-directory-argentina-count strong { font-family: 'Newsreader', serif; font-size: clamp(4.4rem, 9vw, 7rem); line-height: 0.9; }
+.court-directory-argentina-count small { margin-top: 0.45rem; color: rgba(255, 255, 255, 0.78); font-weight: 700; }
+.court-directory-argentina-copy { display: grid; align-content: center; justify-items: start; }
+.court-directory-argentina-copy .eyebrow { margin: 0 0 0.2rem; }
+.court-directory-argentina-copy h2 { max-width: 24ch; margin: 0; color: var(--forest); font-family: 'Newsreader', serif; font-size: clamp(2rem, 4vw, 3.4rem); line-height: 0.98; }
+.court-directory-argentina-copy > p:not(.eyebrow) { max-width: 62ch; margin: 0.75rem 0 1rem; color: var(--ink-soft); }
+.court-directory-argentina-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+
 .court-directory-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -274,6 +310,8 @@
   color: var(--ink-soft);
   text-align: left;
 }
+
+.court-directory-stats .court-directory-stat-world { background: #fff5f1; border-color: rgba(207, 100, 72, 0.24); }
 
 .court-directory-stats button.is-active {
   border-color: var(--forest);
@@ -297,45 +335,6 @@
   font-size: 0.78rem;
   font-weight: 700;
 }
-
-.court-directory-stat-courts {
-  grid-column: span 2;
-  grid-template-columns: minmax(110px, 0.65fr) minmax(0, 2fr);
-  gap: 1rem;
-  align-items: center;
-}
-
-.court-directory-stat-total { display: grid; }
-
-.court-directory-country-overview { display: grid; min-width: 0; gap: 0.65rem; }
-.court-directory-country-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.court-directory-country-heading b { color: var(--ink); font-size: 0.82rem; }
-.court-directory-country-heading span { margin: 0; color: var(--ink-soft); font-size: 0.7rem; }
-.court-directory-country-ranking { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.45rem; }
-.court-directory-country-ranking button {
-  display: grid;
-  min-width: 0;
-  min-height: 48px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.45rem;
-  align-items: center;
-  padding: 0.45rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
-  text-align: left;
-}
-.court-directory-country-ranking button > span { display: grid; min-width: 0; gap: 0.25rem; margin: 0; }
-.court-directory-country-ranking button b { overflow: hidden; font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap; }
-.court-directory-country-ranking button i { display: block; height: 3px; border-radius: 999px; background: var(--clay); }
-.court-directory-country-ranking button em { color: var(--forest); font-family: 'Newsreader', serif; font-size: 1rem; font-style: normal; }
-.court-directory-country-ranking button.is-active { border-color: var(--forest); background: rgba(23, 63, 57, 0.08); color: var(--ink); }
-.court-directory-all-countries summary { width: fit-content; color: var(--clay); font-size: 0.7rem; font-weight: 800; cursor: pointer; }
-.court-directory-all-countries > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; margin-top: 0.55rem; }
-.court-directory-all-countries button { display: flex; min-width: 0; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0.45rem; border: 0; border-radius: 6px; background: rgba(23, 63, 57, 0.05); color: var(--ink); font-size: 0.68rem; text-align: left; }
-.court-directory-all-countries button span { overflow: hidden; margin: 0; text-overflow: ellipsis; white-space: nowrap; }
-.court-directory-all-countries button b { color: var(--forest); }
 
 .court-directory-filter-panel {
   display: grid;
@@ -1196,7 +1195,6 @@
 
 @media (max-width: 1100px) {
   .court-directory-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .court-directory-country-ranking { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .community-court-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1218,13 +1216,18 @@
   .court-directory-search-field input { min-height: 60px; padding-right: 5.5rem; font-size: 16px; }
   .court-directory-search-hint { grid-column: 1; }
   .court-directory-source-note { display: grid; justify-items: start; }
+  .court-directory-argentina-focus { grid-template-columns: 1fr; padding: 0.8rem; border-radius: 14px; }
+  .court-directory-argentina-count { min-height: 132px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; padding: 1rem 1.1rem; }
+  .court-directory-argentina-count strong { grid-row: 1 / span 2; grid-column: 2; font-size: 4.6rem; }
+  .court-directory-argentina-count small { margin-top: 0; }
+  .court-directory-argentina-copy { padding: 0.35rem 0.25rem 0.2rem; }
+  .court-directory-argentina-copy h2 { font-size: 2.15rem; }
+  .court-directory-argentina-actions { display: grid; width: 100%; grid-template-columns: 1fr; }
+  .court-directory-argentina-actions .secondary-button { width: 100%; }
   .court-directory-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
-  .court-directory-stat-courts { grid-column: 1 / -1; grid-template-columns: 1fr; gap: 0.7rem; }
   .court-directory-stats > article,
   .court-directory-stats > button { min-height: 82px; padding: 0.7rem 0.8rem; }
   .court-directory-stats strong { font-size: clamp(1.8rem, 9vw, 2.35rem); }
-  .court-directory-country-ranking,
-  .court-directory-all-countries > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .court-directory-filters,
   .court-form-grid,
   .community-court-grid { grid-template-columns: 1fr; }
