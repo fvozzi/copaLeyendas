@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, MoreThanOrEqual, Repository } from 'typeorm';
 import { type AuthenticatedUser } from '../auth/current-user.decorator';
@@ -31,6 +31,7 @@ import { TournamentZoneVenuePlan } from './tournament-zone-venue-plan.entity';
 import { preservedProgramAssignments } from './distribution-program';
 import { inferredKnockoutStage, zoneMatchDefinitions, ZoneMethodology, type ZoneParticipantDefinition } from './tournament-methodology';
 import { normalizeMatchPhoto, renderMatchLogoWatermark, renderMatchResultCard } from './match-result-card';
+import { PlayerPortalService } from './player-portal.service';
 
 @Injectable()
 export class TournamentsService {
@@ -45,6 +46,7 @@ export class TournamentsService {
     @InjectRepository(Venue) private venues: Repository<Venue>,
     @InjectRepository(VenueLeaderAssignment) private assignments: Repository<VenueLeaderAssignment>,
     @InjectRepository(PairRegistration) private r: Repository<PairRegistration>,
+    @Optional() private playerPortal: PlayerPortalService | undefined = undefined,
   ) {}
 
   list() { return this.t.find({ order: { startsAt: 'DESC', id: 'DESC' } }); }
@@ -940,6 +942,10 @@ export class TournamentsService {
       changes.courtId = dto.courtId;
     }
     await this.slots.update(id, changes);
+    await Promise.all([
+      this.playerPortal?.notifyScheduleChange(id),
+      this.playerPortal?.notifyCourtProgress(slot.tournamentId, changes.courtId ?? slot.courtId),
+    ]);
     return { ...slot, ...changes };
   }
 
@@ -1058,7 +1064,7 @@ export class TournamentsService {
     }
     const storedName = await storeMatchPhotoBuffer(normalized.data, '.jpg');
     try {
-      return await this.withLockedMatch(initial, async (manager) => {
+      const saved = await this.withLockedMatch(initial, async (manager) => {
         const repository = manager.getRepository(TournamentMatch);
         const match = await repository.findOneBy({ id });
         if (!match) throw new NotFoundException('Partido no encontrado');
@@ -1073,6 +1079,8 @@ export class TournamentsService {
         await repository.save(match);
         return { ...match, resultPhotoStoredName: undefined, resultPhotoAvailable: true };
       });
+      await this.playerPortal?.notifyCourtProgress(slot.tournamentId, slot.courtId);
+      return saved;
     } catch (error) {
       await removeMatchResultPhoto(storedName);
       throw error;
@@ -1214,6 +1222,7 @@ export class TournamentsService {
       if (previousResultName !== sourceName && previousResultName !== decoratedName) await removeMatchResultPhoto(previousResultName);
       if (replacementSourceName && previousSourceName && previousSourceName !== replacementSourceName) await removeMatchResultPhoto(previousSourceName);
       if (previousCleanName && previousCleanName !== cleanName) await removeMatchResultPhoto(previousCleanName);
+      await this.playerPortal?.notifyCourtProgress(slot.tournamentId, slot.courtId);
       return saved;
     } catch (error) {
       if (decoratedName) await removeMatchResultPhoto(decoratedName);

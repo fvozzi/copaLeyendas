@@ -35,6 +35,7 @@ import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage';
 import { AdminCommunityCourtsPage } from './pages/AdminCommunityCourtsPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { MyCopaPage } from './pages/MyCopaPage';
 
 const CourtsDirectoryPage = lazy(() => import('./pages/CourtsDirectoryPage').then((module) => ({ default: module.CourtsDirectoryPage })));
 const CourtSubmissionPage = lazy(() => import('./pages/CourtSubmissionPage').then((module) => ({ default: module.CourtSubmissionPage })));
@@ -54,6 +55,7 @@ export default function App() {
             <Route path="/post/:slug" element={<PostPage />} />
             <Route path="/inscripcion" element={<RegistrationPage />} />
             <Route path="/cuil" element={<TeamCuilPage />} />
+            <Route path="/mi-copa" element={<MyCopaPage />} />
             <Route path="/canchas" element={<Suspense fallback={<div className="inline-state">Cargando mapa de canchas...</div>}><CourtsDirectoryPage /></Suspense>} />
             <Route path="/canchas/nueva" element={<Suspense fallback={<div className="inline-state">Cargando formulario...</div>}><CourtSubmissionPage /></Suspense>} />
           </Route>

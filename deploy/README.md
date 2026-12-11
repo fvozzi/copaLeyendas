@@ -76,7 +76,18 @@ COMMUNITY_COURT_PHOTO_STORAGE_DIR=/var/www/copa-leyendas/shared/community-courts
 GOOGLE_DRIVE_ROOT_FOLDER_ID=ID_DE_CARPETA
 # JSON de cuenta de servicio en una linea, preferentemente codificado base64.
 GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON=JSON_O_BASE64
+WEB_PUSH_PUBLIC_KEY=CLAVE_PUBLICA_VAPID
+WEB_PUSH_PRIVATE_KEY=CLAVE_PRIVADA_VAPID
+WEB_PUSH_SUBJECT=mailto:info@copaleyendas.com.ar
 ```
+
+Las claves de notificaciones para `Mi Copa` se generan una sola vez desde el directorio del backend:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Copiar el par resultante al `.env` compartido del backend y conservarlo entre despliegues: las suscripciones existentes dependen de esa clave pública.
 
 ### Fotos de jugadoras en Google Drive
 

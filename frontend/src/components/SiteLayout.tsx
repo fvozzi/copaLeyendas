@@ -46,6 +46,9 @@ function SiteLayoutContent() {
           <NavLink to="/canchas" className="site-nav-link">
             {sectionMeta.canchas.label}
           </NavLink>
+          <NavLink to="/mi-copa" className="site-nav-link site-nav-link-accent">
+            Mi Copa
+          </NavLink>
           <label className="site-language-switcher" onClick={(event) => event.stopPropagation()}>
             <span className="site-language-label">Idioma</span>
             <select value={locale} onChange={(event) => { setLocale(event.target.value as typeof locale); setMenuOpen(false); }} aria-label="Idioma del sitio">

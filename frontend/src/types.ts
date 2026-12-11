@@ -563,6 +563,29 @@ export interface PublicCurrentTournament { tournament: PublicTournament | null; 
 export interface TournamentOperations { tournament: Pick<Tournament, 'id' | 'name' | 'startsAt' | 'endsAt'> | null; courts: Court[]; slots: TournamentScheduleSlot[]; }
 export interface VenuePlayerRosterItem { id: number; venueId: number; venueName: string; playerId: number; fullName: string; dni: string; phone: string; category: string; team: string; }
 export interface PublicProgramMapData { detail: TournamentDetail | null; slots: TournamentScheduleSlot[]; }
+export interface PlayerPortalMatch {
+  id: number;
+  sequence: number;
+  status: string;
+  stage: string;
+  zoneName: string;
+  category: string;
+  scheduledAt: string | null;
+  estimatedAt: string | null;
+  matchesAhead: number;
+  court: { id: number; name: string; venue: { id: number; name: string; address: string | null; city: string | null; provinceName: string | null } | null } | null;
+  opponent: { id: number; name: string; players: string[] } | null;
+  score: { own: number; opponent: number } | null;
+}
+export interface PlayerPortalDashboard {
+  tournament: Pick<Tournament, 'id' | 'name' | 'startsAt' | 'endsAt' | 'city'> | null;
+  player: { fullName: string; documentNumber: string } | null;
+  teams: { id: number; name: string; category: string; players: string[] }[];
+  matches: PlayerPortalMatch[];
+  nextMatch: PlayerPortalMatch | null;
+  estimateUpdatedAt: string;
+}
+export interface PlayerPushConfig { enabled: boolean; publicKey: string | null; }
 export interface TournamentScheduleSlot { capacityWarning?: string | null; zoneCapacity?: number | null; id: number; matchId?: number | null; match?: TournamentMatch | null; tournamentId: number; tournamentCategoryId: number; zoneName: string; matchOrder: number; stage: 'ZONE' | 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL'; sequence: number; courtId: number | null; court: Court | null; scheduledAt: string | null; tournamentCategory: TournamentCategory; }
 
 export interface Player {

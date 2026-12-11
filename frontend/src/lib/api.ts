@@ -12,6 +12,7 @@ import type {
   PublicRegistrationResponse,
   PublicCurrentTournament,
   PublicProgramMapData,
+  PlayerPortalDashboard, PlayerPushConfig,
   TournamentDistribution,
   RegistrationAccessGrant,
   CompleteTeamRemovalImpact,
@@ -260,6 +261,28 @@ export function getPublicCurrentTournament() {
 
 export function getPublicProgramMap() {
   return request<PublicProgramMapData>('/public/tournaments/current/map');
+}
+
+export function getPlayerPortal(documentNumber: string) {
+  return request<PlayerPortalDashboard>('/public/tournaments/current/player', {
+    method: 'POST', body: JSON.stringify({ documentNumber }),
+  });
+}
+
+export function getPlayerPushConfig() {
+  return request<PlayerPushConfig>('/public/tournaments/player/push-config');
+}
+
+export function subscribePlayerPush(documentNumber: string, subscription: PushSubscriptionJSON) {
+  return request<{ subscribed: true }>('/public/tournaments/player/push-subscriptions', {
+    method: 'POST', body: JSON.stringify({ documentNumber, endpoint: subscription.endpoint, keys: subscription.keys }),
+  });
+}
+
+export function unsubscribePlayerPush(endpoint: string) {
+  return request<{ subscribed: false }>('/public/tournaments/player/push-subscriptions', {
+    method: 'DELETE', body: JSON.stringify({ endpoint }),
+  });
 }
 
 export function createPublicRegistration(payload: PublicRegistrationPayload) {

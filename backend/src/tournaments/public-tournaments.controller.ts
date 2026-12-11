@@ -1,10 +1,12 @@
-import { Controller, Get, Param, ParseIntPipe, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, ParseIntPipe, Post, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { TournamentQueryService } from './tournament-query.service';
+import { PlayerPortalLookupDto, PlayerPushSubscriptionDto } from './player-portal.dto';
+import { PlayerPortalService } from './player-portal.service';
 
 @Controller('public/tournaments')
 export class PublicTournamentsController {
-  constructor(private readonly tournaments: TournamentQueryService) {}
+  constructor(private readonly tournaments: TournamentQueryService, private readonly playerPortal: PlayerPortalService) {}
 
   @Get('current')
   current() {
@@ -14,6 +16,26 @@ export class PublicTournamentsController {
   @Get('current/map')
   map() {
     return this.tournaments.currentPublicMap();
+  }
+
+  @Post('current/player')
+  player(@Body() dto: PlayerPortalLookupDto) {
+    return this.playerPortal.lookup(dto.documentNumber);
+  }
+
+  @Get('player/push-config')
+  pushConfig() {
+    return this.playerPortal.pushConfig();
+  }
+
+  @Post('player/push-subscriptions')
+  subscribe(@Body() dto: PlayerPushSubscriptionDto, @Headers('user-agent') userAgent?: string) {
+    return this.playerPortal.subscribe(dto, userAgent);
+  }
+
+  @Delete('player/push-subscriptions')
+  unsubscribe(@Body() dto: { endpoint: string }) {
+    return this.playerPortal.unsubscribe(dto.endpoint);
   }
 
   @Get('matches/:id/photo')

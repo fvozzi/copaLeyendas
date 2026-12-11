@@ -1,0 +1,44 @@
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, expect, it, vi } from 'vitest';
+import { MyCopaPage } from './MyCopaPage';
+import { getPlayerPortal } from '../lib/api';
+
+vi.mock('../lib/api', () => ({
+  getPlayerPortal: vi.fn(), getPlayerPushConfig: vi.fn(), subscribePlayerPush: vi.fn(), unsubscribePlayerPush: vi.fn(),
+}));
+
+let root: Root;
+let container: HTMLDivElement;
+
+afterEach(async () => {
+  if (root) await act(async () => root.unmount());
+  container?.remove();
+  localStorage.clear();
+  vi.clearAllMocks();
+});
+
+it('finds a player by document and emphasizes the estimated next match', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.mocked(getPlayerPortal).mockResolvedValue({
+    tournament: { id: 1, name: 'Copa 2027', startsAt: '2027-02-26', endsAt: '2027-02-28', city: 'Buenos Aires' },
+    player: { fullName: 'Ana Pérez', documentNumber: '••••3456' },
+    teams: [{ id: 20, name: 'Córdoba', category: 'Damas A', players: ['Ana Pérez', 'Bea Díaz'] }],
+    matches: [{ id: 11, sequence: 8, status: 'READY', stage: 'ZONE', zoneName: 'Zona B', category: 'Damas A', scheduledAt: '2027-02-26T17:00:00Z', estimatedAt: '2027-02-26T17:40:00Z', matchesAhead: 2, court: { id: 8, name: 'Cancha 1', venue: { id: 4, name: 'Club Centro', address: 'Mitre 10', city: 'Buenos Aires', provinceName: 'CABA' } }, opponent: { id: 30, name: 'Rosario', players: ['Rival Uno', 'Rival Dos'] }, score: null }],
+    nextMatch: { id: 11, sequence: 8, status: 'READY', stage: 'ZONE', zoneName: 'Zona B', category: 'Damas A', scheduledAt: '2027-02-26T17:00:00Z', estimatedAt: '2027-02-26T17:40:00Z', matchesAhead: 2, court: { id: 8, name: 'Cancha 1', venue: { id: 4, name: 'Club Centro', address: 'Mitre 10', city: 'Buenos Aires', provinceName: 'CABA' } }, opponent: { id: 30, name: 'Rosario', players: ['Rival Uno', 'Rival Dos'] }, score: null },
+    estimateUpdatedAt: '2027-02-26T16:20:00Z',
+  });
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(MyCopaPage)));
+  const input = container.querySelector<HTMLInputElement>('#player-document')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '32123456');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => container.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+
+  expect(getPlayerPortal).toHaveBeenCalledWith('32123456');
+  expect(container.querySelector('.my-copa-next')?.textContent).toContain('Quedan 2 partidos antes del tuyo');
+  expect(container.querySelector('.my-copa-next')?.textContent).toContain('Rosario');
+  expect(container.textContent).toContain('Club Centro · Cancha 1');
+});

@@ -25,6 +25,7 @@ it('shows FAQ and social channels while keeping registration and Museo out of pu
   expect(navigation.querySelector('a[href="/inscripcion"]')).toBeNull();
   expect(navigation.querySelector('a[href="/museo-pelotari"]')).toBeNull();
   expect(navigation.querySelector('a[href="/canchas"]')?.textContent).toBe('Mapa de Canchas');
+  expect(navigation.querySelector('a[href="/mi-copa"]')?.textContent).toBe('Mi Copa');
   expect(navigation.querySelector('a[aria-label*="Instagram"]')).not.toBeNull();
   expect(navigation.querySelector('a[aria-label*="YouTube"]')).not.toBeNull();
   expect(navigation.querySelector('.site-language-switcher select')).not.toBeNull();
