@@ -269,6 +269,12 @@ export function getPlayerPortal(documentNumber: string) {
   });
 }
 
+export function getPlayerPortalPreview(tournamentId: number, documentNumber: string) {
+  return request<PlayerPortalDashboard>(`/tournaments/${tournamentId}/player-portal/preview`, {
+    method: 'POST', body: JSON.stringify({ documentNumber }),
+  }, true);
+}
+
 export function getPlayerPushConfig() {
   return request<PlayerPushConfig>('/public/tournaments/player/push-config');
 }
@@ -277,6 +283,18 @@ export function subscribePlayerPush(documentNumber: string, subscription: PushSu
   return request<{ subscribed: true }>('/public/tournaments/player/push-subscriptions', {
     method: 'POST', body: JSON.stringify({ documentNumber, endpoint: subscription.endpoint, keys: subscription.keys }),
   });
+}
+
+export function subscribePlayerPreviewPush(tournamentId: number, documentNumber: string, subscription: PushSubscriptionJSON) {
+  return request<{ subscribed: true }>(`/tournaments/${tournamentId}/player-portal/push-subscriptions`, {
+    method: 'POST', body: JSON.stringify({ documentNumber, endpoint: subscription.endpoint, keys: subscription.keys }),
+  }, true);
+}
+
+export function sendPlayerPreviewTestNotification(tournamentId: number, documentNumber: string) {
+  return request<{ sent: number }>(`/tournaments/${tournamentId}/player-portal/test-notification`, {
+    method: 'POST', body: JSON.stringify({ documentNumber }),
+  }, true);
 }
 
 export function unsubscribePlayerPush(endpoint: string) {

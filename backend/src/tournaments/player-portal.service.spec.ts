@@ -41,8 +41,10 @@ describe('PlayerPortalService', () => {
       match: { id: 11, status: MatchStatus.READY, homeRegistrationId: 20, awayRegistrationId: 30, homeRegistration: ownRegistration, awayRegistration: rival, homeScore: null, awayScore: null, startedAt: null },
       tournamentCategory: { category: { name: 'Damas A' } }, stage: 'ZONE', zoneName: 'Zona A',
     };
+    const tournament = { id: 1, name: 'Copa 2027', status: TournamentStatus.DRAFT, startsAt: '2027-02-26', endsAt: '2027-02-28', city: 'Buenos Aires' };
+    const tournamentRepository = { findOne: vi.fn(async () => null), findOneBy: vi.fn(async () => tournament) };
     const service = new PlayerPortalService(
-      { findOne: vi.fn(async () => ({ id: 1, name: 'Copa 2027', status: TournamentStatus.ACTIVE, startsAt: '2027-02-26', endsAt: '2027-02-28', city: 'Buenos Aires' })) } as never,
+      tournamentRepository as never,
       { find: vi.fn(async () => [{ categoryId: 2, category: { id: 2, name: 'Damas A' } }]) } as never,
       { find: vi.fn(async () => [ownRegistration]) } as never,
       { find: vi.fn(async () => [earlier, own]) } as never,
@@ -50,8 +52,10 @@ describe('PlayerPortalService', () => {
       { get: vi.fn(() => undefined) } as never,
     );
 
-    const dashboard = await service.lookup(' ar 12.345/x ');
+    const dashboard = await service.lookup(' ar 12.345/x ', 1);
 
+    expect(tournamentRepository.findOneBy).toHaveBeenCalledWith({ id: 1 });
+    expect(tournamentRepository.findOne).not.toHaveBeenCalled();
     expect(dashboard.player).toMatchObject({ fullName: 'Ana Pérez', documentNumber: '••••345X' });
     expect(dashboard.nextMatch).toMatchObject({ id: 11, matchesAhead: 1, estimatedAt: '2027-02-26T14:40:00.000Z' });
     expect(dashboard.nextMatch?.opponent).toMatchObject({ name: 'Rosario' });

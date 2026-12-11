@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Param, ParseIntPipe, Patch, Post, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Headers, Param, ParseIntPipe, Patch, Post, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
@@ -13,6 +13,8 @@ import { ProgramScenarioDto } from './program-scenario.dto';
 import { TournamentVenuePdfService } from './tournament-venue-pdf.service';
 import { TournamentVenueRosterService } from './tournament-venue-roster.service';
 import { ZoneMethodology } from './tournament-methodology';
+import { PlayerPortalLookupDto, PlayerPushSubscriptionDto } from './player-portal.dto';
+import { PlayerPortalService } from './player-portal.service';
 
 class ScheduleMatchDto { @IsDateString() scheduledAt: string; }
 class ResultDto { @IsInt() homeScore: number; @IsInt() awayScore: number; }
@@ -25,7 +27,7 @@ class AttendanceDto { @IsBoolean() present: boolean; }
 @Controller('tournaments')
 @UseGuards(JwtAuthGuard)
 export class TournamentsController {
-  constructor(private s: TournamentsService, private q: TournamentQueryService, private venuePdf: TournamentVenuePdfService, private venueRoster: TournamentVenueRosterService) {}
+  constructor(private s: TournamentsService, private q: TournamentQueryService, private venuePdf: TournamentVenuePdfService, private venueRoster: TournamentVenueRosterService, private playerPortal: PlayerPortalService) {}
   @Get() list() { return this.s.list(); }
   @Get('operations') operations(@CurrentUser() user: AuthenticatedUser) { return this.s.operations(user); }
   @Get('operations/players') operationPlayers(@CurrentUser() user: AuthenticatedUser) { return this.venueRoster.currentForUser(user); }
@@ -34,6 +36,21 @@ export class TournamentsController {
   @Get('categories/:id/registration-placements') registrationPlacements(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) { this.assertDirector(user); return this.q.registrationPlacements(id); }
   @Get('zones/:id/matches') async matches(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) { await this.s.assertZoneAccess(user, id); return this.s.matches(id); }
   @Get(':id') detail(@Param('id', ParseIntPipe) id: number) { return this.q.detail(id); }
+  @Post(':id/player-portal/preview')
+  playerPortalPreview(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: PlayerPortalLookupDto) {
+    this.assertDirector(user);
+    return this.playerPortal.lookup(dto.documentNumber, id);
+  }
+  @Post(':id/player-portal/push-subscriptions')
+  playerPortalSubscribe(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: PlayerPushSubscriptionDto, @Headers('user-agent') userAgent?: string) {
+    this.assertDirector(user);
+    return this.playerPortal.subscribe(dto, userAgent, id);
+  }
+  @Post(':id/player-portal/test-notification')
+  playerPortalTestNotification(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: PlayerPortalLookupDto) {
+    this.assertDirector(user);
+    return this.playerPortal.sendTestNotification(dto.documentNumber, id);
+  }
   @Get(':id/distribution') distribution(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) { this.assertDirector(user); return this.s.distributionPreview(id); }
   @Patch(':id/distribution/venue') distributionVenue(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: DistributionVenueDto) { this.assertDirector(user); return this.s.setDistributionVenue(id, dto); }
   @Patch(':id/distribution/layout') distributionLayout(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: DistributionLayoutDto) { this.assertDirector(user); return this.s.setDistributionLayout(id, dto); }

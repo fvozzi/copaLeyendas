@@ -1,8 +1,10 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { getPlayerPortal, getPlayerPushConfig, subscribePlayerPush, unsubscribePlayerPush } from '../lib/api';
+import { useSearchParams } from 'react-router-dom';
+import { getPlayerPortal, getPlayerPortalPreview, getPlayerPushConfig, sendPlayerPreviewTestNotification, subscribePlayerPreviewPush, subscribePlayerPush, unsubscribePlayerPush } from '../lib/api';
 import type { PlayerPortalDashboard, PlayerPortalMatch } from '../types';
 
 const DOCUMENT_KEY = 'copa_leyendas_player_document';
+const PREVIEW_KEY = 'copa_leyendas_player_preview_tournament';
 
 interface InstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -10,14 +12,28 @@ interface InstallPromptEvent extends Event {
 }
 
 export function MyCopaPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPreviewId = Number(searchParams.get('previewTournamentId'));
+  const [rememberedPreviewId, setRememberedPreviewId] = useState(() => {
+    const value = Number(window.localStorage.getItem(PREVIEW_KEY));
+    return Number.isInteger(value) && value > 0 ? value : null;
+  });
+  const previewTournamentId = Number.isInteger(requestedPreviewId) && requestedPreviewId > 0 ? requestedPreviewId : rememberedPreviewId;
   const [documentNumber, setDocumentNumber] = useState(() => window.localStorage.getItem(DOCUMENT_KEY) ?? '');
   const [dashboard, setDashboard] = useState<PlayerPortalDashboard | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notificationState, setNotificationState] = useState<'idle' | 'checking' | 'enabled' | 'unsupported'>('idle');
   const [notificationMessage, setNotificationMessage] = useState<string | null>(null);
+  const [testingNotification, setTestingNotification] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(() => window.matchMedia?.('(display-mode: standalone)').matches ?? false);
+
+  useEffect(() => {
+    if (!Number.isInteger(requestedPreviewId) || requestedPreviewId <= 0) return;
+    window.localStorage.setItem(PREVIEW_KEY, String(requestedPreviewId));
+    setRememberedPreviewId(requestedPreviewId);
+  }, [requestedPreviewId]);
 
   useEffect(() => {
     const onInstall = (event: Event) => { event.preventDefault(); setInstallPrompt(event as InstallPromptEvent); };
@@ -43,7 +59,9 @@ export function MyCopaPage() {
     if (normalized.length < 4) { setError('Ingresá tu número de documento.'); return; }
     setLoading(true); setError(null); setDashboard(null);
     try {
-      const result = await getPlayerPortal(normalized);
+      const result = previewTournamentId
+        ? await getPlayerPortalPreview(previewTournamentId, normalized)
+        : await getPlayerPortal(normalized);
       setDashboard(result);
       window.localStorage.setItem(DOCUMENT_KEY, normalized);
     } catch (reason) {
@@ -56,6 +74,15 @@ export function MyCopaPage() {
   function changePlayer() {
     window.localStorage.removeItem(DOCUMENT_KEY);
     setDashboard(null); setDocumentNumber(''); setError(null); setNotificationMessage(null);
+  }
+
+  function leavePreview() {
+    window.localStorage.removeItem(PREVIEW_KEY);
+    setRememberedPreviewId(null);
+    const next = new URLSearchParams(searchParams);
+    next.delete('previewTournamentId');
+    setSearchParams(next, { replace: true });
+    setDashboard(null); setError(null); setNotificationMessage(null);
   }
 
   async function enableNotifications() {
@@ -74,7 +101,8 @@ export function MyCopaPage() {
       const registration = await navigator.serviceWorker.register('/sw.js');
       let subscription = await registration.pushManager.getSubscription();
       subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKey(config.publicKey) });
-      await subscribePlayerPush(documentNumber, subscription.toJSON());
+      if (previewTournamentId) await subscribePlayerPreviewPush(previewTournamentId, documentNumber, subscription.toJSON());
+      else await subscribePlayerPush(documentNumber, subscription.toJSON());
       setNotificationState('enabled');
       setNotificationMessage('Avisos activados en este dispositivo.');
     } catch (reason) {
@@ -99,6 +127,19 @@ export function MyCopaPage() {
     }
   }
 
+  async function sendTestNotification() {
+    if (!previewTournamentId) return;
+    setTestingNotification(true); setNotificationMessage(null);
+    try {
+      const result = await sendPlayerPreviewTestNotification(previewTournamentId, documentNumber);
+      setNotificationMessage(`Notificación enviada a ${result.sent} ${result.sent === 1 ? 'dispositivo' : 'dispositivos'}.`);
+    } catch (reason) {
+      setNotificationMessage(reason instanceof Error ? reason.message : 'No pudimos enviar la notificación de prueba.');
+    } finally {
+      setTestingNotification(false);
+    }
+  }
+
   async function install() {
     if (!installPrompt) return;
     await installPrompt.prompt();
@@ -109,6 +150,7 @@ export function MyCopaPage() {
 
   if (!dashboard) return <section className="my-copa-page">
     <div className="my-copa-login">
+      {previewTournamentId && <div className="my-copa-preview-badge">Laboratorio de Dirección · no publicado</div>}
       <p className="eyebrow">Información personalizada</p>
       <h1>Mi Copa</h1>
       <p className="my-copa-lead">Encontrá tu próximo partido, la cancha y la hora estimada sin recorrer todo el fixture.</p>
@@ -125,6 +167,7 @@ export function MyCopaPage() {
   </section>;
 
   return <section className="my-copa-page my-copa-dashboard">
+    {previewTournamentId && <div className="my-copa-preview-banner"><div><strong>Vista previa administrativa</strong><span>Estás probando un torneo borrador. Este contenido no aparece en la web pública.</span></div><button type="button" className="inline-link" onClick={leavePreview}>Salir de la prueba</button></div>}
     <header className="my-copa-heading">
       <div><p className="eyebrow">Mi Copa</p><h1>Hola, {firstName(dashboard.player?.fullName)}</h1><p>{dashboard.tournament?.name ?? 'Torneo en preparación'} · Documento {dashboard.player?.documentNumber}</p></div>
       <button type="button" className="secondary-button" onClick={changePlayer}>Cambiar jugador/a</button>
@@ -137,7 +180,7 @@ export function MyCopaPage() {
         {installed ? <span className="my-copa-ok">Instalada en este dispositivo</span> : installPrompt ? <button type="button" className="secondary-button" onClick={install}>Instalar Mi Copa</button> : <p className="my-copa-help">En iPhone: Compartir → Agregar a inicio. En Android: menú del navegador → Instalar aplicación.</p>}
       </article>
       <article><p className="eyebrow">Avisos</p><h2>Recibí cambios y demoras</h2><p>Te avisaremos si cambia tu horario y cuando se acerque tu turno.</p>
-        {notificationState === 'enabled' ? <button type="button" className="secondary-button" onClick={disableNotifications}>Desactivar avisos</button> : <button type="button" className="primary-button" onClick={enableNotifications} disabled={notificationState === 'checking'}>{notificationState === 'checking' ? 'Activando…' : 'Activar avisos'}</button>}
+        {notificationState === 'enabled' ? <div className="my-copa-notification-actions"><button type="button" className="secondary-button" onClick={disableNotifications}>Desactivar avisos</button>{previewTournamentId && <button type="button" className="primary-button" onClick={sendTestNotification} disabled={testingNotification}>{testingNotification ? 'Enviando…' : 'Enviar prueba ahora'}</button>}</div> : <button type="button" className="primary-button" onClick={enableNotifications} disabled={notificationState === 'checking'}>{notificationState === 'checking' ? 'Activando…' : 'Activar avisos'}</button>}
         {notificationMessage && <small className="my-copa-notification-message" role="status">{notificationMessage}</small>}
       </article>
     </section>

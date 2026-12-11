@@ -44,12 +44,14 @@ export class PlayerPortalService {
     return { enabled: Boolean(this.publicKey && this.privateKey), publicKey: this.publicKey };
   }
 
-  async lookup(rawDocumentNumber: string) {
+  async lookup(rawDocumentNumber: string, previewTournamentId?: number) {
     const documentNumber = normalizeDocument(rawDocumentNumber);
-    const tournament = await this.tournaments.findOne({
-      where: { status: TournamentStatus.ACTIVE },
-      order: { startsAt: 'ASC', id: 'ASC' },
-    });
+    const tournament = previewTournamentId
+      ? await this.tournaments.findOneBy({ id: previewTournamentId })
+      : await this.tournaments.findOne({
+        where: { status: TournamentStatus.ACTIVE },
+        order: { startsAt: 'ASC', id: 'ASC' },
+      });
     if (!tournament) return { tournament: null, player: null, teams: [], matches: [], nextMatch: null, estimateUpdatedAt: new Date().toISOString() };
 
     const tournamentCategories = await this.categories.find({ where: { tournamentId: tournament.id }, relations: { category: true } });
@@ -93,10 +95,10 @@ export class PlayerPortalService {
     };
   }
 
-  async subscribe(dto: PlayerPushSubscriptionDto, userAgent?: string) {
+  async subscribe(dto: PlayerPushSubscriptionDto, userAgent?: string, previewTournamentId?: number) {
     this.assertPushConfigured();
     const documentNumber = normalizeDocument(dto.documentNumber);
-    await this.lookup(documentNumber);
+    await this.lookup(documentNumber, previewTournamentId);
     let subscription = await this.subscriptions.findOneBy({ endpoint: dto.endpoint });
     subscription ??= this.subscriptions.create({ endpoint: dto.endpoint });
     subscription.documentNumber = documentNumber;
@@ -105,6 +107,26 @@ export class PlayerPortalService {
     subscription.userAgent = userAgent?.slice(0, 250) || null;
     await this.subscriptions.save(subscription);
     return { subscribed: true };
+  }
+
+  async sendTestNotification(rawDocumentNumber: string, previewTournamentId: number) {
+    this.assertPushConfigured();
+    const dashboard = await this.lookup(rawDocumentNumber, previewTournamentId);
+    const documentNumber = normalizeDocument(rawDocumentNumber);
+    const next = dashboard.nextMatch;
+    const body = next
+      ? `Prueba correcta. Tu próximo partido figura ${next.estimatedAt ? `aproximadamente a las ${formatTime(new Date(next.estimatedAt))}` : 'con horario a confirmar'}.`
+      : 'Prueba correcta. Mi Copa puede enviarte avisos en este dispositivo.';
+    const subscriptionCount = await this.subscriptions.countBy({ documentNumber });
+    if (!subscriptionCount) throw new NotFoundException('Este documento todavía no activó avisos en ningún dispositivo.');
+    const sent = await this.sendToDocuments([documentNumber], {
+      title: `Notificación de prueba · ${dashboard.tournament?.name ?? 'Mi Copa'}`,
+      body,
+      url: `/mi-copa?previewTournamentId=${previewTournamentId}`,
+      key: `test:${previewTournamentId}:${Date.now()}`,
+    });
+    if (!sent) throw new ServiceUnavailableException('La suscripción existe, pero el proveedor no aceptó la notificación. Revisá los logs del backend.');
+    return { sent };
   }
 
   async unsubscribe(endpoint: string) {
@@ -197,14 +219,15 @@ export class PlayerPortalService {
     const normalized = [...new Set(documents.map(normalizeDocument).filter(Boolean))];
     if (!normalized.length) return;
     const subscriptions = await this.subscriptions.find({ where: { documentNumber: In(normalized) } });
-    await Promise.all(subscriptions.map(async (subscription) => {
-      if (subscription.lastNotificationKey === payload.key) return;
+    const results = await Promise.all(subscriptions.map(async (subscription) => {
+      if (subscription.lastNotificationKey === payload.key) return 0;
       try {
         await webPush.sendNotification({
           endpoint: subscription.endpoint,
           keys: { p256dh: subscription.p256dh, auth: subscription.auth },
         }, JSON.stringify(payload));
         await this.subscriptions.update(subscription.id, { lastNotificationKey: payload.key, lastSuccessAt: new Date(), lastFailureAt: null });
+        return 1;
       } catch (error) {
         const statusCode = pushStatusCode(error);
         if (statusCode === 404 || statusCode === 410) await this.subscriptions.delete(subscription.id);
@@ -212,8 +235,10 @@ export class PlayerPortalService {
           await this.subscriptions.update(subscription.id, { lastFailureAt: new Date() });
           this.logger.warn(`Falló Web Push (${statusCode ?? 'sin código'}): ${error instanceof Error ? error.message : String(error)}`);
         }
+        return 0;
       }
     }));
+    return results.reduce<number>((total, result) => total + result, 0);
   }
 
   private assertPushConfigured() {

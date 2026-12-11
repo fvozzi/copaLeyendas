@@ -1,11 +1,12 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MyCopaPage } from './MyCopaPage';
-import { getPlayerPortal } from '../lib/api';
+import { getPlayerPortal, getPlayerPortalPreview } from '../lib/api';
 
 vi.mock('../lib/api', () => ({
-  getPlayerPortal: vi.fn(), getPlayerPushConfig: vi.fn(), subscribePlayerPush: vi.fn(), unsubscribePlayerPush: vi.fn(),
+  getPlayerPortal: vi.fn(), getPlayerPortalPreview: vi.fn(), getPlayerPushConfig: vi.fn(), subscribePlayerPush: vi.fn(), subscribePlayerPreviewPush: vi.fn(), sendPlayerPreviewTestNotification: vi.fn(), unsubscribePlayerPush: vi.fn(),
 }));
 
 let root: Root;
@@ -29,7 +30,7 @@ it('finds a player by document and emphasizes the estimated next match', async (
     estimateUpdatedAt: '2027-02-26T16:20:00Z',
   });
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
-  await act(async () => root.render(createElement(MyCopaPage)));
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(MyCopaPage))));
   const input = container.querySelector<HTMLInputElement>('#player-document')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '32123456');
@@ -41,4 +42,26 @@ it('finds a player by document and emphasizes the estimated next match', async (
   expect(container.querySelector('.my-copa-next')?.textContent).toContain('Quedan 2 partidos antes del tuyo');
   expect(container.querySelector('.my-copa-next')?.textContent).toContain('Rosario');
   expect(container.textContent).toContain('Club Centro · Cancha 1');
+});
+
+it('uses the authenticated draft preview without publishing the tournament', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.mocked(getPlayerPortalPreview).mockResolvedValue({
+    tournament: { id: 9, name: 'Prueba Mi Copa', startsAt: null, endsAt: null, city: null },
+    player: { fullName: 'Ana Pérez', documentNumber: '••••3456' }, teams: [], matches: [], nextMatch: null,
+    estimateUpdatedAt: '2027-02-26T16:20:00Z',
+  });
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ['/mi-copa?previewTournamentId=9'], future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(MyCopaPage))));
+  const input = container.querySelector<HTMLInputElement>('#player-document')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '32123456');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => container.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+
+  expect(getPlayerPortalPreview).toHaveBeenCalledWith(9, '32123456');
+  expect(getPlayerPortal).not.toHaveBeenCalled();
+  expect(container.textContent).toContain('Vista previa administrativa');
+  expect(container.textContent).toContain('no aparece en la web pública');
 });
