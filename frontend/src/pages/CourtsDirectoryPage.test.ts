@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { getPublicCourtCatalog, getPublicCourtDetails } from '../lib/api';
 import type { CommunityCourt } from '../types';
-import { calculateDirectoryStats, CourtsDirectoryPage, defaultDirectoryCountry, distanceInKilometers, filterCommunityCourts, sortCommunityCourts } from './CourtsDirectoryPage';
+import { calculateDirectoryStats, CourtsDirectoryPage, defaultDirectoryCountry, distanceInKilometers, filterCommunityCourts, recentCommunityCourts, sortCommunityCourts } from './CourtsDirectoryPage';
 
 vi.mock('../components/CourtMap', () => ({ CourtMap: () => null }));
 vi.mock('../lib/api', () => ({
@@ -23,6 +23,18 @@ it('focuses Argentina for Argentine browsers and keeps the global view elsewhere
   expect(defaultDirectoryCountry('es-ES', 'America/Argentina/Cordoba')).toBe('Argentina');
   expect(defaultDirectoryCountry('es-AR', 'Europe/Madrid')).toBe('');
   expect(defaultDirectoryCountry('es-UY', 'America/Montevideo')).toBe('');
+});
+
+it('lists the newest courts within 7 or 30 days and respects the country focus', () => {
+  const now = new Date('2027-03-31T12:00:00Z');
+  const recent = [
+    { id: 1, country: 'Argentina', createdAt: '2027-03-30T12:00:00Z' },
+    { id: 2, country: 'Uruguay', createdAt: '2027-03-29T12:00:00Z' },
+    { id: 3, country: 'Argentina', createdAt: '2027-03-10T12:00:00Z' },
+    { id: 4, country: 'Argentina', createdAt: '2027-02-01T12:00:00Z' },
+  ];
+  expect(recentCommunityCourts(recent, 'Argentina', 7, now).map((court) => court.id)).toEqual([1]);
+  expect(recentCommunityCourts(recent, '', 30, now).map((court) => court.id)).toEqual([1, 2, 3]);
 });
 
 it('filters public courts by location, sex and age range', () => {
@@ -97,7 +109,7 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
 it('uses the institution as the main card title and the court name as secondary information', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
-  const frontonsCourt = { ...courts[0], sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/trinquet/1' };
+  const frontonsCourt = { ...courts[0], createdAt: new Date().toISOString(), sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/trinquet/1' };
   vi.mocked(getPublicCourtCatalog).mockResolvedValueOnce({
     items: [{ ...frontonsCourt, photos: [], hasPhotos: true, hasContact: true, searchText: 'cancha principal club parana' }],
     stats: { courts: 1, localities: 1, players: 20, byCountry: [{ country: 'Argentina', count: 1 }] },
@@ -116,6 +128,8 @@ it('uses the institution as the main card title and the court name as secondary 
   expect(container.querySelector('.court-directory-argentina-count')?.textContent).toContain('Argentina1');
   expect(stats.textContent).toContain('1Canchas en todo el mundo');
   expect(stats.textContent).not.toContain('Con escuelita');
+  expect(container.querySelector('.court-directory-recent')?.textContent).toContain('Últimas agregadas');
+  expect(container.querySelector('.court-directory-recent-card h3')?.textContent).toBe('Club Paraná');
 
   await act(async () => root.unmount());
   container.remove();

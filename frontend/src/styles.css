@@ -336,6 +336,32 @@
   font-weight: 700;
 }
 
+.court-directory-recent {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid rgba(23, 63, 57, 0.16);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+}
+.court-directory-recent-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
+.court-directory-recent-heading .eyebrow { margin: 0 0 0.15rem; }
+.court-directory-recent-heading h2 { margin: 0; color: var(--forest); font-family: 'Newsreader', serif; font-size: clamp(1.9rem, 3.5vw, 2.8rem); line-height: 1; }
+.court-directory-recent-heading p:not(.eyebrow) { margin: 0.35rem 0 0; color: var(--ink-soft); font-size: 0.82rem; }
+.court-directory-recent-tabs { display: flex; flex: 0 0 auto; gap: 0.35rem; padding: 0.3rem; border-radius: 999px; background: rgba(23, 63, 57, 0.08); }
+.court-directory-recent-tabs button { min-height: 38px; padding: 0.4rem 0.8rem; border: 0; border-radius: 999px; color: var(--ink-soft); background: transparent; font-weight: 800; }
+.court-directory-recent-tabs button.is-active { color: white; background: var(--forest); }
+.court-directory-recent-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; }
+.court-directory-recent-card { display: flex; min-width: 0; min-height: 190px; flex-direction: column; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: white; }
+.court-directory-recent-card > div { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--clay); font-size: 0.68rem; font-weight: 800; text-transform: uppercase; }
+.court-directory-recent-card time { color: var(--ink-soft); text-align: right; }
+.court-directory-recent-card h3 { margin: 0.85rem 0 0; color: var(--forest); font-family: 'Newsreader', serif; font-size: 1.4rem; line-height: 1; }
+.court-directory-recent-card p { margin: 0.35rem 0 0; color: var(--ink); font-size: 0.8rem; }
+.court-directory-recent-card small { margin: 0.45rem 0 0.8rem; color: var(--ink-soft); }
+.court-directory-recent-card .inline-link { align-self: flex-start; margin-top: auto; }
+.court-directory-recent-empty { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem; border-radius: 10px; color: var(--ink-soft); background: rgba(23, 63, 57, 0.06); }
+.court-directory-recent-empty strong { color: var(--forest); }
+
 .court-directory-filter-panel {
   display: grid;
   gap: 0.85rem;
@@ -1195,6 +1221,7 @@
 
 @media (max-width: 1100px) {
   .court-directory-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .court-directory-recent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .community-court-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1224,6 +1251,13 @@
   .court-directory-argentina-copy h2 { font-size: 2.15rem; }
   .court-directory-argentina-actions { display: grid; width: 100%; grid-template-columns: 1fr; }
   .court-directory-argentina-actions .secondary-button { width: 100%; }
+  .court-directory-recent { padding: 0.85rem; }
+  .court-directory-recent-heading { align-items: flex-start; flex-direction: column; }
+  .court-directory-recent-tabs { width: 100%; }
+  .court-directory-recent-tabs button { flex: 1; }
+  .court-directory-recent-grid { display: flex; margin-right: -0.85rem; padding-right: 0.85rem; overflow-x: auto; scroll-snap-type: x proximity; }
+  .court-directory-recent-card { flex: 0 0 min(78vw, 280px); scroll-snap-align: start; }
+  .court-directory-recent-empty { align-items: flex-start; flex-direction: column; }
   .court-directory-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
   .court-directory-stats > article,
   .court-directory-stats > button { min-height: 82px; padding: 0.7rem 0.8rem; }

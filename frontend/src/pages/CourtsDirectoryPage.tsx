@@ -7,6 +7,7 @@ import { ageRangeLabel, communityCourtOrganizationLabels, communityCourtTypeLabe
 import type { CommunityCourt, CommunityCourtCatalogItem, CommunityCourtDirectoryStats, CommunityCourtType, CommunityPlayerGender } from '../types';
 
 export type CommunityCourtSort = 'DEFAULT' | 'NAME' | 'LOCALITY' | 'DISTANCE' | 'PLAYERS' | 'OLDEST' | 'NEWEST';
+type RecentCourtWindow = 'WEEK' | 'MONTH';
 const resultsPerPage = 24;
 const emptyStats: CommunityCourtDirectoryStats = { courts: 0, localities: 0, players: 0, byCountry: [] };
 
@@ -34,6 +35,7 @@ export function CourtsDirectoryPage() {
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
   const [carouselIndex, setCarouselIndex] = useState<number | null>(null);
   const [resultPage, setResultPage] = useState(1);
+  const [recentWindow, setRecentWindow] = useState<RecentCourtWindow>('MONTH');
 
   useEffect(() => {
     getPublicCourtCatalog().then((catalog) => { setCourts(catalog.items); setStats(catalog.stats); }).catch((reason: Error) => setError(reason.message)).finally(() => setLoading(false));
@@ -57,6 +59,7 @@ export function CourtsDirectoryPage() {
   const pageCatalogCourts = useMemo(() => visible.slice((visiblePage - 1) * resultsPerPage, visiblePage * resultsPerPage), [visible, visiblePage]);
   const pageCourts = useMemo(() => pageCatalogCourts.map((court) => courtDetails.get(court.id) ?? court), [pageCatalogCourts, courtDetails]);
   const photoSlides = useMemo(() => buildCourtPhotoSlides(pageCourts), [pageCourts]);
+  const recentCourts = useMemo(() => recentCommunityCourts(courts, country, recentWindow === 'WEEK' ? 7 : 30), [courts, country, recentWindow]);
 
   useEffect(() => { setResultPage(1); }, [search, country, courtType, gender, age, currentlyInUse, hasSchool, hasPhotos, hasContact, sortBy]);
   useEffect(() => {
@@ -80,6 +83,10 @@ export function CourtsDirectoryPage() {
   const selectCourt = (court: CommunityCourt) => {
     setSelectedCourtId(court.id); setMobileView('map');
     window.setTimeout(() => document.getElementById('court-directory-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
+  const selectRecentCourt = (court: CommunityCourt) => {
+    setSearch(''); setCountry(court.country); setCourtType(''); setGender(''); setAge(''); setCurrentlyInUse(false); setHasSchool(false); setHasPhotos(false); setHasContact(false);
+    selectCourt(court);
   };
   const showCourtDetails = (court: CommunityCourt) => {
     const index = visible.findIndex((item) => item.id === court.id);
@@ -156,6 +163,11 @@ export function CourtsDirectoryPage() {
       <article><strong>{stats.players.toLocaleString('es-AR')}</strong><span>Jugadores/as informados</span></article>
     </section>
 
+    <section className="court-directory-recent" aria-labelledby="recent-courts-title">
+      <header className="court-directory-recent-heading"><div><p className="eyebrow">Novedades del mapa</p><h2 id="recent-courts-title">Últimas agregadas {country ? `en ${country}` : 'en el mundo'}</h2><p>{recentCourts.length ? `${recentCourts.length} ${recentCourts.length === 1 ? 'cancha incorporada' : 'canchas incorporadas'} en el período.` : 'Todavía no se agregaron canchas en este período.'}</p></div><div className="court-directory-recent-tabs" aria-label="Período de últimas canchas"><button type="button" className={recentWindow === 'WEEK' ? 'is-active' : ''} aria-pressed={recentWindow === 'WEEK'} onClick={() => setRecentWindow('WEEK')}>7 días</button><button type="button" className={recentWindow === 'MONTH' ? 'is-active' : ''} aria-pressed={recentWindow === 'MONTH'} onClick={() => setRecentWindow('MONTH')}>30 días</button></div></header>
+      {recentCourts.length ? <div className="court-directory-recent-grid">{recentCourts.slice(0, 8).map((court) => <article key={court.id} className="court-directory-recent-card"><div><span>{court.courtType ? communityCourtTypeLabels[court.courtType] : 'Tipo sin informar'}</span><time dateTime={court.createdAt}>{recentDateLabel(court.createdAt)}</time></div><h3>{court.institutionName}</h3>{court.institutionName !== court.name && <p>{court.name}</p>}<small>{[court.locality, court.province, country ? null : court.country].filter(Boolean).join(', ')}</small><button type="button" className="inline-link" onClick={() => selectRecentCourt(court)}>Ver en el mapa</button></article>)}</div> : <div className="court-directory-recent-empty"><strong>¿Conocés una cancha que falta?</strong><span>Podés sumarla desde el relevamiento de Argentina.</span></div>}
+    </section>
+
     <div className={`court-directory-filter-panel${filtersOpen ? ' is-open' : ''}`}>
       <div className="court-directory-filter-heading">
         <div><strong>Más formas de explorar</strong><span>Combiná ubicación, tipo y características.</span></div>
@@ -213,6 +225,19 @@ export function defaultDirectoryCountry(
   if (argentinaTimeZone) return 'Argentina';
   if (timeZone && !['UTC', 'Etc/UTC'].includes(timeZone)) return '';
   return argentinaLocale ? 'Argentina' : '';
+}
+
+export function recentCommunityCourts<T extends Pick<CommunityCourtCatalogItem, 'id' | 'country' | 'createdAt'>>(
+  courts: T[],
+  country: string,
+  days: 7 | 30,
+  now = new Date(),
+) {
+  const cutoff = now.getTime() - days * 24 * 60 * 60 * 1000;
+  return courts.filter((court) => {
+    const createdAt = Date.parse(court.createdAt);
+    return Number.isFinite(createdAt) && createdAt >= cutoff && createdAt <= now.getTime() && (!country || normalize(court.country) === normalize(country));
+  }).sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id - left.id);
 }
 
 export function filterCommunityCourts<T extends CommunityCourt>(courts: T[], filters: { search: string; country: string; courtType?: CommunityCourtType | ''; gender: CommunityPlayerGender | ''; age?: number; currentlyInUse?: boolean; hasSchool?: boolean; hasPhotos?: boolean; hasContact?: boolean }) {
@@ -281,6 +306,13 @@ function courtHasContact(court: CommunityCourt) {
 
 function formatDistance(distance: number) {
   return distance < 1 ? `${Math.round(distance * 1000)} m` : `${distance < 10 ? distance.toFixed(1) : Math.round(distance)} km`;
+}
+
+function recentDateLabel(value: string) {
+  const days = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / (24 * 60 * 60 * 1000)));
+  if (days === 0) return 'Agregada hoy';
+  if (days === 1) return 'Agregada ayer';
+  return `Hace ${days} días`;
 }
 
 function radians(value: number) {
