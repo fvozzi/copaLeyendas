@@ -106,6 +106,7 @@ export const frontonBackLabels: Record<FrontonBackType, string> = { REBOUND: 'Co
 
 export function courtFeatureLabels(court: CommunityCourt) {
   const commonFeatures = [
+    ...(court.needsReview ? ['Ficha pendiente de revisión'] : []),
     `Frontis: ${court.frontisFinish ? frontisFinishLabels[court.frontisFinish] : 'Sin informar'}`,
     `Color: ${court.courtColor ? courtColorLabels[court.courtColor] : 'Sin informar'}`,
     court.inaugurationDate ? `Inaugurada: ${formatCourtDate(court.inaugurationDate)}` : 'Fecha de inauguración sin informar',

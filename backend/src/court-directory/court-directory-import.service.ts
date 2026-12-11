@@ -19,6 +19,8 @@ export interface CommunityCourtImportCandidate {
   latitude: number | null;
   longitude: number | null;
   locationConfirmed: boolean;
+  currentlyInUse: boolean;
+  requestedReview: boolean;
   courtType: CommunityCourtType | null;
   lengthMeters: number | null;
   widthMeters: number | null;
@@ -40,6 +42,7 @@ export interface CommunityCourtImportPreviewRow {
   latitude: number | null;
   longitude: number | null;
   locationConfirmed: boolean;
+  requestedReview: boolean;
   sourceName: string | null;
   action: CommunityCourtImportAction;
   confidence: 'HIGH' | 'MEDIUM' | 'NONE';
@@ -78,18 +81,28 @@ export class CourtDirectoryImportService {
     };
   }
 
-  async confirm(file: Express.Multer.File | undefined, selectedRecordIdsValue: string | undefined, coordinateOverridesValue?: string) {
+  async confirm(file: Express.Multer.File | undefined, selectedRecordIdsValue: string | undefined, coordinateOverridesValue?: string, reviewRecordIdsValue?: string) {
     const selectedRecordIds = parseSelectedRecordIds(selectedRecordIdsValue);
-    if (!selectedRecordIds.length) throw new BadRequestException('Seleccioná al menos un registro listo para importar.');
+    const reviewRecordIds = parseSelectedRecordIds(reviewRecordIdsValue);
+    const requestedRecordIds = [...new Set([...selectedRecordIds, ...reviewRecordIds])];
+    if (!requestedRecordIds.length) throw new BadRequestException('Seleccioná al menos un registro para importar.');
     const candidates = parseCommunityCourtImportFile(file);
     applyCoordinateOverrides(candidates, parseCoordinateOverrides(coordinateOverridesValue));
     const selected = new Set(selectedRecordIds);
-    const unknown = selectedRecordIds.filter((id) => !candidates.some((candidate) => candidate.recordId === id));
+    const review = new Set(reviewRecordIds);
+    const unknown = requestedRecordIds.filter((id) => !candidates.some((candidate) => candidate.recordId === id));
     if (unknown.length) throw new BadRequestException(`El archivo ya no contiene ${unknown.slice(0, 5).join(', ')}.`);
 
     const existingCourts = await this.courts.find();
     const previewRows = previewCandidates(candidates, existingCourts);
-    const importableIds = new Set(previewRows.filter((row) => row.action === 'READY' && selected.has(row.recordId)).map((row) => row.recordId));
+    const reviewImportableIds = new Set(previewRows.filter((row) => (
+      review.has(row.recordId)
+      && (row.action === 'READY' || row.action === 'REVIEW')
+      && row.latitude !== null
+      && row.longitude !== null
+    )).map((row) => row.recordId));
+    const normalImportableIds = new Set(previewRows.filter((row) => row.action === 'READY' && selected.has(row.recordId) && !reviewImportableIds.has(row.recordId)).map((row) => row.recordId));
+    const importableIds = new Set([...normalImportableIds, ...reviewImportableIds]);
     const entities = candidates.filter((candidate) => importableIds.has(candidate.recordId)).map((candidate) => this.courts.create({
       name: (candidate.courtName || candidate.institutionName).slice(0, 140),
       organizationType: candidate.organizationType,
@@ -125,24 +138,27 @@ export class CourtDirectoryImportService {
       crestMimeType: null,
       hasSchool: false,
       hasCourtKeeper: false,
-      currentlyInUse: false,
+      currentlyInUse: candidate.currentlyInUse,
+      needsReview: reviewImportableIds.has(candidate.recordId),
       lengthMeters: candidate.lengthMeters,
       widthMeters: candidate.widthMeters,
-      active: candidate.locationConfirmed,
+      active: reviewImportableIds.has(candidate.recordId) || candidate.locationConfirmed,
       playerGroups: [],
       photos: [],
     }));
     const saved = entities.length ? await this.courts.save(entities, { chunk: IMPORT_SAVE_CHUNK_SIZE }) : [];
     const published = saved.filter((court) => court.active).length;
     const hidden = saved.length - published;
+    const needsReview = saved.filter((court) => court.needsReview).length;
     return {
       created: saved.length,
       published,
       hidden,
-      skipped: selectedRecordIds.length - saved.length,
+      needsReview,
+      skipped: requestedRecordIds.length - saved.length,
       createdIds: saved.map((court) => court.id),
       message: saved.length
-        ? `${saved.length} ficha${saved.length === 1 ? '' : 's'} creada${saved.length === 1 ? '' : 's'}: ${published} publicada${published === 1 ? '' : 's'} y ${hidden} oculta${hidden === 1 ? '' : 's'} por ubicación pendiente.`
+        ? `${saved.length} ficha${saved.length === 1 ? '' : 's'} creada${saved.length === 1 ? '' : 's'}: ${published} publicada${published === 1 ? '' : 's'}, ${hidden} oculta${hidden === 1 ? '' : 's'} y ${needsReview} marcada${needsReview === 1 ? '' : 's'} para revisar.`
         : 'No se creó ninguna ficha porque las coincidencias cambiaron o requieren revisión.',
     };
   }
@@ -188,7 +204,9 @@ export function parseCommunityCourtImportCsv(text: string): CommunityCourtImport
       address: optionalText(value(row, 'direccion'), 220),
       latitude,
       longitude,
-      locationConfirmed: latitude !== null && longitude !== null,
+      locationConfirmed: latitude !== null && longitude !== null ? parseOptionalBoolean(value(row, 'ubicacion_confirmada'), true) : false,
+      currentlyInUse: parseOptionalBoolean(value(row, 'actualmente_en_uso') || value(row, 'en_actividad'), false),
+      requestedReview: parseOptionalBoolean(value(row, 'requiere_revision'), false),
       courtType: parseCourtType(value(row, 'tipo_cancha')),
       lengthMeters: optionalNumber(value(row, 'largo_m'), 1, 200),
       widthMeters: optionalNumber(value(row, 'ancho_m'), 1, 200),
@@ -431,6 +449,7 @@ function previewRow(candidate: CommunityCourtImportCandidate, action: CommunityC
     latitude: candidate.latitude,
     longitude: candidate.longitude,
     locationConfirmed: candidate.locationConfirmed,
+    requestedReview: candidate.requestedReview,
     sourceName: candidate.sourceName,
     action,
     confidence,
@@ -512,4 +531,12 @@ function optionalUrl(value: string) {
     const url = new URL(/^https?:\/\//i.test(entered) ? entered : `https://${entered}`);
     return ['http:', 'https:'].includes(url.protocol) ? url.toString() : null;
   } catch { return null; }
+}
+
+function parseOptionalBoolean(value: string, fallback: boolean) {
+  const normalized = normalizeText(value);
+  if (!normalized) return fallback;
+  if (['true', '1', 'si', 'yes', 'activo', 'activa', 'en uso'].includes(normalized)) return true;
+  if (['false', '0', 'no', 'inactivo', 'inactiva', 'fuera de uso'].includes(normalized)) return false;
+  return fallback;
 }

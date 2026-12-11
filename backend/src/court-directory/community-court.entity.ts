@@ -52,6 +52,7 @@ export class CommunityCourt {
   @Column({ type: 'boolean', default: false }) hasSchool: boolean;
   @Column({ type: 'boolean', default: false }) hasCourtKeeper: boolean;
   @Column({ type: 'boolean', default: true }) currentlyInUse: boolean;
+  @Column({ type: 'boolean', default: false }) needsReview: boolean;
   @Column({ type: 'double precision' }) latitude: number;
   @Column({ type: 'double precision' }) longitude: number;
   @Column({ type: 'boolean', default: true }) locationConfirmed: boolean;

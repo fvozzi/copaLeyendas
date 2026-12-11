@@ -17,7 +17,7 @@ const emptyPlayerCounts = (): Record<SimplePlayerGender, string[]> => ({ MALE: [
 const emptyCourtForm = () => ({
   name: '', organizationType: 'CLUB' as CommunityCourtOrganizationType, institutionName: '', country: 'Argentina', province: '', locality: '', address: '', lengthMeters: '', widthMeters: '',
   frontisFinish: 'TRADITIONAL' as CommunityFrontisFinish, courtColor: 'WHITE' as CommunityCourtColor, history: '', inaugurationDate: '',
-  contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', contactInstagram: '', hasSchool: false, hasCourtKeeper: false, currentlyInUse: true, locationConfirmed: true,
+  contactName: '', contactPhone: '', contactEmail: '', contactUrl: '', contactInstagram: '', hasSchool: false, hasCourtKeeper: false, currentlyInUse: true, needsReview: false, locationConfirmed: true,
   courtType: 'TRINQUET' as CommunityCourtType, trinquetShareMaterial: 'WOOD' as TrinquetShareMaterial, trinquetShareMaterialOther: '',
   frontonWallOrientation: 'LEFT_LONG' as FrontonWallOrientation, frontonTambur: 'NONE' as FrontonTambur, frontonHasCacerola: false,
   frontonBackType: 'REBOUND' as FrontonBackType, frontonReboundMaterial: '',
@@ -163,6 +163,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
         hasSchool: form.hasSchool,
         hasCourtKeeper: form.hasCourtKeeper,
         currentlyInUse: form.currentlyInUse,
+        needsReview: form.needsReview,
         trinquetShareMaterial: form.courtType === 'TRINQUET' ? form.trinquetShareMaterial : null,
         trinquetShareMaterialOther: form.courtType === 'TRINQUET' && form.trinquetShareMaterial === 'OTHER' ? form.trinquetShareMaterialOther.trim().slice(0, 100) || null : null,
         frontonWallOrientation: form.courtType === 'FRONTON' ? form.frontonWallOrientation : null,
@@ -253,6 +254,7 @@ export function CourtSubmissionPage({ editCourtId }: { editCourtId?: number } = 
 
       <section className={`court-form-card${invalidSections.includes('players') ? ' court-form-section-error' : ''}`}><div className="section-heading"><div><p className="eyebrow">4 · Comunidad</p><h2>Cantidad de jugadores/as</h2><p>Es opcional. Completá los casilleros que conozcas o dejá todos vacíos.</p></div></div>
         <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.currentlyInUse} onChange={(event) => setForm((current) => ({ ...current, currentlyInUse: event.target.checked }))} /><span>Cancha actualmente en uso</span></label>
+        {editCourtId && <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={form.needsReview} onChange={(event) => setForm((current) => ({ ...current, needsReview: event.target.checked }))} /><span>La ficha requiere revisión</span></label>}
         <div className="court-player-matrix"><table><thead><tr><th scope="col">Edad</th><th scope="col">Hombres</th><th scope="col">Mujeres</th></tr></thead><tbody>{playerAgeBands.map((band, bandIndex) => <tr key={band.label}><th scope="row">{band.label}</th>{(['MALE', 'FEMALE'] as const).map((gender) => <td key={gender}><input aria-label={`${gender === 'MALE' ? 'Hombres' : 'Mujeres'}, ${band.label.toLocaleLowerCase('es')}`} type="number" inputMode="numeric" min="0" max="100000" step="1" placeholder="0" value={playerCounts[gender][bandIndex]} onChange={(event) => changePlayerCount(gender, bandIndex, event.target.value)} /></td>)}</tr>)}</tbody></table></div>
       </section>
       {editCourtId && <label className="checkbox-row court-feature-checkbox"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} /><span>Cancha visible en el directorio público</span></label>}
@@ -274,7 +276,7 @@ function formFromCourt(court: AdminCommunityCourt) {
     address: court.address ?? '', lengthMeters: court.lengthMeters === null ? '' : String(court.lengthMeters), widthMeters: court.widthMeters === null ? '' : String(court.widthMeters),
     frontisFinish: court.frontisFinish ?? 'TRADITIONAL', courtColor: court.courtColor ?? 'WHITE', history: court.history ?? '', inaugurationDate: court.inaugurationDate ?? '',
     contactName: court.contactName ?? '', contactPhone: court.contactPhone ?? '', contactEmail: court.contactEmail ?? '', contactUrl: court.contactUrl ?? '', contactInstagram: court.contactInstagram ?? '',
-    hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse, locationConfirmed: court.locationConfirmed, courtType: court.courtType ?? 'TRINQUET',
+    hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse, needsReview: court.needsReview ?? false, locationConfirmed: court.locationConfirmed, courtType: court.courtType ?? 'TRINQUET',
     trinquetShareMaterial: court.trinquetShareMaterial ?? 'WOOD', trinquetShareMaterialOther: court.trinquetShareMaterialOther ?? '',
     frontonWallOrientation: court.frontonWallOrientation ?? 'LEFT_LONG', frontonTambur: court.frontonTambur ?? 'NONE', frontonHasCacerola: court.frontonHasCacerola ?? false,
     frontonBackType: court.frontonBackType ?? 'REBOUND', frontonReboundMaterial: court.frontonReboundMaterial ?? '',

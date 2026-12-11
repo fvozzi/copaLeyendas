@@ -21,9 +21,10 @@ export class CourtDirectoryAdminController {
     @Query('search') search?: string,
     @Query('country') country?: string,
     @Query('location') location?: string,
+    @Query('review') review?: string,
   ) {
     this.assertDirector(user);
-    return this.directory.adminList({ page, pageSize, search, country, location });
+    return this.directory.adminList({ page, pageSize, search, country, location, review });
   }
 
   @Post('import/preview')
@@ -40,9 +41,10 @@ export class CourtDirectoryAdminController {
     @UploadedFile() file?: Express.Multer.File,
     @Body('selectedRecordIds') selectedRecordIds?: string,
     @Body('coordinateOverrides') coordinateOverrides?: string,
+    @Body('reviewRecordIds') reviewRecordIds?: string,
   ) {
     this.assertDirector(user);
-    return this.importer.confirm(file, selectedRecordIds, coordinateOverrides);
+    return this.importer.confirm(file, selectedRecordIds, coordinateOverrides, reviewRecordIds);
   }
 
   @Get('duplicates')
@@ -78,6 +80,12 @@ export class CourtDirectoryAdminController {
   confirmAndPublish(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) {
     this.assertDirector(user);
     return this.directory.adminConfirmAndPublish(id);
+  }
+
+  @Patch(':id/mark-reviewed')
+  markReviewed(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) {
+    this.assertDirector(user);
+    return this.directory.adminMarkReviewed(id);
   }
 
   @Patch(':id')

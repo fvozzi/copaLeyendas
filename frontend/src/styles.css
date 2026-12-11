@@ -495,6 +495,16 @@
   font-weight: 800;
 }
 
+.court-map-popup-badges .is-review {
+  background: rgba(214, 146, 46, 0.18);
+  color: #85510b;
+}
+
+.court-map-popup-badges .is-inactive {
+  background: rgba(92, 105, 110, 0.14);
+  color: #4f5c60;
+}
+
 .court-map-popup > a {
   width: fit-content;
   margin-top: 0.3rem;
@@ -523,6 +533,8 @@
 }
 
 .court-legend-icon.is-fronton { background: var(--clay); }
+.court-legend-icon.is-review { background: #d6922e; }
+.court-legend-icon.is-inactive { background: #7a8588; }
 
 .court-legend-icon svg {
   width: 18px;
@@ -4135,8 +4147,19 @@ textarea {
 }
 
 .status-review {
-  background: rgba(215, 200, 168, 0.42);
-  color: #614a18;
+  background: rgba(214, 146, 46, 0.18);
+  color: #85510b;
+}
+
+.status-inactive {
+  background: rgba(92, 105, 110, 0.14);
+  color: #4f5c60;
+}
+
+.status-chip-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
 }
 
 .court-import-file {

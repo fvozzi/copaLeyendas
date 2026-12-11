@@ -107,6 +107,7 @@ export interface CommunityCourt {
   hasSchool: boolean;
   hasCourtKeeper: boolean;
   currentlyInUse: boolean;
+  needsReview?: boolean;
   trinquetShareMaterial: TrinquetShareMaterial | null;
   trinquetShareMaterialOther: string | null;
   frontonWallOrientation: FrontonWallOrientation | null;
@@ -158,7 +159,7 @@ export interface AdminCommunityCourt extends CommunityCourt {
 }
 
 export type AdminCommunityCourtSummary = Pick<AdminCommunityCourt,
-  'id' | 'name' | 'organizationType' | 'institutionName' | 'country' | 'province' | 'locality' | 'courtType' | 'locationConfirmed' | 'active'
+  'id' | 'name' | 'organizationType' | 'institutionName' | 'country' | 'province' | 'locality' | 'courtType' | 'locationConfirmed' | 'currentlyInUse' | 'needsReview' | 'active'
 >;
 
 export interface AdminCommunityCourtPage {
@@ -219,6 +220,7 @@ export interface CommunityCourtImportPreviewRow {
   latitude: number | null;
   longitude: number | null;
   locationConfirmed: boolean;
+  requestedReview: boolean;
   sourceName: string | null;
   action: CommunityCourtImportAction;
   confidence: 'HIGH' | 'MEDIUM' | 'NONE';
@@ -230,7 +232,7 @@ export interface CommunityCourtImportPreview {
   counts: { total: number; ready: number; locationRequired: number; existing: number; review: number; invalid: number };
   rows: CommunityCourtImportPreviewRow[];
 }
-export interface CommunityCourtImportResult { created: number; published: number; hidden: number; skipped: number; createdIds: number[]; message: string }
+export interface CommunityCourtImportResult { created: number; published: number; hidden: number; needsReview: number; skipped: number; createdIds: number[]; message: string }
 
 export interface AdminUser {
   id: number;

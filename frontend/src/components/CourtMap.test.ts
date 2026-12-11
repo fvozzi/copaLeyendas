@@ -2,7 +2,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CommunityCourt } from '../types';
-import { CourtMapPopupContent } from './CourtMap';
+import { courtMarkerStyle, CourtMapPopupContent } from './CourtMap';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -34,4 +34,10 @@ it('shows useful court information and links to the full card', async () => {
   const link = container.querySelector<HTMLAnchorElement>('a[href="#cancha-12"]')!;
   await act(async () => link.click());
   expect(onDetails).toHaveBeenCalledWith(court);
+});
+
+it('uses review and inactivity colors before the court-type color', () => {
+  expect(courtMarkerStyle({ courtType: 'TRINQUET', currentlyInUse: true, needsReview: false }, false).fillColor).toBe('#173f39');
+  expect(courtMarkerStyle({ courtType: 'TRINQUET', currentlyInUse: false, needsReview: false }, false).fillColor).toBe('#7a8588');
+  expect(courtMarkerStyle({ courtType: 'FRONTON', currentlyInUse: false, needsReview: true }, false).fillColor).toBe('#d6922e');
 });

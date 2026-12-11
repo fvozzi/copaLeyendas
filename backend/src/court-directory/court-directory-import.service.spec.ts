@@ -61,6 +61,27 @@ describe('community court bulk import', () => {
     expect(create).not.toHaveBeenCalledWith(expect.objectContaining({ institutionName: 'Club Deportivo Alberti' }));
   });
 
+  it('imports a medium-confidence match when it is explicitly marked for review', async () => {
+    const reviewCsv = [
+      'registro_id,nombre_institucion,nombre_cancha,pais,provincia,localidad,direccion,latitud,longitud,requiere_revision,actualmente_en_uso',
+      'AR-REVIEW-1,Cancha Alternativa,,Argentina,Buenos Aires,Alberti,Sin número,-35.0273,-60.28,true,true',
+    ].join('\r\n');
+    const reviewFile = { originalname: 'review.csv', buffer: Buffer.from(reviewCsv) } as Express.Multer.File;
+    const create = vi.fn((value) => value);
+    const save = vi.fn(async (values: Array<Record<string, unknown>>) => values.map((value, index) => ({ ...value, id: 200 + index })));
+    const repository = { find: vi.fn(async () => [existingCourt]), create, save };
+    const service = new CourtDirectoryImportService(repository as never);
+
+    const candidate = parseCommunityCourtImportCsv(reviewCsv)[0];
+    expect(candidate).toMatchObject({ requestedReview: true, currentlyInUse: true });
+    expect(previewCandidate(candidate, [existingCourt] as never[])).toMatchObject({ action: 'REVIEW' });
+
+    const result = await service.confirm(reviewFile, JSON.stringify([]), undefined, JSON.stringify(['AR-REVIEW-1']));
+
+    expect(result).toMatchObject({ created: 1, published: 1, hidden: 0, needsReview: 1, skipped: 0 });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ institutionName: 'Cancha Alternativa', active: true, needsReview: true, currentlyInUse: true }));
+  });
+
   it('saves a maximum-size import in database-safe chunks', async () => {
     const rows = Array.from({ length: 2_000 }, (_, index) => [
       `WORLD-${index + 1}`, `Cancha ${index + 1}`, '', 'Francia', 'Sin informar', `Localidad ${index + 1}`, '',

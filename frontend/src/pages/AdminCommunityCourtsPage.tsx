@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { AdminDataGrid } from '../components/AdminDataGrid';
-import { confirmAndPublishAdminCommunityCourt, confirmCommunityCourtImport, deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, mergeAdminCommunityCourtDuplicate, mergeHighConfidenceAdminCommunityCourtDuplicates, previewCommunityCourtImport, searchCommunityCourtLocation } from '../lib/api';
+import { confirmAndPublishAdminCommunityCourt, confirmCommunityCourtImport, deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, markAdminCommunityCourtReviewed, mergeAdminCommunityCourtDuplicate, mergeHighConfidenceAdminCommunityCourtDuplicates, previewCommunityCourtImport, searchCommunityCourtLocation } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { communityCourtOrganizationLabels, communityCourtTypeLabels, pelotaCountryGeocodingCode } from '../lib/court-directory';
 import type { AdminCommunityCourtDuplicatePage, AdminCommunityCourtDuplicateSummary, AdminCommunityCourtPage, AdminCommunityCourtSummary, CommunityCourtImportAction, CommunityCourtImportPreview, CommunityCourtImportPreviewRow } from '../types';
@@ -20,10 +20,12 @@ export function AdminCommunityCourtsPage() {
   const [search, setSearch] = useState('');
   const [country, setCountry] = useState('');
   const [locationFilter, setLocationFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING'>('ALL');
+  const [reviewFilter, setReviewFilter] = useState<'ALL' | 'PENDING' | 'REVIEWED'>('ALL');
   const [page, setPage] = useState(1);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importPreview, setImportPreview] = useState<CommunityCourtImportPreview | null>(null);
   const [selectedImportIds, setSelectedImportIds] = useState<Set<string>>(new Set());
+  const [selectedReviewIds, setSelectedReviewIds] = useState<Set<string>>(new Set());
   const [coordinateOverrides, setCoordinateOverrides] = useState<Record<string, { latitude: number; longitude: number; locationConfirmed: boolean }>>({});
   const [importBusy, setImportBusy] = useState(false);
   const [geocodingProgress, setGeocodingProgress] = useState<{ done: number; total: number } | null>(null);
@@ -32,6 +34,7 @@ export function AdminCommunityCourtsPage() {
   const [duplicateCountry, setDuplicateCountry] = useState('');
   const [duplicateLoading, setDuplicateLoading] = useState(false);
   const [mergingPair, setMergingPair] = useState<string | null>(null);
+  const [reviewingId, setReviewingId] = useState<number | null>(null);
 
   const load = useCallback(async (requestedPage = page) => {
     setLoading(true); setError(null);
@@ -42,10 +45,11 @@ export function AdminCommunityCourtsPage() {
         search: search || undefined,
         country: country || undefined,
         location: locationFilter === 'ALL' ? undefined : locationFilter,
+        review: reviewFilter === 'ALL' ? undefined : reviewFilter,
       }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo cargar el directorio.'); }
     finally { setLoading(false); }
-  }, [page, search, country, locationFilter]);
+  }, [page, search, country, locationFilter, reviewFilter]);
 
   useEffect(() => {
     if (user?.role === 'DIRECTOR') void load();
@@ -74,6 +78,15 @@ export function AdminCommunityCourtsPage() {
       setData((current) => ({ ...current, items: current.items.map((court) => court.id === updated.id ? updated : court) }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo confirmar y publicar la cancha.'); }
     finally { setPublishingId(null); }
+  };
+
+  const markReviewed = async (item: AdminCommunityCourtSummary) => {
+    setError(null); setReviewingId(item.id);
+    try {
+      const updated = await markAdminCommunityCourtReviewed(item.id);
+      setData((current) => ({ ...current, items: current.items.map((court) => court.id === updated.id ? updated : court) }));
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo marcar la cancha como revisada.'); }
+    finally { setReviewingId(null); }
   };
 
   const loadDuplicates = async (requestedPage = duplicateData?.page ?? 1, requestedCountry = duplicateCountry) => {
@@ -111,13 +124,13 @@ export function AdminCommunityCourtsPage() {
 
   const chooseImportFile = async (file: File | null) => {
     if (!file) return;
-    setError(null); setImportNotice(null); setImportPreview(null); setCoordinateOverrides({}); setSelectedImportIds(new Set());
+    setError(null); setImportNotice(null); setImportPreview(null); setCoordinateOverrides({}); setSelectedImportIds(new Set()); setSelectedReviewIds(new Set());
     if (!file.name.toLocaleLowerCase('es').endsWith('.csv')) { setError('Seleccioná el archivo CSV de la base consolidada.'); return; }
     if (file.size > 3 * 1024 * 1024) { setError('El CSV supera el máximo de 3 MB.'); return; }
     setImportFile(file); setImportBusy(true);
     try {
       const preview = await previewCommunityCourtImport(file);
-      applyImportPreview(preview, setImportPreview, setSelectedImportIds);
+      applyImportPreview(preview, setImportPreview, setSelectedImportIds, setSelectedReviewIds);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo analizar el archivo.'); }
     finally { setImportBusy(false); }
   };
@@ -154,20 +167,21 @@ export function AdminCommunityCourtsPage() {
     }
     try {
       const preview = await previewCommunityCourtImport(importFile, nextOverrides);
-      setCoordinateOverrides(nextOverrides); applyImportPreview(preview, setImportPreview, setSelectedImportIds);
+      setCoordinateOverrides(nextOverrides); applyImportPreview(preview, setImportPreview, setSelectedImportIds, setSelectedReviewIds);
       setImportNotice(`Se ubicaron ${located} de ${pending.length} registros. Los restantes siguen bloqueados.`);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo actualizar la previsualización.'); }
     finally { setImportBusy(false); setGeocodingProgress(null); }
   };
 
   const confirmImport = async () => {
-    if (!importFile || !selectedImportIds.size) return;
-    if (!window.confirm(`Se crearán ${selectedImportIds.size} fichas. Las ubicaciones confirmadas se publicarán; las aproximadas quedarán ocultas. Las fichas existentes no se modificarán. ¿Continuar?`)) return;
+    const totalSelected = new Set([...selectedImportIds, ...selectedReviewIds]).size;
+    if (!importFile || !totalSelected) return;
+    if (!window.confirm(`Se crearán ${totalSelected} fichas: ${selectedImportIds.size} normales y ${selectedReviewIds.size} marcadas para revisar. Las fichas para revisar se publicarán con un color especial en el mapa. Las coincidencias confirmadas como existentes no se modificarán. ¿Continuar?`)) return;
     setError(null); setImportNotice(null); setImportBusy(true);
     try {
-      const result = await confirmCommunityCourtImport(importFile, [...selectedImportIds], coordinateOverrides);
+      const result = await confirmCommunityCourtImport(importFile, [...selectedImportIds], [...selectedReviewIds], coordinateOverrides);
       setImportNotice(`${result.message}${result.skipped ? ` ${result.skipped} quedaron sin importar porque cambiaron o requieren revisión.` : ''}`);
-      setImportPreview(null); setImportFile(null); setSelectedImportIds(new Set()); setCoordinateOverrides({});
+      setImportPreview(null); setImportFile(null); setSelectedImportIds(new Set()); setSelectedReviewIds(new Set()); setCoordinateOverrides({});
       setPage(1); await load(1);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo completar la importación.'); }
     finally { setImportBusy(false); }
@@ -189,21 +203,25 @@ export function AdminCommunityCourtsPage() {
       <div className="activity-pagination"><button type="button" className="secondary-button" disabled={duplicateData.page <= 1 || duplicateLoading} onClick={() => void loadDuplicates(duplicateData.page - 1)}>Anterior</button><span>Página {duplicateData.page} de {duplicateData.pages}</span><button type="button" className="secondary-button" disabled={duplicateData.page >= duplicateData.pages || duplicateLoading} onClick={() => void loadDuplicates(duplicateData.page + 1)}>Siguiente</button></div>
     </section>}
     {importPreview && <section className="data-card court-import-card">
-      <div className="court-import-heading"><div><p className="eyebrow">Preimportación</p><h2>{importPreview.fileName}</h2><p>La comparación incluye fichas visibles y ocultas. Sólo se pueden importar registros con coordenadas y sin coincidencias.</p></div><button type="button" className="inline-link" disabled={importBusy} onClick={() => { setImportPreview(null); setImportFile(null); setSelectedImportIds(new Set()); setCoordinateOverrides({}); }}>Cerrar</button></div>
+      <div className="court-import-heading"><div><p className="eyebrow">Preimportación</p><h2>{importPreview.fileName}</h2><p>Los registros con coordenadas pueden importarse normalmente o quedar marcados para revisión. Las coincidencias altas ya existentes siguen bloqueadas.</p></div><button type="button" className="inline-link" disabled={importBusy} onClick={() => { setImportPreview(null); setImportFile(null); setSelectedImportIds(new Set()); setSelectedReviewIds(new Set()); setCoordinateOverrides({}); }}>Cerrar</button></div>
       <div className="court-import-stats"><span><strong>{importPreview.counts.total}</strong> registros</span><span className="import-ready"><strong>{importPreview.counts.ready}</strong> listos</span><span className="import-location"><strong>{importPreview.counts.locationRequired}</strong> sin ubicación</span><span><strong>{importPreview.counts.existing}</strong> existentes</span><span><strong>{importPreview.counts.review}</strong> a revisar</span><span><strong>{importPreview.counts.invalid}</strong> inválidos</span></div>
       {importPreview.counts.locationRequired > 0 && <div className="court-import-location"><div><strong>Completar ubicaciones</strong><p>Con dirección se busca el domicilio; sin dirección se usa el centro de la localidad. Ninguna ficha se importa sin coordenadas.</p></div><button type="button" className="secondary-button" disabled={importBusy} onClick={() => void locateImportRows()}>{geocodingProgress ? `Ubicando ${geocodingProgress.done}/${geocodingProgress.total}` : `Ubicar ${importPreview.counts.locationRequired} registros`}</button></div>}
-      <div className="court-import-selection"><span>{selectedImportIds.size} seleccionados · confirmadas visibles, aproximadas ocultas</span><div><button type="button" className="inline-link" onClick={() => setSelectedImportIds(new Set(importPreview.rows.filter((row) => row.action === 'READY').map((row) => row.recordId)))}>Seleccionar listos</button><button type="button" className="inline-link" onClick={() => setSelectedImportIds(new Set())}>Quitar selección</button></div></div>
-      <div className="admin-data-grid-wrap preserve-table-mobile" role="region" aria-label="Previsualización de importación" tabIndex={0}><table className="admin-data-grid court-import-table"><thead><tr><th>Importar</th><th>Institución / cancha</th><th>Ubicación</th><th>Resultado</th><th>Coincidencia existente</th></tr></thead><tbody>{sortImportRows(importPreview.rows).map((row) => <tr key={row.recordId}><td>{row.action === 'READY' ? <input type="checkbox" aria-label={`Importar ${row.institutionName}`} checked={selectedImportIds.has(row.recordId)} onChange={(event) => setSelectedImportIds((current) => toggleSetValue(current, row.recordId, event.target.checked))} /> : '—'}</td><td><strong>{row.institutionName}</strong>{row.courtName && row.courtName !== row.institutionName ? <><br /><small>{row.courtName}</small></> : null}<br /><small>{row.recordId} · {row.sourceName ?? 'Sin fuente'}</small></td><td>{row.locality}, {row.province}<br /><small>{row.address ?? 'Sin dirección'} · {row.latitude !== null && row.longitude !== null ? `${row.latitude.toFixed(5)}, ${row.longitude.toFixed(5)}` : 'Sin coordenadas'} · {row.locationConfirmed ? 'Confirmada' : 'Por confirmar'}</small></td><td><span className={`status-chip import-status-${row.action.toLocaleLowerCase('es')}`}>{importActionLabel(row.action)}</span><br /><small>{row.reasons.join(' ')}</small></td><td>{row.existing ? <><strong>{row.existing.institutionName}</strong><br /><small>{row.existing.name} · {row.existing.locality} · {row.existing.photoCount} fotos · {row.existing.active ? 'Visible' : 'Oculta'}</small></> : '—'}</td></tr>)}</tbody></table></div>
-      <div className="form-actions"><button type="button" className="primary-button" disabled={importBusy || !selectedImportIds.size} onClick={() => void confirmImport()}>{importBusy ? 'Procesando...' : `Importar ${selectedImportIds.size} fichas`}</button></div>
+      <div className="court-import-selection"><span>{selectedImportIds.size} normales · {selectedReviewIds.size} para revisar</span><div><button type="button" className="inline-link" onClick={() => { setSelectedImportIds(new Set(importPreview.rows.filter((row) => row.action === 'READY' && !row.requestedReview).map((row) => row.recordId))); setSelectedReviewIds(new Set(importPreview.rows.filter((row) => row.requestedReview && (row.action === 'READY' || row.action === 'REVIEW') && row.latitude !== null && row.longitude !== null).map((row) => row.recordId))); }}>Seleccionar listos</button><button type="button" className="inline-link" onClick={() => setSelectedReviewIds(new Set(importPreview.rows.filter((row) => row.action === 'REVIEW' && row.latitude !== null && row.longitude !== null).map((row) => row.recordId)))}>Seleccionar coincidencias a revisar</button><button type="button" className="inline-link" onClick={() => { setSelectedImportIds(new Set()); setSelectedReviewIds(new Set()); }}>Quitar selección</button></div></div>
+      <div className="admin-data-grid-wrap preserve-table-mobile" role="region" aria-label="Previsualización de importación" tabIndex={0}><table className="admin-data-grid court-import-table"><thead><tr><th>Importar</th><th>Para revisar</th><th>Institución / cancha</th><th>Ubicación</th><th>Resultado</th><th>Coincidencia existente</th></tr></thead><tbody>{sortImportRows(importPreview.rows).map((row) => {
+        const canImport = row.action === 'READY';
+        const canImportForReview = (row.action === 'READY' || row.action === 'REVIEW') && row.latitude !== null && row.longitude !== null;
+        return <tr key={row.recordId}><td>{canImport ? <input type="checkbox" aria-label={`Importar ${row.institutionName}`} checked={selectedImportIds.has(row.recordId)} onChange={(event) => { setSelectedImportIds((current) => toggleSetValue(current, row.recordId, event.target.checked)); if (event.target.checked) setSelectedReviewIds((current) => toggleSetValue(current, row.recordId, false)); }} /> : '—'}</td><td>{canImportForReview ? <input type="checkbox" aria-label={`Importar para revisar ${row.institutionName}`} checked={selectedReviewIds.has(row.recordId)} onChange={(event) => { setSelectedReviewIds((current) => toggleSetValue(current, row.recordId, event.target.checked)); if (event.target.checked) setSelectedImportIds((current) => toggleSetValue(current, row.recordId, false)); }} /> : '—'}</td><td><strong>{row.institutionName}</strong>{row.courtName && row.courtName !== row.institutionName ? <><br /><small>{row.courtName}</small></> : null}<br /><small>{row.recordId} · {row.sourceName ?? 'Sin fuente'}</small></td><td>{row.locality}, {row.province}<br /><small>{row.address ?? 'Sin dirección'} · {row.latitude !== null && row.longitude !== null ? `${row.latitude.toFixed(5)}, ${row.longitude.toFixed(5)}` : 'Sin coordenadas'} · {row.locationConfirmed ? 'Confirmada' : 'Por confirmar'}</small></td><td><span className={`status-chip import-status-${row.action.toLocaleLowerCase('es')}`}>{importActionLabel(row.action)}</span><br /><small>{row.reasons.join(' ')}</small></td><td>{row.existing ? <><strong>{row.existing.institutionName}</strong><br /><small>{row.existing.name} · {row.existing.locality} · {row.existing.photoCount} fotos · {row.existing.active ? 'Visible' : 'Oculta'}</small></> : '—'}</td></tr>;
+      })}</tbody></table></div>
+      <div className="form-actions"><button type="button" className="primary-button" disabled={importBusy || !(selectedImportIds.size + selectedReviewIds.size)} onClick={() => void confirmImport()}>{importBusy ? 'Procesando...' : `Importar ${new Set([...selectedImportIds, ...selectedReviewIds]).size} fichas`}</button></div>
     </section>}
-    <form className="toolbar" onSubmit={(event) => { event.preventDefault(); setPage(1); const next = draftSearch.trim(); if (next === search) void load(1); else setSearch(next); }}><input type="search" aria-label="Buscar cancha del directorio" placeholder="Buscar por cancha, institución, tipo o ubicación" value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} /><select aria-label="Filtrar por país" value={country} onChange={(event) => { setPage(1); setCountry(event.target.value); }}><option value="">Todos los países</option>{data.countries.map((item) => <option key={item} value={item}>{item}</option>)}</select><select aria-label="Filtrar confirmación de ubicación" value={locationFilter} onChange={(event) => { setPage(1); setLocationFilter(event.target.value as typeof locationFilter); }}><option value="ALL">Todas las ubicaciones</option><option value="PENDING">Ubicación por confirmar</option><option value="CONFIRMED">Ubicación confirmada</option></select><button className="secondary-button">Buscar</button></form>
-    <section className="data-card"><div className="registrations-section-heading"><h2>Canchas</h2><p>{data.total} registros</p></div><AdminDataGrid rows={data.items} emptyMessage={loading ? 'Cargando canchas...' : search || country || locationFilter !== 'ALL' ? 'No hay canchas que coincidan con los filtros.' : 'No hay canchas en el directorio.'} columns={[
+    <form className="toolbar" onSubmit={(event) => { event.preventDefault(); setPage(1); const next = draftSearch.trim(); if (next === search) void load(1); else setSearch(next); }}><input type="search" aria-label="Buscar cancha del directorio" placeholder="Buscar por cancha, institución, tipo o ubicación" value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} /><select aria-label="Filtrar por país" value={country} onChange={(event) => { setPage(1); setCountry(event.target.value); }}><option value="">Todos los países</option>{data.countries.map((item) => <option key={item} value={item}>{item}</option>)}</select><select aria-label="Filtrar confirmación de ubicación" value={locationFilter} onChange={(event) => { setPage(1); setLocationFilter(event.target.value as typeof locationFilter); }}><option value="ALL">Todas las ubicaciones</option><option value="PENDING">Ubicación por confirmar</option><option value="CONFIRMED">Ubicación confirmada</option></select><select aria-label="Filtrar estado de revisión" value={reviewFilter} onChange={(event) => { setPage(1); setReviewFilter(event.target.value as typeof reviewFilter); }}><option value="ALL">Todos los estados</option><option value="PENDING">Requiere revisión</option><option value="REVIEWED">Revisadas</option></select><button className="secondary-button">Buscar</button></form>
+    <section className="data-card"><div className="registrations-section-heading"><h2>Canchas</h2><p>{data.total} registros</p></div><AdminDataGrid rows={data.items} emptyMessage={loading ? 'Cargando canchas...' : search || country || locationFilter !== 'ALL' || reviewFilter !== 'ALL' ? 'No hay canchas que coincidan con los filtros.' : 'No hay canchas en el directorio.'} columns={[
       { label: 'Nombre', render: (item) => <strong>{item.name}</strong> },
       { label: 'Institución', render: (item) => <><strong>{item.institutionName}</strong><br /><small>{item.organizationType ? communityCourtOrganizationLabels[item.organizationType] : 'Sin informar'}</small></> },
       { label: 'Tipo', render: (item) => item.courtType ? communityCourtTypeLabels[item.courtType] : 'Sin informar' },
       { label: 'Ubicación', render: (item) => <>{item.locality}, {item.province}<br /><small>{item.locationConfirmed ? 'Ubicación confirmada' : 'Ubicación por confirmar'}</small></> },
-      { label: 'Estado', render: (item) => <span className={`status-chip ${item.active ? 'status-live' : 'status-draft'}`}>{item.active ? 'Visible' : 'Oculta'}</span> },
-    ]} renderActions={(item) => <>{!item.active && <button type="button" className="inline-link" disabled={publishingId === item.id} onClick={() => void confirmAndPublish(item)}>{publishingId === item.id ? 'Publicando...' : item.locationConfirmed ? 'Publicar' : 'Confirmar y publicar'}</button>}<Link className="inline-link" to={`/app/directorio-canchas/${item.id}/editar`}>Editar</Link><button type="button" className="danger-link" disabled={deletingId === item.id} onClick={() => void remove(item)}>{deletingId === item.id ? 'Eliminando...' : 'Eliminar'}</button></>} /><div className="activity-pagination"><button type="button" className="secondary-button" disabled={data.page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Anterior</button><span>Página {data.page} de {data.pages}</span><button type="button" className="secondary-button" disabled={data.page >= data.pages || loading} onClick={() => setPage((current) => current + 1)}>Siguiente</button></div></section>
+      { label: 'Estado', render: (item) => <div className="status-chip-stack"><span className={`status-chip ${item.active ? 'status-live' : 'status-draft'}`}>{item.active ? 'Visible' : 'Oculta'}</span>{item.needsReview && <span className="status-chip status-review">Requiere revisión</span>}{!item.currentlyInUse && <span className="status-chip status-inactive">Fuera de actividad</span>}</div> },
+    ]} renderActions={(item) => <>{item.needsReview && <button type="button" className="inline-link" disabled={reviewingId === item.id} onClick={() => void markReviewed(item)}>{reviewingId === item.id ? 'Guardando...' : 'Marcar revisada'}</button>}{!item.active && <button type="button" className="inline-link" disabled={publishingId === item.id} onClick={() => void confirmAndPublish(item)}>{publishingId === item.id ? 'Publicando...' : item.locationConfirmed ? 'Publicar' : 'Confirmar y publicar'}</button>}<Link className="inline-link" to={`/app/directorio-canchas/${item.id}/editar`}>Editar</Link><button type="button" className="danger-link" disabled={deletingId === item.id} onClick={() => void remove(item)}>{deletingId === item.id ? 'Eliminando...' : 'Eliminar'}</button></>} /><div className="activity-pagination"><button type="button" className="secondary-button" disabled={data.page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Anterior</button><span>Página {data.page} de {data.pages}</span><button type="button" className="secondary-button" disabled={data.page >= data.pages || loading} onClick={() => setPage((current) => current + 1)}>Siguiente</button></div></section>
   </div>;
 }
 
@@ -232,6 +250,8 @@ export function filterAdminCommunityCourts(items: AdminCommunityCourtSummary[], 
     item.province,
     item.locality,
     item.locationConfirmed ? 'Ubicación confirmada' : 'Ubicación por confirmar',
+    item.needsReview ? 'Requiere revisión' : 'Revisada',
+    item.currentlyInUse ? 'En actividad' : 'Fuera de actividad',
     item.active ? 'Visible' : 'Oculta',
     ].join(' ')).includes(term);
   });
@@ -241,9 +261,10 @@ function normalizeSearchText(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
 }
 
-function applyImportPreview(preview: CommunityCourtImportPreview, setPreview: (preview: CommunityCourtImportPreview) => void, setSelected: (ids: Set<string>) => void) {
+function applyImportPreview(preview: CommunityCourtImportPreview, setPreview: (preview: CommunityCourtImportPreview) => void, setSelected: (ids: Set<string>) => void, setReviewSelected: (ids: Set<string>) => void) {
   setPreview(preview);
-  setSelected(new Set(preview.rows.filter((row) => row.action === 'READY').map((row) => row.recordId)));
+  setSelected(new Set(preview.rows.filter((row) => row.action === 'READY' && !row.requestedReview).map((row) => row.recordId)));
+  setReviewSelected(new Set(preview.rows.filter((row) => row.requestedReview && (row.action === 'READY' || row.action === 'REVIEW') && row.latitude !== null && row.longitude !== null).map((row) => row.recordId)));
 }
 
 function toggleSetValue(current: Set<string>, value: string, enabled: boolean) {

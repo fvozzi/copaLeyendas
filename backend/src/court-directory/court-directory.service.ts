@@ -39,7 +39,7 @@ export class CourtDirectoryService {
       select: {
         id: true, name: true, organizationType: true, institutionName: true, crestStoredName: true,
         country: true, province: true, locality: true, address: true, courtType: true,
-        inaugurationDate: true, hasSchool: true, hasCourtKeeper: true, currentlyInUse: true,
+        inaugurationDate: true, hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, needsReview: true,
         latitude: true, longitude: true, locationConfirmed: true, createdAt: true,
         history: true, contactName: true, contactPhone: true, contactEmail: true, contactUrl: true, contactInstagram: true,
         sourceName: true, sourceUrl: true,
@@ -104,7 +104,7 @@ export class CourtDirectoryService {
       contactName: dto.contactName?.trim() || null, contactPhone: dto.contactPhone?.trim() || null,
       contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null,
       contactUrl: safeNormalizeContactWebsite(dto.contactUrl), contactInstagram: safeNormalizeInstagramProfile(dto.contactInstagram),
-      hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse,
+      hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse, needsReview: dto.needsReview ?? false,
       lengthMeters: dto.lengthMeters ?? null, widthMeters: dto.widthMeters ?? null, active: true,
       playerGroups: dto.playerGroups.map((group) => Object.assign(new CommunityCourtPlayerGroup(), {
         gender: group.gender, minAge: group.minAge ?? null, maxAge: group.maxAge ?? null, playerCount: group.playerCount,
@@ -121,13 +121,13 @@ export class CourtDirectoryService {
     }
   }
 
-  async adminList(filters: { page?: string; pageSize?: string; search?: string; country?: string; location?: string } = {}) {
+  async adminList(filters: { page?: string; pageSize?: string; search?: string; country?: string; location?: string; review?: string } = {}) {
     const page = positiveInteger(filters.page, 1);
     const pageSize = Math.min(200, positiveInteger(filters.pageSize, 100));
     const query = this.courts.createQueryBuilder('court')
       .select([
         'court.id', 'court.name', 'court.organizationType', 'court.institutionName', 'court.country', 'court.province',
-        'court.locality', 'court.courtType', 'court.locationConfirmed', 'court.active',
+        'court.locality', 'court.courtType', 'court.locationConfirmed', 'court.currentlyInUse', 'court.needsReview', 'court.active',
       ])
       .orderBy('court.country', 'ASC')
       .addOrderBy('court.province', 'ASC')
@@ -137,6 +137,8 @@ export class CourtDirectoryService {
     if (country) query.andWhere('court.country = :country', { country });
     if (filters.location === 'CONFIRMED') query.andWhere('court.locationConfirmed = :locationConfirmed', { locationConfirmed: true });
     if (filters.location === 'PENDING') query.andWhere('court.locationConfirmed = :locationConfirmed', { locationConfirmed: false });
+    if (filters.review === 'PENDING') query.andWhere('court.needsReview = :needsReview', { needsReview: true });
+    if (filters.review === 'REVIEWED') query.andWhere('court.needsReview = :needsReview', { needsReview: false });
     const search = normalize(filters.search ?? '');
     if (search) {
       query.andWhere(`translate(lower(concat_ws(' ', court.name, court.institutionName, court.country, court.province, court.locality, court."organizationType", court."courtType")), 'áàäâãéèëêíìïîóòöôõúùüûñç', 'aaaaaeeeeiiiiooooouuuunc') LIKE :search`, { search: `%${search}%` });
@@ -268,7 +270,15 @@ export class CourtDirectoryService {
     if (!court) throw new NotFoundException('Cancha no encontrada.');
     if (!Number.isFinite(Number(court.latitude)) || !Number.isFinite(Number(court.longitude))) throw new BadRequestException('La cancha necesita coordenadas válidas antes de publicarse.');
     court.locationConfirmed = true;
+    court.needsReview = false;
     court.active = true;
+    return adminCourt(await this.courts.save(court));
+  }
+
+  async adminMarkReviewed(id: number) {
+    const court = await this.courts.findOne({ where: { id }, relations: { playerGroups: true, photos: true } });
+    if (!court) throw new NotFoundException('Cancha no encontrada.');
+    court.needsReview = false;
     return adminCourt(await this.courts.save(court));
   }
 
@@ -301,7 +311,7 @@ export class CourtDirectoryService {
       contactName: dto.contactName?.trim() || null, contactPhone: dto.contactPhone?.trim() || null,
       contactEmail: dto.contactEmail?.trim().toLocaleLowerCase('en') || null,
       contactUrl: safeNormalizeContactWebsite(dto.contactUrl), contactInstagram: safeNormalizeInstagramProfile(dto.contactInstagram),
-      hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse,
+      hasSchool: dto.hasSchool, hasCourtKeeper: dto.hasCourtKeeper, currentlyInUse: dto.currentlyInUse, needsReview: dto.needsReview ?? court.needsReview,
       lengthMeters: dto.lengthMeters ?? null, widthMeters: dto.widthMeters ?? null, active: dto.active,
       ...(crestStoredName && crestFile ? { crestStoredName, crestOriginalName: crestFile.originalname.slice(0, 220), crestMimeType: 'image/webp' } : {}),
     });
@@ -423,7 +433,7 @@ function publicCourt(court: CommunityCourt) {
     frontonBackType: court.frontonBackType, frontonReboundMaterial: court.frontonReboundMaterial,
     frontisFinish: court.frontisFinish, courtColor: court.courtColor, history: court.history, inaugurationDate: court.inaugurationDate,
     contactName: court.contactName, contactPhone: court.contactPhone, contactEmail: court.contactEmail, contactUrl: court.contactUrl, contactInstagram: court.contactInstagram,
-    hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse,
+    hasSchool: court.hasSchool, hasCourtKeeper: court.hasCourtKeeper, currentlyInUse: court.currentlyInUse, needsReview: court.needsReview,
     lengthMeters: court.lengthMeters === null ? null : Number(court.lengthMeters), widthMeters: court.widthMeters === null ? null : Number(court.widthMeters),
     playerGroups: playerGroups.map(({ id, gender, minAge, maxAge, playerCount }) => ({ id, gender, minAge, maxAge, playerCount })),
     photos: [...(court.photos ?? [])].sort((left, right) => left.sortOrder - right.sortOrder || left.id - right.id).map((photo) => ({
@@ -460,6 +470,7 @@ function publicCatalogCourt(court: CommunityCourt, groups: CommunityCourtPlayerG
     hasSchool: court.hasSchool,
     hasCourtKeeper: court.hasCourtKeeper,
     currentlyInUse: court.currentlyInUse,
+    needsReview: court.needsReview,
     trinquetShareMaterial: null,
     trinquetShareMaterialOther: null,
     frontonWallOrientation: null,
@@ -512,6 +523,8 @@ function adminCourtSummary(court: CommunityCourt) {
     locality: court.locality,
     courtType: court.courtType,
     locationConfirmed: court.locationConfirmed,
+    currentlyInUse: court.currentlyInUse,
+    needsReview: court.needsReview,
     active: court.active,
   };
 }
@@ -662,6 +675,7 @@ async function mergeDuplicateEntities(manager: EntityManager, keep: CommunityCou
   const changes = mergeMissingCourtData(keep, remove);
   changes.active = keep.active || remove.active;
   changes.locationConfirmed = keep.locationConfirmed || remove.locationConfirmed;
+  changes.needsReview = keep.needsReview || remove.needsReview;
   const aliases = new Set([...(keep.sourceAliases ?? []), ...(remove.sourceAliases ?? [])]);
   if (keep.sourceUrl && remove.sourceUrl && normalizeSourceUrl(keep.sourceUrl) !== normalizeSourceUrl(remove.sourceUrl)) aliases.add(remove.sourceUrl);
   if (!keep.sourceUrl && remove.sourceUrl) changes.sourceUrl = remove.sourceUrl;

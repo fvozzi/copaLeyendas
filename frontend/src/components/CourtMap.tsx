@@ -27,7 +27,7 @@ export function CourtMap({ courts = [], position = null, selectedCourtId = null,
     <MapFocus position={focus} />
     {courts.length > 0 && <MapLegend />}
     {position && <Marker position={[position.latitude, position.longitude]} icon={locationIcon}><Popup>Ubicación seleccionada</Popup></Marker>}
-    {courts.map((court) => <CircleMarker key={court.id} center={[court.latitude, court.longitude]} radius={court.id === selectedCourtId ? 9 : 6} pathOptions={courtMarkerStyle(court.courtType, court.id === selectedCourtId)} eventHandlers={{ click: () => onCourtSelect?.(court) }}>
+    {courts.map((court) => <CircleMarker key={court.id} center={[court.latitude, court.longitude]} radius={court.id === selectedCourtId ? 9 : 6} pathOptions={courtMarkerStyle(court, court.id === selectedCourtId)} eventHandlers={{ click: () => onCourtSelect?.(court) }}>
       <Popup><CourtMapPopupContent court={court} onDetails={onCourtDetails} /></Popup>
     </CircleMarker>)}
   </MapContainer>;
@@ -42,7 +42,7 @@ export function CourtMapPopupContent({ court, onDetails }: { court: CommunityCou
     {court.name !== court.institutionName && <span className="court-map-popup-court"><span>Cancha:</span> {court.name}</span>}
     <span>{court.locality}, {court.province}</span>
     {court.address && <small>{court.address}</small>}
-    <div className="court-map-popup-badges"><span>{court.currentlyInUse ? 'En uso' : 'Fuera de uso'}</span>{court.hasSchool && <span>Con escuelita</span>}</div>
+    <div className="court-map-popup-badges">{court.needsReview && <span className="is-review">Requiere revisión</span>}<span className={!court.currentlyInUse ? 'is-inactive' : undefined}>{court.currentlyInUse ? 'En uso' : 'Fuera de actividad'}</span>{court.hasSchool && <span>Con escuelita</span>}</div>
     <span><strong>{court.totalPlayers}</strong> jugadores/as registrados</span>
     {isFrontonsNetCourt(court) && <span className="court-map-popup-source">Fuente: <a href={frontonsNetHomepage} target="_blank" rel="noreferrer">Frontons.net ↗</a></span>}
     <a href={`#cancha-${court.id}`} onClick={(event) => { if (!onDetails) return; event.preventDefault(); onDetails(court); }}>Ver ficha completa</a>
@@ -55,7 +55,7 @@ function MapLegend() {
     const legend = new L.Control({ position: 'topright' });
     legend.onAdd = () => {
       const container = L.DomUtil.create('div', 'court-map-legend');
-      container.innerHTML = `<div><span class="court-legend-icon is-trinquet">${markerDrawing('TRINQUET')}</span>Trinquete</div><div><span class="court-legend-icon is-fronton">${markerDrawing('FRONTON')}</span>Frontón</div>`;
+      container.innerHTML = `<div><span class="court-legend-icon is-trinquet">${markerDrawing('TRINQUET')}</span>Trinquete</div><div><span class="court-legend-icon is-fronton">${markerDrawing('FRONTON')}</span>Frontón</div><div><span class="court-legend-icon is-review">${markerDrawing('UNKNOWN')}</span>Requiere revisión</div><div><span class="court-legend-icon is-inactive">${markerDrawing('UNKNOWN')}</span>Fuera de actividad</div>`;
       L.DomEvent.disableClickPropagation(container);
       return container;
     };
@@ -81,8 +81,16 @@ function markerIcon(type: CommunityCourt['courtType'] | 'LOCATION', selected: bo
   return icon;
 }
 
-function courtMarkerStyle(type: CommunityCourt['courtType'], selected: boolean): L.PathOptions {
-  const fillColor = type === 'TRINQUET' ? '#173f39' : type === 'FRONTON' ? '#cf6448' : '#71807d';
+export function courtMarkerStyle(court: Pick<CommunityCourt, 'courtType' | 'currentlyInUse' | 'needsReview'>, selected: boolean): L.PathOptions {
+  const fillColor = court.needsReview
+    ? '#d6922e'
+    : !court.currentlyInUse
+      ? '#7a8588'
+      : court.courtType === 'TRINQUET'
+        ? '#173f39'
+        : court.courtType === 'FRONTON'
+          ? '#cf6448'
+          : '#71807d';
   return { color: '#ffffff', weight: selected ? 3 : 2, fillColor, fillOpacity: 0.92 };
 }
 

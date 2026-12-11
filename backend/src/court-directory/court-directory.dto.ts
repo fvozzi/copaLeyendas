@@ -38,6 +38,7 @@ export class CreateCommunityCourtDto {
   @Transform(formBoolean) @IsBoolean() hasSchool: boolean;
   @Transform(formBoolean) @IsBoolean() hasCourtKeeper: boolean;
   @Transform(formBoolean) @IsBoolean() currentlyInUse: boolean;
+  @IsOptional() @Transform(formBoolean) @IsBoolean() needsReview?: boolean;
   @Type(() => Number) @IsNumber() @Min(-90) @Max(90) latitude: number;
   @Type(() => Number) @IsNumber() @Min(-180) @Max(180) longitude: number;
   @IsOptional() @Transform(formBoolean) @IsBoolean() locationConfirmed?: boolean;

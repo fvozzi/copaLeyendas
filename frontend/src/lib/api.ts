@@ -63,7 +63,7 @@ export function createPublicCourt(payload: CommunityCourtPayload, photos: File[]
   const formData = communityCourtFormData(payload, photos, crest);
   return request<CommunityCourt>('/public/court-directory', { method: 'POST', body: formData });
 }
-export function getAdminCommunityCourts(params: { page?: number; pageSize?: number; search?: string; country?: string; location?: 'CONFIRMED' | 'PENDING' } = {}) {
+export function getAdminCommunityCourts(params: { page?: number; pageSize?: number; search?: string; country?: string; location?: 'CONFIRMED' | 'PENDING'; review?: 'PENDING' | 'REVIEWED' } = {}) {
   return request<AdminCommunityCourtPage>(`/court-directory${buildQuery(params)}`, {}, true);
 }
 export function getAdminCommunityCourtDuplicates(params: { page?: number; pageSize?: number; country?: string } = {}) {
@@ -77,12 +77,13 @@ export function mergeHighConfidenceAdminCommunityCourtDuplicates(country?: strin
 }
 export function getAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}`, {}, true); }
 export function confirmAndPublishAdminCommunityCourt(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}/confirm-and-publish`, { method: 'PATCH' }, true); }
+export function markAdminCommunityCourtReviewed(id: number) { return request<AdminCommunityCourt>(`/court-directory/${id}/mark-reviewed`, { method: 'PATCH' }, true); }
 export function previewCommunityCourtImport(file: File, coordinateOverrides: Record<string, { latitude: number; longitude: number; locationConfirmed: boolean }> = {}) {
   const formData = new FormData(); formData.append('file', file); formData.append('coordinateOverrides', JSON.stringify(coordinateOverrides));
   return request<CommunityCourtImportPreview>('/court-directory/import/preview', { method: 'POST', body: formData }, true);
 }
-export function confirmCommunityCourtImport(file: File, selectedRecordIds: string[], coordinateOverrides: Record<string, { latitude: number; longitude: number; locationConfirmed: boolean }> = {}) {
-  const formData = new FormData(); formData.append('file', file); formData.append('selectedRecordIds', JSON.stringify(selectedRecordIds)); formData.append('coordinateOverrides', JSON.stringify(coordinateOverrides));
+export function confirmCommunityCourtImport(file: File, selectedRecordIds: string[], reviewRecordIds: string[], coordinateOverrides: Record<string, { latitude: number; longitude: number; locationConfirmed: boolean }> = {}) {
+  const formData = new FormData(); formData.append('file', file); formData.append('selectedRecordIds', JSON.stringify(selectedRecordIds)); formData.append('reviewRecordIds', JSON.stringify(reviewRecordIds)); formData.append('coordinateOverrides', JSON.stringify(coordinateOverrides));
   return request<CommunityCourtImportResult>('/court-directory/import/confirm', { method: 'POST', body: formData }, true);
 }
 export function deleteAdminCommunityCourt(id: number) { return request<{ id: number }>(`/court-directory/${id}`, { method: 'DELETE' }, true); }

@@ -2,12 +2,12 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
-import { deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, mergeAdminCommunityCourtDuplicate, mergeHighConfidenceAdminCommunityCourtDuplicates } from '../lib/api';
+import { deleteAdminCommunityCourt, getAdminCommunityCourtDuplicates, getAdminCommunityCourts, markAdminCommunityCourtReviewed, mergeAdminCommunityCourtDuplicate, mergeHighConfidenceAdminCommunityCourtDuplicates } from '../lib/api';
 import type { AdminCommunityCourtDuplicatePage, AdminCommunityCourtPage, AdminCommunityCourtSummary } from '../types';
 import { AdminCommunityCourtsPage, filterAdminCommunityCourts, offsetCoordinates } from './AdminCommunityCourtsPage';
 
 vi.mock('../lib/api', () => ({
-  getAdminCommunityCourts: vi.fn(), getAdminCommunityCourtDuplicates: vi.fn(), mergeAdminCommunityCourtDuplicate: vi.fn(), mergeHighConfidenceAdminCommunityCourtDuplicates: vi.fn(), deleteAdminCommunityCourt: vi.fn(), confirmAndPublishAdminCommunityCourt: vi.fn(), previewCommunityCourtImport: vi.fn(), confirmCommunityCourtImport: vi.fn(), searchCommunityCourtLocation: vi.fn(),
+  getAdminCommunityCourts: vi.fn(), getAdminCommunityCourtDuplicates: vi.fn(), mergeAdminCommunityCourtDuplicate: vi.fn(), mergeHighConfidenceAdminCommunityCourtDuplicates: vi.fn(), deleteAdminCommunityCourt: vi.fn(), confirmAndPublishAdminCommunityCourt: vi.fn(), markAdminCommunityCourtReviewed: vi.fn(), previewCommunityCourtImport: vi.fn(), confirmCommunityCourtImport: vi.fn(), searchCommunityCourtLocation: vi.fn(),
 }));
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { role: 'DIRECTOR' } }) }));
 
@@ -78,6 +78,22 @@ it('paginates and filters the directory by country on the server', async () => {
   const next = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Siguiente')!;
   await act(async () => next.click());
   expect(getAdminCommunityCourts).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'Uruguay', page: 2 }));
+});
+
+it('marks a pending court as reviewed from the directory', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const item = { id: 9, name: 'Cancha pendiente', organizationType: 'CLUB', institutionName: 'Club Pendiente', country: 'Argentina', province: 'Jujuy', locality: 'San Pedro', courtType: 'TRINQUET', locationConfirmed: false, currentlyInUse: true, needsReview: true, active: true } as AdminCommunityCourtSummary;
+  vi.mocked(getAdminCommunityCourts).mockResolvedValue(page([item]));
+  vi.mocked(markAdminCommunityCourtReviewed).mockResolvedValue({ ...item, needsReview: false } as never);
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(AdminCommunityCourtsPage))));
+
+  expect(container.textContent).toContain('Requiere revisión');
+  await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Marcar revisada')!.click());
+
+  expect(markAdminCommunityCourtReviewed).toHaveBeenCalledWith(9);
+  expect(container.querySelector('.status-review')).toBeNull();
+  expect([...container.querySelectorAll('button')].some((button) => button.textContent === 'Marcar revisada')).toBe(false);
 });
 
 it('reviews a duplicate pair and explicitly chooses which record to keep', async () => {
