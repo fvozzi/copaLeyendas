@@ -3233,6 +3233,8 @@ img {
 .map-zones-only > p { grid-column: 1/-1; margin: 0; }
 .map-zone-places { display: grid; gap: 0.75rem; }
 .map-zone-places > div { display: flex; align-items: end; gap: 0.6rem; }
+.zone-place-actions { display: flex; align-items: center; gap: 0.45rem; }
+.zone-place-actions .inline-link.is-locked { color: var(--clay); }
 .map-zone-places label { flex: 1; min-width: 0; }
 .map-zone-places select { display: block; width: 100%; }
 .map-zone-games { display: grid; gap: 0.5rem; }
@@ -3408,6 +3410,9 @@ img {
 .distribution-summary strong { font-size: 1.1rem; }
 .distribution-summary span, .distribution-zone span { color: var(--ink-soft); font-size: 0.83rem; }
 .distribution-layout { display: grid; gap: 0.85rem; padding: 1rem; border: 1px solid var(--line); border-radius: 10px; background: rgba(20, 60, 53, 0.035); }
+.distribution-planned-teams { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(14rem, 1fr); align-items: center; gap: 0.25rem 0.75rem; color: var(--ink-soft); font-size: 0.78rem; font-weight: 700; }
+.distribution-planned-teams input { grid-row: span 2; width: 100%; min-height: 42px; }
+.distribution-planned-teams small { grid-column: 2; font-weight: 400; }
 .distribution-layout > header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
 .distribution-layout > header h3 { font-size: 1rem; }
 .distribution-layout > header p { margin: 0.25rem 0 0; color: var(--ink-soft); font-size: 0.85rem; }
@@ -3460,7 +3465,11 @@ img {
   .distribution-category > header { display: grid; }
   .distribution-summary { justify-items: start; text-align: left; }
   .distribution-layout > header { display: grid; }
+  .distribution-planned-teams { grid-template-columns: 1fr; }
+  .distribution-planned-teams input, .distribution-planned-teams small { grid-column: 1; grid-row: auto; }
   .distribution-methodology { grid-template-columns: 1fr; }
+  .map-zone-places > div { align-items: stretch; flex-direction: column; }
+  .zone-place-actions { justify-content: space-between; }
   .distribution-layout-footer > * { width: 100%; }
   .distribution-layout-footer > .list-actions { align-items: stretch; }
 }

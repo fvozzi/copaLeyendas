@@ -13,12 +13,20 @@ import { RegistrationAccessGrantStatus } from './registration.enums';
 import { Category } from '../categories/category.entity';
 import { Locality } from '../localities/locality.entity';
 import type { WhatsAppDelivery } from '../whatsapp/whatsapp-delivery.entity';
+import { Tournament } from '../tournaments/tournament.entity';
 
 @Entity('registration_access_grants')
 export class RegistrationAccessGrant {
   whatsappDelivery?: WhatsAppDelivery | null;
   @PrimaryGeneratedColumn()
   id: number;
+
+  @Column({ type: 'integer', nullable: true })
+  tournamentId: number | null;
+
+  @ManyToOne(() => Tournament, { onDelete: 'CASCADE', nullable: true })
+  @JoinColumn({ name: 'tournamentId' })
+  tournament: Tournament | null;
 
   @Column({ unique: true })
   token: string;

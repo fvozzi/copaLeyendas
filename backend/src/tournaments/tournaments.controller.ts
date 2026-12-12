@@ -21,8 +21,9 @@ class ResultDto { @IsInt() homeScore: number; @IsInt() awayScore: number; }
 class AssignPlaceDto { @IsOptional() @IsInt() @Min(1) registrationId?: number; @IsOptional() @IsInt() @Min(1) localityId?: number; }
 class ApplyDistributionDto { @IsString() baseVersion: string; @IsOptional() @IsBoolean() resetProgram?: boolean; }
 class DistributionVenueDto { @IsInt() @Min(1) tournamentCategoryId: number; @IsInt() @Min(0) zoneIndex: number; @IsInt() @Min(1) venueId: number; }
-class DistributionLayoutDto { @IsInt() @Min(1) tournamentCategoryId: number; @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(4) @IsInt({ each: true }) @Min(3, { each: true }) @Max(4, { each: true }) capacities?: number[] | null; @IsOptional() @IsEnum(ZoneMethodology) methodology?: ZoneMethodology; @IsOptional() @IsInt() @Min(1) @Max(2) qualifiersPerZone?: number; }
+class DistributionLayoutDto { @IsInt() @Min(1) tournamentCategoryId: number; @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(4) @IsInt({ each: true }) @Min(3, { each: true }) @Max(4, { each: true }) capacities?: number[] | null; @IsOptional() @IsInt() @Min(0) plannedTeamCount?: number; @IsOptional() @IsEnum(ZoneMethodology) methodology?: ZoneMethodology; @IsOptional() @IsInt() @Min(1) @Max(2) qualifiersPerZone?: number; }
 class AttendanceDto { @IsBoolean() present: boolean; }
+class ZoneEntryLockDto { @IsBoolean() locked: boolean; }
 
 @Controller('tournaments')
 @UseGuards(JwtAuthGuard)
@@ -89,6 +90,7 @@ export class TournamentsController {
   @Post('zones/:id/entries') entry(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: { registrationId: number }) { this.assertDirector(user); return this.s.addEntry(id, dto.registrationId); }
   @Post('zones/:id/fixture') fixture(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) { this.assertDirector(user); return this.s.fixture(id); }
   @Patch('zones/:id/places/:seed') place(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Param('seed', ParseIntPipe) seed: number, @Body() dto: AssignPlaceDto) { this.assertDirector(user); return this.s.assignPlace(id, dto.registrationId, seed, dto.localityId); }
+  @Patch('zones/:id/entries/:entryId/lock') lockEntry(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Param('entryId', ParseIntPipe) entryId: number, @Body() dto: ZoneEntryLockDto) { this.assertDirector(user); return this.s.setZoneEntryLocked(id, entryId, dto.locked); }
   @Patch('matches/:id/schedule') schedule(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: ScheduleMatchDto) { return this.s.schedule(id, dto.scheduledAt, user); }
   @Post('matches/:id/start')
   @UseInterceptors(FileInterceptor('photo', { storage: memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } }))

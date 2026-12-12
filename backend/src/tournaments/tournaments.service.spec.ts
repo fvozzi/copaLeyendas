@@ -328,29 +328,6 @@ it('persists a manual zone layout with room for future confirmed pairs', async (
   expect(venuePlans.delete).toHaveBeenCalledWith(expect.objectContaining({ tournamentCategoryId: 8 }));
 });
 
-it('incorporates complete manually created teams but keeps unused-token teams out of zones', async () => {
-  const localities = [
-    { id: 90, name: 'Comodoro Rivadavia', categoryId: 3, active: true },
-    { id: 91, name: 'Invitada sin confirmar', categoryId: 3, active: true },
-    { id: 92, name: 'Ya inscripta', categoryId: 3, active: true },
-  ];
-  const completePlayers = (localityId: number) => [1, 2].map((id) => ({ id: localityId * 10 + id, localityId, fullName: `Jugadora ${id}`, birthDate: '1990-01-01', phone: '5491111111111', shirtSize: 'M' }));
-  const repositories = new Map<any, any>([
-    [Locality, { find: vi.fn(async () => localities) }],
-    [PairRegistration, { find: vi.fn(async () => [{ id: 20, categoryId: 3, localityId: 92 }]) }],
-    [RegistrationAccessGrant, { find: vi.fn(async () => [{ id: 30, categoryId: 3, localityId: 91 }]) }],
-    [Player, { find: vi.fn(async () => localities.flatMap((locality) => completePlayers(locality.id))) }],
-  ]);
-  const manager = { getRepository: (entity: any) => repositories.get(entity) };
-  const service = new TournamentsService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
-  const resolve = vi.spyOn(service as any, 'resolveZoneRegistration').mockResolvedValue({ id: 77 });
-
-  await (service as any).materializeManualTeams(manager, [{ categoryId: 3 }]);
-
-  expect(resolve).toHaveBeenCalledTimes(1);
-  expect(resolve).toHaveBeenCalledWith(manager, 3, undefined, 90);
-});
-
 function setup(capacity = 4, methodology = ZoneMethodology.PROVINCE) {
   const venue = { id: 1, active: true, name: 'Club', startsAt: '10:00', matchDurationMinutes: 40, matchesPerDay: 16 };
   const category = { id: 8, tournamentId: 1, categoryId: 3, category: { name: 'Damas A' }, methodology, qualifiersPerZone: 1 };

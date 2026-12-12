@@ -35,7 +35,7 @@ it('keeps pair positions and ignores later winners for zones of three and four',
 it('uses the official zone entries when round-robin games repeat pairs', () => {
   const { tournament, slots } = programMapFixture();
   const registrations = [1, 2, 3, 4].map((id) => ({ id, playerOneName: `Jugadora ${id}A`, playerTwoName: `Jugadora ${id}B`, locality: { id, name: `Equipo ${id}` } })) as NonNullable<(typeof tournament.zones)[number]['entries']>[number]['registration'][];
-  const zone = { ...tournament.zones[0], entries: registrations.map((registration, index) => ({ id: index + 1, seed: index + 1, registration })) };
+  const zone = { ...tournament.zones[0], entries: registrations.map((registration, index) => ({ id: index + 1, seed: index + 1, locked: false, registration })) };
   const games = slots.filter((slot) => slot.match?.zoneId === zone.id);
   games[0].match!.homeRegistration = registrations[0] as never;
   games[0].match!.awayRegistration = registrations[1] as never;

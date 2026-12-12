@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CreateAccessGrantDto } from './create-access-grant.dto';
 
 const validGrant = {
+  tournamentId: 1,
   localityId: 1,
   contactName: 'Facundo',
   contactPhone: '+54 9 11 1234-5678',
@@ -29,7 +30,7 @@ describe('CreateAccessGrantDto', () => {
 
     const errors = await validate(dto);
     expect(errors.map((error) => error.property)).toEqual(
-      expect.arrayContaining(['contactName', 'contactPhone']),
+      expect.arrayContaining(['tournamentId', 'contactName', 'contactPhone']),
     );
   });
 });

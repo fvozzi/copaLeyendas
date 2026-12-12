@@ -2,7 +2,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AdminRegistrationsPage } from './AdminRegistrationsPage';
-import { deleteCompleteTeam, getAccessGrants, getCategories, getCompleteTeamRemovalImpact, getCuilWhatsAppPreview, getLocalities, getRegistrations, sendAccessGrantCuilRequestByWhatsApp, sendPendingCuilRequests, updateRegistrationStatus } from '../lib/api';
+import { deleteCompleteTeam, getAccessGrants, getCategories, getCompleteTeamRemovalImpact, getCuilWhatsAppPreview, getLocalities, getRegistrations, getTournament, getTournaments, sendAccessGrantCuilRequestByWhatsApp, sendPendingCuilRequests, updateRegistrationStatus } from '../lib/api';
 import type { PairRegistration, RegistrationAccessGrant } from '../types';
 
 vi.mock('../lib/api', () => ({
@@ -17,6 +17,8 @@ vi.mock('../lib/api', () => ({
   getCuilWhatsAppPreview: vi.fn(),
   getLocalities: vi.fn(),
   getRegistrations: vi.fn(),
+  getTournaments: vi.fn(),
+  getTournament: vi.fn(),
   openRegistrationPaymentProof: vi.fn(),
   sendAccessGrantTokenByWhatsApp: vi.fn(),
   sendAccessGrantCuilRequestByWhatsApp: vi.fn(),
@@ -36,6 +38,8 @@ afterEach(async () => {
 
 const category = { id: 1, name: 'Damas A', active: true, sortOrder: 1 };
 const grantDefaults = {
+  tournamentId: 1,
+  tournament: { id: 1, name: 'Copa 2027', feePerPlayer: 15000, startsAt: null, endsAt: null, playingDays: [], city: null, status: 'ACTIVE' },
   categoryId: 1,
   category,
   contactName: null,
@@ -81,6 +85,8 @@ async function render(grantRows = grants) {
   vi.mocked(getRegistrations).mockResolvedValue(registrations);
   vi.mocked(getLocalities).mockResolvedValue([]);
   vi.mocked(getCategories).mockResolvedValue([]);
+  vi.mocked(getTournaments).mockResolvedValue([{ id: 1, name: 'Copa 2027', feePerPlayer: 15000, startsAt: null, endsAt: null, playingDays: [], city: null, status: 'ACTIVE' }]);
+  vi.mocked(getTournament).mockResolvedValue({ id: 1, name: 'Copa 2027', feePerPlayer: 15000, startsAt: null, endsAt: null, playingDays: [], city: null, status: 'ACTIVE', categories: [], zones: [] });
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);

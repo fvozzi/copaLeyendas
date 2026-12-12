@@ -176,7 +176,7 @@ export class TournamentsService {
     return this.withLockedZone(zoneId, async (manager, zone) => {
       const category = await manager.getRepository(TournamentCategory).findOne({ where: { id: zone.tournamentCategoryId }, lock: { mode: 'pessimistic_write' } });
       if (!category) throw new NotFoundException('Categoria de torneo no encontrada');
-      const registration = await this.resolveZoneRegistration(manager, category.categoryId, registrationId, localityId);
+      const registration = await this.resolveZoneRegistration(manager, category.categoryId, category.tournamentId, registrationId, localityId);
       registrationId = registration.id;
       if (registration.status !== RegistrationStatus.CONFIRMED || registration.categoryId !== category.categoryId) {
         throw new BadRequestException('Selecciona una pareja confirmada de esta categoria');
@@ -213,8 +213,11 @@ export class TournamentsService {
           }
         } else {
           const previousRegistrationId = targetEntry?.registrationId ?? null;
+          const sourceLocked = sourceEntry.locked;
+          const targetLocked = targetEntry?.locked ?? false;
           if (targetEntry) {
             targetEntry.registrationId = registrationId;
+            targetEntry.locked = sourceLocked;
             await repository.save(targetEntry);
           } else {
             sourceEntry.zoneId = zoneId;
@@ -222,11 +225,13 @@ export class TournamentsService {
           }
           if (previousRegistrationId !== null) {
             sourceEntry.registrationId = previousRegistrationId;
+            sourceEntry.locked = targetLocked;
             swappedEntry = await repository.save(sourceEntry);
           } else if (!targetEntry) swappedEntry = await repository.save(sourceEntry);
         }
       } else if (targetEntry) {
         targetEntry.registrationId = registrationId;
+        targetEntry.locked = false;
         await repository.save(targetEntry);
       } else {
         await repository.save({ zoneId, registrationId, seed });
@@ -237,11 +242,23 @@ export class TournamentsService {
     });
   }
 
-  private async resolveZoneRegistration(manager: EntityManager, categoryId: number, registrationId?: number, localityId?: number) {
+  async setZoneEntryLocked(zoneId: number, entryId: number, locked: boolean) {
+    return this.withLockedZone(zoneId, async (manager) => {
+      const repository = manager.getRepository(ZoneEntry);
+      const entry = await repository.findOne({ where: { id: entryId, zoneId }, relations: { registration: { locality: true } } });
+      if (!entry) throw new NotFoundException('Pareja de zona no encontrada');
+      entry.locked = locked;
+      return repository.save(entry);
+    });
+  }
+
+  private async resolveZoneRegistration(manager: EntityManager, categoryId: number, tournamentId: number, registrationId?: number, localityId?: number) {
     const registrations = manager.getRepository(PairRegistration);
     if (registrationId) {
       const registration = await registrations.findOneBy({ id: registrationId });
-      if (!registration || registration.status !== RegistrationStatus.CONFIRMED || registration.categoryId !== categoryId) {
+      const grantRepository = manager.getRepository(RegistrationAccessGrant);
+      const grant = registration && grantRepository?.findOneBy ? await grantRepository.findOneBy({ id: registration.accessGrantId }) : null;
+      if (!registration || registration.status !== RegistrationStatus.CONFIRMED || registration.categoryId !== categoryId || (grant?.tournamentId != null && grant.tournamentId !== tournamentId)) {
         throw new BadRequestException('Selecciona una pareja confirmada de esta categoria');
       }
       if (localityId && registration.localityId !== localityId) {
@@ -254,7 +271,7 @@ export class TournamentsService {
     if (!localityId) throw new BadRequestException('Selecciona un equipo de esta categoria');
 
     const { locality, players } = await this.zoneRoster(manager, categoryId, localityId);
-    const confirmed = await registrations.find({ where: { categoryId, status: RegistrationStatus.CONFIRMED } });
+    const confirmed = await registrations.find({ where: { categoryId, status: RegistrationStatus.CONFIRMED, accessGrant: { tournamentId } }, relations: { accessGrant: true } });
     const matching = confirmed.find((registration) => sameRegistrationRoster(registration, players));
     if (matching) {
       await this.reconcileAdministrativeRegistration(manager, matching, locality, players);
@@ -263,6 +280,7 @@ export class TournamentsService {
 
     const grant = await manager.getRepository(RegistrationAccessGrant).save({
       token: `COPA-ADM-${randomBytes(8).toString('hex').toUpperCase()}`,
+      tournamentId,
       categoryId,
       localityId: locality.id,
       contactName: players[0].fullName.trim(),
@@ -366,7 +384,7 @@ export class TournamentsService {
     const existing = await this.z.find({ where: { tournamentCategoryId } });
     if (existing.length && await this.m.count({ where: existing.map((zone) => ({ zoneId: zone.id })) })) throw new BadRequestException('No se pueden redistribuir zonas que ya tienen fixture generado.');
     if (existing.length && await this.e.count({ where: existing.map((zone) => ({ zoneId: zone.id })) })) throw new BadRequestException('No se pueden redistribuir zonas que ya tienen parejas asignadas.');
-    const registrations = (await this.r.find({ where: { categoryId: category.categoryId, status: RegistrationStatus.CONFIRMED }, relations: { locality: true }, order: { id: 'ASC' } }))
+    const registrations = (await this.r.find({ where: { categoryId: category.categoryId, status: RegistrationStatus.CONFIRMED, accessGrant: { tournamentId: category.tournamentId } }, relations: { locality: true, accessGrant: true }, order: { id: 'ASC' } }))
       .sort((left, right) => left.locality.name.localeCompare(right.locality.name, 'es') || left.id - right.id);
     const count = category.zoneCount ?? Math.max(1, Math.ceil(registrations.length / category.zoneSize));
     const capacities = category.zoneCapacities?.length ? category.zoneCapacities : Array.from({ length: count }, () => category.zoneSize);
@@ -409,7 +427,7 @@ export class TournamentsService {
     return this.distributionPreview(tournamentId);
   }
 
-  async setDistributionLayout(tournamentId: number, dto: { tournamentCategoryId: number; capacities?: number[] | null; methodology?: ZoneMethodology; qualifiersPerZone?: number }) {
+  async setDistributionLayout(tournamentId: number, dto: { tournamentCategoryId: number; capacities?: number[] | null; plannedTeamCount?: number; methodology?: ZoneMethodology; qualifiersPerZone?: number }) {
     return this.t.manager.transaction(async (manager) => {
       const tournament = await manager.getRepository(Tournament).findOne({ where: { id: tournamentId }, lock: { mode: 'pessimistic_write' } });
       if (!tournament) throw new NotFoundException('Torneo no encontrado');
@@ -429,6 +447,7 @@ export class TournamentsService {
         category.zoneCount = dto.capacities?.length ?? null;
         if (dto.capacities?.length && dto.capacities.every((capacity) => capacity === dto.capacities![0])) category.zoneSize = dto.capacities[0];
       }
+      if (dto.plannedTeamCount !== undefined) category.plannedTeamCount = dto.plannedTeamCount;
       if (dto.methodology !== undefined) category.methodology = dto.methodology;
       if (dto.qualifiersPerZone !== undefined) category.qualifiersPerZone = dto.qualifiersPerZone;
       await manager.getRepository(TournamentCategory).save(category);
@@ -454,10 +473,9 @@ export class TournamentsService {
     const categories = await manager.getRepository(TournamentCategory).find({
       where: { tournamentId }, relations: { category: true }, order: { id: 'ASC' },
     });
-    await this.materializeManualTeams(manager, categories);
     const categoryIds = categories.map((category) => category.categoryId);
     const registrations = categoryIds.length ? await manager.getRepository(PairRegistration).find({
-      where: { categoryId: In(categoryIds), status: RegistrationStatus.CONFIRMED }, relations: { locality: true }, order: { id: 'ASC' },
+      where: { categoryId: In(categoryIds), status: RegistrationStatus.CONFIRMED, accessGrant: { tournamentId } }, relations: { locality: true, accessGrant: true }, order: { id: 'ASC' },
     }) : [];
     const attendanceRows = await manager.getRepository(TournamentRegistrationAttendance).find({ where: { tournamentId }, order: { id: 'ASC' } });
     const attendanceByRegistration = new Map(attendanceRows.map((row) => [row.registrationId, row.present]));
@@ -485,36 +503,38 @@ export class TournamentsService {
     const slotMatches = slotMatchIds.length ? await manager.getRepository(TournamentMatch).find({ where: { id: In(slotMatchIds) } }) : [];
     const hasResults = [...zoneMatches, ...slotMatches].some((match) => [MatchStatus.IN_PROGRESS, MatchStatus.PLAYED].includes(match.status));
     const rules = [
+      'La estructura se puede planificar y aplicar antes de recibir inscripciones usando la cantidad de parejas previstas.',
       'El armado usa únicamente inscripciones confirmadas; los tokens emitidos todavía no confirmados no se incluyen.',
-      'Los equipos activos creados a mano, sin token pendiente y con su nómina completa, se incorporan como inscripciones administrativas.',
+      'Los equipos cargados a mano se incorporan sólo cuando Dirección los asigna explícitamente a una zona.',
       'Dirección debe asignar cada zona a una sede antes de generar los partidos; no hay autoasignación de sedes.',
       'Dirección puede configurar entre una y cuatro zonas, con capacidad de 3 o 4 parejas cada una.',
       'Cada categoría usa Metodología Provincia o Todos contra todas; la elección se aplica a todas sus zonas y cambia su fixture real.',
       'La primera etapa eliminatoria se infiere con las clasificadas: 8 juegan cuartos, 4 semifinales y 2 final.',
       'Si no hay una configuración manual, el sistema calcula automáticamente zonas completas de 3 o 4 parejas.',
       'Una configuración puede dejar lugares libres para incorporar nuevas parejas confirmadas sin empezar de cero.',
+      'Las parejas fijadas conservan obligatoriamente su zona en los próximos recálculos.',
       'Las parejas de una misma localidad comparten sede, pero se ubican en zonas diferentes.',
       'Entre categorias distintas se intenta conservar la misma sede para una localidad.',
       'Los partidos generados son los mismos que se consultan y editan desde Programa - Mapa.',
     ];
     const snapshot = {
       tournament: { id: tournament.id, updatedAt: (tournament as Tournament & { updatedAt?: Date }).updatedAt },
-      categories: categories.map((category) => ({ id: category.id, categoryId: category.categoryId, name: category.category.name, zoneCapacities: category.zoneCapacities, methodology: category.methodology, qualifiersPerZone: category.qualifiersPerZone })),
+      categories: categories.map((category) => ({ id: category.id, categoryId: category.categoryId, name: category.category.name, zoneCapacities: category.zoneCapacities, plannedTeamCount: category.plannedTeamCount, methodology: category.methodology, qualifiersPerZone: category.qualifiersPerZone })),
       registrations: registrations.map((registration) => ({ id: registration.id, categoryId: registration.categoryId, localityId: registration.localityId, updatedAt: registration.updatedAt })),
       attendance: attendanceRows.map((row) => ({ registrationId: row.registrationId, present: row.present, updatedAt: row.updatedAt })),
       venues: venues.map((venue) => ({ id: venue.id, name: venue.name, active: venue.active })),
       venuePlans: venuePlans.map((plan) => ({ categoryId: plan.tournamentCategoryId, zoneIndex: plan.zoneIndex, venueId: plan.venueId })),
       zones: zones.map((zone) => ({ id: zone.id, categoryId: zone.tournamentCategoryId, venueId: zone.venueId, name: zone.name, capacity: zone.capacity })),
-      entries: entries.map((entry) => ({ id: entry.id, zoneId: entry.zoneId, registrationId: entry.registrationId, seed: entry.seed })),
+      entries: entries.map((entry) => ({ id: entry.id, zoneId: entry.zoneId, registrationId: entry.registrationId, seed: entry.seed, locked: entry.locked })),
       slots: slots.map((slot) => ({ id: slot.id, matchId: slot.matchId, sequence: slot.sequence })),
     };
     const baseVersion = createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
 
-    const existingAssignments = new Map<string, { zoneIndex: number; venueId: number }>();
+    const existingAssignments = new Map<string, { zoneIndex: number; venueId: number; locked: boolean }>();
     for (const category of categories) {
       const categoryZones = zones.filter((zone) => zone.tournamentCategoryId === category.id);
       categoryZones.forEach((zone, zoneIndex) => {
-        entries.filter((entry) => entry.zoneId === zone.id).forEach((entry) => existingAssignments.set(`${category.id}:${entry.registrationId}`, { zoneIndex, venueId: zone.venueId }));
+        entries.filter((entry) => entry.zoneId === zone.id).forEach((entry) => existingAssignments.set(`${category.id}:${entry.registrationId}`, { zoneIndex, venueId: zone.venueId, locked: entry.locked }));
       });
     }
     const planned = planTournamentDistribution(categories.map((category) => ({
@@ -523,6 +543,7 @@ export class TournamentsService {
       capacities: category.zoneCapacities,
       methodology: category.methodology,
       qualifiersPerZone: category.qualifiersPerZone,
+      plannedTeamCount: category.plannedTeamCount,
       registrations: eligibleRegistrations.filter((registration) => registration.categoryId === category.categoryId).map((registration) => this.distributionRegistration(registration)),
     })), venues.map((venue) => ({ id: venue.id, name: venue.name })), new Map(venuePlans.map((plan) => [`${plan.tournamentCategoryId}:${plan.zoneIndex}`, plan.venueId])), existingAssignments);
     const currentSignature = JSON.stringify(categories.map((category) => zones.filter((zone) => zone.tournamentCategoryId === category.id).map((zone) => ({
@@ -577,6 +598,7 @@ export class TournamentsService {
           tournamentCategoryId: category.id,
           categoryName: category.category.name,
           registrationCount: categoryZones.reduce((sum, zone) => sum + entries.filter((entry) => entry.zoneId === zone.id).length, 0),
+           plannedTeamCount: Math.max(category.plannedTeamCount ?? 0, categoryZones.reduce((sum, zone) => sum + entries.filter((entry) => entry.zoneId === zone.id).length, 0)),
           newRegistrationCount: 0,
           capacities: categoryZones.map((zone) => zone.capacity),
            layoutMode: category.zoneCapacities?.length ? 'MANUAL' as const : 'AUTOMATIC' as const,
@@ -586,7 +608,7 @@ export class TournamentsService {
           venue: venueIds.size === 1 ? categoryZones[0]?.venue ?? null : null,
           zones: categoryZones.map((zone) => ({
             id: zone.id, name: zone.name, capacity: zone.capacity, venue: zone.venue, venueAssignment: 'APPLIED' as const,
-            registrations: entries.filter((entry) => entry.zoneId === zone.id).map((entry) => this.distributionRegistration(entry.registration)),
+            registrations: entries.filter((entry) => entry.zoneId === zone.id).map((entry) => ({ ...this.distributionRegistration(entry.registration), locked: entry.locked })),
           })),
           warnings: [],
         };
@@ -601,37 +623,15 @@ export class TournamentsService {
         return category?.id === plan.tournamentCategoryId && !existingAssignments.has(`${plan.tournamentCategoryId}:${registration.id}`);
       }).length : 0,
     }));
-    const populated = plans.filter((plan) => plan.registrationCount > 0);
-    const complete = populated.every((plan) => plan.capacities.length > 0 && plan.nextStage !== null && plan.zones.reduce((sum, zone) => sum + zone.registrations.length, 0) === plan.registrationCount);
+    const complete = plans.length > 0 && plans.every((plan) => plan.capacities.length > 0
+      && plan.nextStage !== null
+      && plan.capacities.reduce((sum, capacity) => sum + capacity, 0) >= plan.plannedTeamCount
+      && plan.zones.every((zone) => Boolean(zone.venue))
+      && plan.zones.reduce((sum, zone) => sum + zone.registrations.length, 0) === plan.registrationCount);
     return {
       tournament: { id: tournament.id, name: tournament.name }, mode: 'PREVIEW' as const,
-      canApply: Boolean(!hasResults && venues.length && populated.length && complete), baseVersion, matchCount, hasResults, replacesPendingFixture: matchCount > 0, rules, plans, attendance, venues: venues.map(({ id, name }) => ({ id, name })),
+      canApply: Boolean(!hasResults && venues.length && complete), baseVersion, matchCount, hasResults, replacesPendingFixture: matchCount > 0, rules, plans, attendance, venues: venues.map(({ id, name }) => ({ id, name })),
     };
-  }
-
-  private async materializeManualTeams(manager: EntityManager, categories: TournamentCategory[]) {
-    const categoryIds = categories.map((category) => category.categoryId);
-    if (!categoryIds.length) return;
-    const localities = await manager.getRepository(Locality).find({
-      where: { active: true, categoryId: In(categoryIds) }, order: { id: 'ASC' },
-    });
-    if (!localities.length) return;
-    const localityIds = localities.map((locality) => locality.id);
-    const [registrations, grants, players] = await Promise.all([
-      manager.getRepository(PairRegistration).find({ where: { categoryId: In(categoryIds) } }),
-      manager.getRepository(RegistrationAccessGrant).find({ where: { categoryId: In(categoryIds), localityId: In(localityIds) } }),
-      manager.getRepository(Player).find({ where: { localityId: In(localityIds) }, order: { id: 'ASC' } }),
-    ]);
-    for (const locality of localities) {
-      if (!locality.categoryId) continue;
-      if (registrations.some((registration) => registration.categoryId === locality.categoryId && registration.localityId === locality.id)) continue;
-      // A grant without a registration is an unused invitation. It must remain
-      // outside the zones until the team confirms it through the normal form.
-      if (grants.some((grant) => grant.categoryId === locality.categoryId && grant.localityId === locality.id)) continue;
-      const roster = players.filter((player) => player.localityId === locality.id);
-      if (roster.length < 2 || roster.length > 3 || roster.some((player) => !player.birthDate || !player.phone?.trim() || !player.shirtSize)) continue;
-      await this.resolveZoneRegistration(manager, locality.categoryId, undefined, locality.id);
-    }
   }
 
   async applyDistribution(tournamentId: number, baseVersion: string, resetProgram = false) {
@@ -658,7 +658,7 @@ export class TournamentsService {
       await manager.getRepository(TournamentScheduleSlot).delete({ tournamentId });
       if (matchIds.size) await manager.getRepository(TournamentMatch).delete({ id: In([...matchIds]) });
       if (existingZones.length) await zoneRepository.remove(existingZones);
-      for (const plan of preview.plans.filter((item) => item.registrationCount > 0)) {
+      for (const plan of preview.plans.filter((item) => item.capacities.length > 0)) {
         for (const [zoneIndex, plannedZone] of plan.zones.entries()) {
           const venue = plannedZone.venue ?? plan.venue;
           if (!venue) throw new BadRequestException(`No se pudo asignar una sede a ${plan.categoryName} - ${plannedZone.name}.`);
@@ -669,7 +669,7 @@ export class TournamentsService {
             tournamentCategoryId: plan.tournamentCategoryId, venueId: venue.id, name: plannedZone.name, capacity: plannedZone.capacity,
           }));
           if (plannedZone.registrations.length) await manager.getRepository(ZoneEntry).save(plannedZone.registrations.map((registration, index) => manager.getRepository(ZoneEntry).create({
-            zoneId: zone.id, registrationId: registration.id, seed: index + 1,
+             zoneId: zone.id, registrationId: registration.id, seed: index + 1, locked: registration.locked ?? false,
           })));
         }
       }
@@ -690,7 +690,9 @@ export class TournamentsService {
       if (!tournament) throw new NotFoundException('Torneo no encontrado');
       const categories = await manager.getRepository(TournamentCategory).find({ where: { tournamentId } });
       const registration = await manager.getRepository(PairRegistration).findOneBy({ id: registrationId });
-      if (!registration || registration.status !== RegistrationStatus.CONFIRMED || !categories.some((category) => category.categoryId === registration.categoryId)) throw new NotFoundException('La pareja confirmada no pertenece a este torneo.');
+      const grantRepository = manager.getRepository(RegistrationAccessGrant);
+      const grant = registration && grantRepository?.findOneBy ? await grantRepository.findOneBy({ id: registration.accessGrantId }) : null;
+      if (!registration || registration.status !== RegistrationStatus.CONFIRMED || (grant?.tournamentId != null && grant.tournamentId !== tournamentId) || !categories.some((category) => category.categoryId === registration.categoryId)) throw new NotFoundException('La pareja confirmada no pertenece a este torneo.');
       if ((await this.distributionPreviewInManager(manager, tournamentId)).hasResults) throw new BadRequestException('No se puede cambiar la asistencia porque el torneo ya tiene resultados cargados.');
       const repository = manager.getRepository(TournamentRegistrationAttendance);
       let attendance = await repository.findOneBy({ tournamentId, registrationId });

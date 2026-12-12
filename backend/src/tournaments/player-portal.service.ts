@@ -57,8 +57,8 @@ export class PlayerPortalService {
     const tournamentCategories = await this.categories.find({ where: { tournamentId: tournament.id }, relations: { category: true } });
     const categoryIds = [...new Set(tournamentCategories.map((category) => category.categoryId))];
     const registrations = categoryIds.length ? await this.registrations.find({
-      where: { categoryId: In(categoryIds), status: RegistrationStatus.CONFIRMED },
-      relations: { locality: true, category: true },
+      where: { categoryId: In(categoryIds), status: RegistrationStatus.CONFIRMED, accessGrant: { tournamentId: tournament.id } },
+      relations: { locality: true, category: true, accessGrant: true },
       order: { id: 'ASC' },
     }) : [];
     const ownRegistrations = registrations.filter((registration) => registrationDocuments(registration).some((value) => value === documentNumber));

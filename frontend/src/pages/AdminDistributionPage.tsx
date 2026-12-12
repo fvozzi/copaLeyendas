@@ -6,6 +6,7 @@ import type { Tournament, TournamentDistribution, TournamentDistributionCategory
 
 interface DistributionConfigurationDraft {
   capacities: number[];
+  plannedTeamCount: number;
   methodology: ZoneMethodology;
   qualifiersPerZone: number;
 }
@@ -43,7 +44,7 @@ export function AdminDistributionPage() {
   useEffect(() => {
     if (!distribution) return;
     setConfigurationDrafts(Object.fromEntries(distribution.plans.map((plan) => [plan.tournamentCategoryId, {
-      capacities: [...plan.capacities], methodology: plan.methodology ?? 'PROVINCE', qualifiersPerZone: plan.qualifiersPerZone ?? 2,
+      capacities: [...plan.capacities], plannedTeamCount: Math.max(plan.registrationCount, plan.plannedTeamCount ?? 0), methodology: plan.methodology ?? 'PROVINCE', qualifiersPerZone: plan.qualifiersPerZone ?? 2,
     }])));
   }, [distribution]);
 
@@ -81,10 +82,10 @@ export function AdminDistributionPage() {
     finally { setUpdatingVenue(null); }
   };
 
-  const saveLayout = async (tournamentCategoryId: number, capacities: number[] | null, methodology: ZoneMethodology, qualifiersPerZone: number) => {
+  const saveLayout = async (tournamentCategoryId: number, capacities: number[] | null, plannedTeamCount: number, methodology: ZoneMethodology, qualifiersPerZone: number) => {
     if (updatingLayout) return;
     setUpdatingLayout(tournamentCategoryId); setError(null);
-    try { setDistribution(await setTournamentDistributionLayout(tournamentId, tournamentCategoryId, capacities, methodology, qualifiersPerZone)); }
+    try { setDistribution(await setTournamentDistributionLayout(tournamentId, tournamentCategoryId, capacities, plannedTeamCount, methodology, qualifiersPerZone)); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo guardar la configuración de zonas.'); }
     finally { setUpdatingLayout(null); }
   };
@@ -115,7 +116,7 @@ export function AdminDistributionPage() {
       <Link className="secondary-button" to="/app/programa">Ir a Programación</Link>
     </div>
     <section className="data-card distribution-rules">
-      <div><h2>Asignación de parejas a zonas</h2><p>Definí la sede de cada zona y revisá cómo quedan agrupadas las parejas. Los partidos se crean recién al aplicar la vista previa.</p></div>
+      <div><h2>Estructura y asignación de parejas</h2><p>Planificá categorías, zonas, sedes y partidos aunque todavía no existan inscripciones. Las confirmadas se incorporan después sin desarmar las decisiones fijadas.</p></div>
       <details className="distribution-help">
         <summary><span aria-hidden="true">?</span> Cómo funciona</summary>
         <div className="distribution-help-popover">
@@ -144,11 +145,11 @@ export function AdminDistributionPage() {
         <header><div><p className="eyebrow">{plan.registrationCount} parejas confirmadas{plan.newRegistrationCount > 0 ? ` · ${plan.newRegistrationCount} ${plan.newRegistrationCount === 1 ? 'nueva' : 'nuevas'}` : ''}</p><h2>{plan.categoryName}</h2></div><div className="distribution-summary"><strong>{plan.capacities.length ? plan.capacities.join(' + ') : 'Sin zonas'}</strong><span>{plan.venue?.name ?? (plan.zones.some((zone) => zone.venue) ? 'Varias sedes' : 'Sin sede asignada')}</span></div></header>
         {!distribution.hasResults && <DistributionLayoutEditor
           plan={plan}
-          draft={configurationDrafts[plan.tournamentCategoryId] ?? { capacities: plan.capacities, methodology: plan.methodology ?? 'PROVINCE', qualifiersPerZone: plan.qualifiersPerZone ?? 2 }}
+          draft={configurationDrafts[plan.tournamentCategoryId] ?? { capacities: plan.capacities, plannedTeamCount: Math.max(plan.registrationCount, plan.plannedTeamCount ?? 0), methodology: plan.methodology ?? 'PROVINCE', qualifiersPerZone: plan.qualifiersPerZone ?? 2 }}
           disabled={updatingLayout !== null || applying}
           onChange={(draft) => setConfigurationDrafts((current) => ({ ...current, [plan.tournamentCategoryId]: draft }))}
-          onSave={(draft) => void saveLayout(plan.tournamentCategoryId, draft.capacities, draft.methodology, draft.qualifiersPerZone)}
-          onAutomatic={(draft) => void saveLayout(plan.tournamentCategoryId, null, draft.methodology, draft.qualifiersPerZone)}
+          onSave={(draft) => void saveLayout(plan.tournamentCategoryId, draft.capacities, draft.plannedTeamCount, draft.methodology, draft.qualifiersPerZone)}
+          onAutomatic={(draft) => void saveLayout(plan.tournamentCategoryId, null, draft.plannedTeamCount, draft.methodology, draft.qualifiersPerZone)}
         />}
         <div className="distribution-attendance">
           {distribution.attendance.filter((registration) => registration.tournamentCategoryId === plan.tournamentCategoryId).map((registration) => <div key={registration.id} className={registration.present ? '' : 'is-absent'}>
@@ -159,7 +160,7 @@ export function AdminDistributionPage() {
         {plan.warnings.map((warning) => <p className="distribution-warning" key={warning}>{warning}</p>)}
         <div className="distribution-zone-grid">{plan.zones.map((zone, zoneIndex) => <section className="distribution-zone" key={`${plan.tournamentCategoryId}-${zone.name}`}>
           <div><h3>{zone.name}</h3><span>{zone.registrations.length}/{zone.capacity} parejas</span>{distribution.mode === 'PREVIEW' ? <label>Sede<select aria-label={`Sede de ${plan.categoryName} ${zone.name}`} value={zone.venue?.id ?? 0} disabled={updatingVenue !== null || distribution.hasResults} onChange={(event) => void changeVenue(plan.tournamentCategoryId, zoneIndex, Number(event.target.value))}><option value={0} disabled>Seleccionar sede</option>{(distribution.venues ?? []).map((venue) => <option key={venue.id} value={venue.id}>{venue.name}</option>)}</select><small>{updatingVenue === `${plan.tournamentCategoryId}-${zoneIndex}` ? 'Guardando…' : zone.venueAssignment === 'MANUAL' ? 'Asignación de Dirección' : 'Pendiente de Dirección'}</small></label> : <span>{zone.venue?.name ?? plan.venue?.name}</span>}{zone.id && <button type="button" className="inline-link" onClick={() => void openZoneEditor(zone.id!)}>Editar zona y parejas</button>}</div>
-          <ol>{zone.registrations.map((registration) => <li key={registration.id}><strong>{registration.label}</strong><small>{registration.localityName}</small></li>)}</ol>
+          <ol>{zone.registrations.map((registration) => <li key={registration.id}><strong>{registration.label}{registration.locked ? ' · Fijada' : ''}</strong><small>{registration.localityName}</small></li>)}</ol>
         </section>)}</div>
       </article>)}
     </div>
@@ -176,17 +177,18 @@ function DistributionLayoutEditor({ plan, draft, disabled, onChange, onSave, onA
   onSave: (draft: DistributionConfigurationDraft) => void;
   onAutomatic: (draft: DistributionConfigurationDraft) => void;
 }) {
-  const { capacities, methodology, qualifiersPerZone } = draft;
+  const { capacities, plannedTeamCount, methodology, qualifiersPerZone } = draft;
   const places = capacities.reduce((sum, capacity) => sum + capacity, 0);
-  const available = places - plan.registrationCount;
+  const available = places - Math.max(plan.registrationCount, plannedTeamCount);
   const qualified = capacities.length * qualifiersPerZone;
   const nextStage = qualified === 8 ? 'Cuartos de final' : qualified === 4 ? 'Semifinales' : qualified === 2 ? 'Final' : null;
   const matchCount = capacities.reduce((sum, capacity) => sum + (methodology === 'PROVINCE' ? capacity : capacity * (capacity - 1) / 2), 0);
-  const dirty = JSON.stringify(capacities) !== JSON.stringify(plan.capacities) || methodology !== plan.methodology || qualifiersPerZone !== plan.qualifiersPerZone;
+  const dirty = JSON.stringify(capacities) !== JSON.stringify(plan.capacities) || plannedTeamCount !== plan.plannedTeamCount || methodology !== plan.methodology || qualifiersPerZone !== plan.qualifiersPerZone;
   const change = (changes: Partial<DistributionConfigurationDraft>) => onChange({ ...draft, ...changes });
   const update = (index: number, capacity: number) => change({ capacities: capacities.map((current, currentIndex) => currentIndex === index ? capacity : current) });
   return <section className="distribution-layout" aria-label={`Configuración de zonas de ${plan.categoryName}`}>
     <header><div><h3>Formato de competencia</h3><p>Definí zonas, metodología de juego y cuántas parejas avanzan por zona.</p></div><span className={plan.layoutMode === 'MANUAL' ? 'is-manual' : ''}>{plan.layoutMode === 'MANUAL' ? 'Definido por Dirección' : 'Cálculo automático'}</span></header>
+    <label className="distribution-planned-teams">Parejas previstas<input type="number" min={plan.registrationCount} value={plannedTeamCount} disabled={disabled} onChange={(event) => change({ plannedTeamCount: Math.max(plan.registrationCount, Number(event.target.value)) })} /><small>Sirve para diseñar zonas antes de recibir inscripciones. Hoy hay {plan.registrationCount} confirmadas.</small></label>
     <div className="distribution-methodology">
       <label>Metodología<select aria-label={`Metodología de ${plan.categoryName}`} value={methodology} disabled={disabled} onChange={(event) => change({ methodology: event.target.value as ZoneMethodology })}><option value="PROVINCE">Metodología Provincia</option><option value="ROUND_ROBIN">Todos contra todas</option></select></label>
       <label>Clasifican por zona<select aria-label={`Clasificadas por zona de ${plan.categoryName}`} value={qualifiersPerZone} disabled={disabled} onChange={(event) => change({ qualifiersPerZone: Number(event.target.value) })}><option value={1}>Primera</option><option value={2}>Primera y segunda</option></select></label>
@@ -199,6 +201,6 @@ function DistributionLayoutEditor({ plan, draft, disabled, onChange, onSave, onA
       <label>Zona {String.fromCharCode(65 + index)}<select aria-label={`Capacidad de ${plan.categoryName} Zona ${String.fromCharCode(65 + index)}`} value={capacity} disabled={disabled} onChange={(event) => update(index, Number(event.target.value))}><option value={3}>3 parejas</option><option value={4}>4 parejas</option></select></label>
       <button type="button" className="danger-link" aria-label={`Quitar Zona ${String.fromCharCode(65 + index)} de ${plan.categoryName}`} disabled={disabled || capacities.length === 1} onClick={() => change({ capacities: capacities.filter((_, currentIndex) => currentIndex !== index) })}>Quitar</button>
     </div>)}</div>
-    <div className="distribution-layout-footer"><button type="button" className="secondary-button" disabled={disabled || capacities.length >= 4} onClick={() => change({ capacities: [...capacities, 3] })}>Agregar zona</button><p className={available < 0 || !nextStage ? 'distribution-layout-error' : ''}><strong>{places} lugares</strong> para {plan.registrationCount} confirmadas{available > 0 ? ` · ${available} ${available === 1 ? 'libre' : 'libres'}` : available < 0 ? ` · faltan ${Math.abs(available)}` : ' · completo'}<br />{matchCount} partidos de zona · {nextStage ? `${nextStage} como segunda etapa` : 'ajustá zonas o clasificadas para formar un cuadro de 2, 4 u 8'}</p><div className="list-actions"><button type="button" className="primary-button" disabled={disabled || available < 0 || !nextStage || (plan.layoutMode === 'MANUAL' && !dirty)} onClick={() => onSave(draft)}>{plan.layoutMode === 'MANUAL' ? 'Guardar configuración' : 'Fijar configuración'}</button>{plan.layoutMode === 'MANUAL' && <button type="button" className="inline-link" disabled={disabled} onClick={() => onAutomatic(draft)}>Volver a automático</button>}</div></div>
+    <div className="distribution-layout-footer"><button type="button" className="secondary-button" disabled={disabled || capacities.length >= 4} onClick={() => change({ capacities: [...capacities, 3] })}>Agregar zona</button><p className={available < 0 || !nextStage ? 'distribution-layout-error' : ''}><strong>{places} lugares</strong> para {plannedTeamCount} previstas · {plan.registrationCount} confirmadas{available > 0 ? ` · ${available} ${available === 1 ? 'libre' : 'libres'}` : available < 0 ? ` · faltan ${Math.abs(available)}` : ' · completo'}<br />{matchCount} partidos de zona · {nextStage ? `${nextStage} como segunda etapa` : 'ajustá zonas o clasificadas para formar un cuadro de 2, 4 u 8'}</p><div className="list-actions">{plan.layoutMode === 'AUTOMATIC' && <button type="button" className="secondary-button" disabled={disabled || plannedTeamCount < 3} onClick={() => onAutomatic(draft)}>Calcular zonas</button>}<button type="button" className="primary-button" disabled={disabled || available < 0 || !nextStage || (plan.layoutMode === 'MANUAL' && !dirty)} onClick={() => onSave(draft)}>{plan.layoutMode === 'MANUAL' ? 'Guardar configuración' : 'Fijar configuración'}</button>{plan.layoutMode === 'MANUAL' && <button type="button" className="inline-link" disabled={disabled} onClick={() => onAutomatic(draft)}>Volver a automático</button>}</div></div>
   </section>;
 }

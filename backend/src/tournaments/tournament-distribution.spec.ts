@@ -23,6 +23,20 @@ describe('calculateZoneCapacities', () => {
 });
 
 describe('planTournamentDistribution', () => {
+  it('plans empty zones from the expected number of teams before registrations exist', () => {
+    const [plan] = planTournamentDistribution(
+      [{ id: 3, name: 'Damas A', plannedTeamCount: 8, registrations: [] }],
+      [{ id: 1, name: 'Sede' }],
+      new Map([['3:0', 1], ['3:1', 1]]),
+    );
+
+    expect(plan.plannedTeamCount).toBe(8);
+    expect(plan.registrationCount).toBe(0);
+    expect(plan.capacities).toEqual([4, 4]);
+    expect(plan.zones).toHaveLength(2);
+    expect(plan.zones.flatMap((zone) => zone.registrations)).toEqual([]);
+  });
+
   it('honors a manual four-by-three layout with one place reserved for the twelfth pair', () => {
     const registrations = Array.from({ length: 11 }, (_, index) => ({ id: index + 1, localityId: index + 1, localityName: `Equipo ${index + 1}`, label: `Pareja ${index + 1}` }));
     const venuePlans = new Map(Array.from({ length: 4 }, (_, index) => [`3:${index}`, 1] as const));
@@ -100,6 +114,20 @@ describe('planTournamentDistribution', () => {
     const resultingZone = new Map(plan.zones.flatMap((zone, zoneIndex) => zone.registrations.map((registration) => [registration.id, zoneIndex] as const)));
     expect(Array.from({ length: 8 }, (_, index) => index + 1).filter((id) => resultingZone.get(id) === existing.get(`7:${id}`)?.zoneIndex)).toHaveLength(6);
     expect(resultingZone.get(9)).toBe(2);
+  });
+
+  it('keeps a locked team in its exact zone when recalculating', () => {
+    const registrations = Array.from({ length: 9 }, (_, index) => ({ id: index + 1, localityId: index + 1, localityName: `Localidad ${index + 1}`, label: `Pareja ${index + 1}` }));
+    const existing = new Map([['7:1', { zoneIndex: 2, venueId: 1, locked: true }]]);
+    const [plan] = planTournamentDistribution(
+      [{ id: 7, name: 'Damas A', registrations }],
+      [{ id: 1, name: 'Sede' }],
+      new Map([['7:0', 1], ['7:1', 1], ['7:2', 1]]),
+      existing,
+    );
+
+    expect(plan.zones[2].registrations.find((registration) => registration.id === 1)).toMatchObject({ locked: true });
+    expect(plan.zones.slice(0, 2).flatMap((zone) => zone.registrations).some((registration) => registration.id === 1)).toBe(false);
   });
 
   it('leaves every new zone without a venue until Direction assigns it', () => {

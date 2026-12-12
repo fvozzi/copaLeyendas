@@ -17,6 +17,10 @@ function toBoolean(value: unknown) {
 export class CreateAccessGrantDto {
   @Type(() => Number)
   @IsInt()
+  tournamentId: number;
+
+  @Type(() => Number)
+  @IsInt()
   localityId: number;
 
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)

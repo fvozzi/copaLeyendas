@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { BadGatewayException, BadRequestException, Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CreatePublicRegistrationDto } from './dto/create-public-registration.dto';

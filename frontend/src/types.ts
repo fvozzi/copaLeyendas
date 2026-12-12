@@ -303,6 +303,8 @@ export interface DashboardSummary {
 export interface RegistrationAccessGrant {
   registrations?: Pick<PairRegistration, 'id' | 'status' | 'feeWaived' | 'paymentDeferredUntilConfirmed' | 'paymentProofStoredName'>[];
   id: number;
+  tournamentId: number | null;
+  tournament?: Tournament | null;
   token: string;
   categoryId: number;
   category: Category;
@@ -483,6 +485,7 @@ export interface RegistrationStatusPayload {
 }
 
 export interface AccessGrantPayload {
+  tournamentId?: number;
   localityId?: number;
   contactName?: string;
   contactEmail?: string;
@@ -528,16 +531,16 @@ export interface Tournament { id: number; name: string; feePerPlayer: number; st
 export interface TournamentPayload { name: string; feePerPlayer?: number; startsAt?: string; endsAt?: string; playingDays?: string[]; city?: string; status?: 'DRAFT' | 'ACTIVE' | 'COMPLETED'; }
 export type ZoneMethodology = 'PROVINCE' | 'ROUND_ROBIN';
 export type KnockoutStage = 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL';
-export interface TournamentCategory { id: number; categoryId: number; pointsPerSet: number; setsToWin: number; zoneSize: number; zoneCount: number | null; zoneCapacities: number[] | null; methodology: ZoneMethodology; qualifiersPerZone: number; category: Category; }
+export interface TournamentCategory { id: number; categoryId: number; pointsPerSet: number; setsToWin: number; zoneSize: number; zoneCount: number | null; zoneCapacities: number[] | null; plannedTeamCount: number; methodology: ZoneMethodology; qualifiersPerZone: number; category: Category; }
 export interface TournamentZone { id: number; name: string; capacity: number; tournamentCategoryId: number; venueId: number; venue: Venue; tournamentCategory: TournamentCategory; entries?: ZoneEntry[]; }
 export interface TournamentDetail extends Tournament { categories: TournamentCategory[]; zones: TournamentZone[]; }
-export interface TournamentDistributionRegistration { id: number; localityId: number; localityName: string; label: string; }
+export interface TournamentDistributionRegistration { id: number; localityId: number; localityName: string; label: string; locked?: boolean; }
 export interface TournamentAttendanceRegistration extends TournamentDistributionRegistration { tournamentCategoryId: number; categoryName: string; present: boolean; }
 export interface TournamentDistributionZone { id?: number; name: string; capacity: number; venue?: Pick<Venue, 'id' | 'name'> | null; venueAssignment?: 'AUTOMATIC' | 'MANUAL' | 'APPLIED'; registrations: TournamentDistributionRegistration[]; }
-export interface TournamentDistributionCategory { tournamentCategoryId: number; categoryName: string; registrationCount: number; newRegistrationCount: number; capacities: number[]; layoutMode: 'AUTOMATIC' | 'MANUAL'; methodology: ZoneMethodology; qualifiersPerZone: number; nextStage: KnockoutStage | null; venue: Pick<Venue, 'id' | 'name'> | null; zones: TournamentDistributionZone[]; warnings: string[]; }
+export interface TournamentDistributionCategory { tournamentCategoryId: number; categoryName: string; registrationCount: number; plannedTeamCount: number; newRegistrationCount: number; capacities: number[]; layoutMode: 'AUTOMATIC' | 'MANUAL'; methodology: ZoneMethodology; qualifiersPerZone: number; nextStage: KnockoutStage | null; venue: Pick<Venue, 'id' | 'name'> | null; zones: TournamentDistributionZone[]; warnings: string[]; }
 export interface TournamentDistribution { tournament: Pick<Tournament, 'id' | 'name'>; mode: 'PREVIEW' | 'CURRENT'; canApply: boolean; baseVersion: string; matchCount: number; hasResults: boolean; replacesPendingFixture: boolean; rules: string[]; plans: TournamentDistributionCategory[]; attendance: TournamentAttendanceRegistration[]; venues: Pick<Venue, 'id' | 'name'>[]; }
 export interface TournamentMatch { id: number; zoneId?: number | null; sequence?: number | null; homeQualifierZoneId?: number | null; awayQualifierZoneId?: number | null; homeQualifierRank?: number | null; awayQualifierRank?: number | null; matchOrder: number; status: string; court?: Court | null; homeRegistration: PairRegistration | null; awayRegistration: PairRegistration | null; homeSource?: 'DIRECT' | 'WINNER' | 'LOSER'; awaySource?: 'DIRECT' | 'WINNER' | 'LOSER'; homeSourceMatchId?: number | null; awaySourceMatchId?: number | null; homeScore: number | null; awayScore: number | null; scheduledAt: string | null; startedAt?: string | null; resultSourcePhotoAvailable?: boolean; resultPhotoAvailable?: boolean; resultCleanPhotoAvailable?: boolean; resultPhotoOriginalName?: string | null; resultSubmittedAt?: string | null; photoUrl?: string | null; cleanPhotoUrl?: string | null; }
-export interface ZoneEntry { id: number; seed: number; registration: PairRegistration; }
+export interface ZoneEntry { id: number; seed: number; locked: boolean; registration: PairRegistration; }
 export interface ZoneDetail extends TournamentZone { entries: ZoneEntry[]; }
 export interface ZoneRegistrationPlacement {
   registration: PairRegistration | null;

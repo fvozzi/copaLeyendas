@@ -473,7 +473,7 @@ export function deleteTournamentZone(id: number) { return request<{ success: boo
 export function divideTournamentZones(id: number) { return request(`/tournaments/categories/${id}/divide-zones`, { method: 'POST' }, true); }
 export function getTournamentDistribution(id: number) { return request<TournamentDistribution>(`/tournaments/${id}/distribution`, {}, true); }
 export function setTournamentDistributionVenue(id: number, tournamentCategoryId: number, zoneIndex: number, venueId: number) { return request<TournamentDistribution>(`/tournaments/${id}/distribution/venue`, { method: 'PATCH', body: JSON.stringify({ tournamentCategoryId, zoneIndex, venueId }) }, true); }
-export function setTournamentDistributionLayout(id: number, tournamentCategoryId: number, capacities: number[] | null, methodology: ZoneMethodology, qualifiersPerZone: number) { return request<TournamentDistribution>(`/tournaments/${id}/distribution/layout`, { method: 'PATCH', body: JSON.stringify({ tournamentCategoryId, capacities, methodology, qualifiersPerZone }) }, true); }
+export function setTournamentDistributionLayout(id: number, tournamentCategoryId: number, capacities: number[] | null, plannedTeamCount: number, methodology: ZoneMethodology, qualifiersPerZone: number) { return request<TournamentDistribution>(`/tournaments/${id}/distribution/layout`, { method: 'PATCH', body: JSON.stringify({ tournamentCategoryId, capacities, plannedTeamCount, methodology, qualifiersPerZone }) }, true); }
 export function applyTournamentDistribution(id: number, baseVersion: string, resetProgram = false) { return request<TournamentDistribution>(`/tournaments/${id}/distribution/apply`, { method: 'POST', body: JSON.stringify({ baseVersion, resetProgram }) }, true); }
 export function setTournamentAttendance(id: number, registrationId: number, present: boolean) { return request<TournamentDistribution>(`/tournaments/${id}/attendance/${registrationId}`, { method: 'PATCH', body: JSON.stringify({ present }) }, true); }
 export function getTournamentScheduleGrid(id: number) { return request<TournamentScheduleSlot[]>(`/tournaments/${id}/schedule-grid`, {}, true); }
@@ -547,6 +547,7 @@ export function assignZonePlace(zoneId: number, seed: number, team: number | { r
   const payload = typeof team === 'number' ? { registrationId: team } : team;
   return request(`/tournaments/zones/${zoneId}/places/${seed}`, { method: 'PATCH', body: JSON.stringify(payload) }, true);
 }
+export function setZoneEntryLocked(zoneId: number, entryId: number, locked: boolean) { return request(`/tournaments/zones/${zoneId}/entries/${entryId}/lock`, { method: 'PATCH', body: JSON.stringify({ locked }) }, true); }
 
 export async function getPlayerPhoto(id: number) {
   const token = getToken();
@@ -596,12 +597,14 @@ export function deletePlayer(id: number) {
 }
 
 export function getRegistrations(params?: {
+  tournamentId?: number;
   categoryId?: number;
   status?: string;
   search?: string;
 }) {
   return request<PairRegistration[]>(
     `/registrations${buildQuery({
+      tournamentId: params?.tournamentId,
       categoryId: params?.categoryId,
       status: params?.status,
       search: params?.search,
@@ -627,12 +630,14 @@ export function deleteRegistration(id: number) {
 }
 
 export function getAccessGrants(params?: {
+  tournamentId?: number;
   categoryId?: number;
   status?: string;
   search?: string;
 }) {
   return request<RegistrationAccessGrant[]>(
     `/registrations/access-grants${buildQuery({
+      tournamentId: params?.tournamentId,
       categoryId: params?.categoryId,
       status: params?.status,
       search: params?.search,

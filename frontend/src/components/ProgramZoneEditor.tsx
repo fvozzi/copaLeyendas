@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AdminDialog } from './AdminDialog';
-import { assignZonePlace, getZone, getZoneRegistrationPlacements, updateTournamentZone } from '../lib/api';
+import { assignZonePlace, getZone, getZoneRegistrationPlacements, setZoneEntryLocked, updateTournamentZone } from '../lib/api';
 import { pairPlayerNames } from '../lib/pair-display';
 import type { PairRegistration, TournamentScheduleSlot, TournamentZone, Venue, ZoneDetail, ZoneRegistrationPlacement } from '../types';
 
@@ -57,7 +57,7 @@ export function ProgramZoneEditor({ zone, venues, slots, onClose, onChanged, onM
       const exchange = Boolean(entry && selectedPlacement?.zoneId);
       return <div key={seed}><label>Pareja {seed}<select aria-label={`Pareja ${seed} de zona ${zone.name}`} disabled={busy || locked} value={selected[seed] ?? currentKey} onChange={(event) => setSelected((current) => ({ ...current, [seed]: event.target.value }))}>
         <option value="0">A definir</option>{entry && <option value={currentKey}>{registrationLabel(entry.registration)} — Actual</option>}{placements.filter((placement) => placementKey(placement) !== currentKey).map((placement) => <option key={placementKey(placement)} value={placementKey(placement)}>{placementLabel(placement)}</option>)}
-      </select></label><button className="secondary-button" disabled={busy || locked || !selectedPlacement || selected[seed] === currentKey} onClick={() => {
+      </select></label><div className="zone-place-actions"><button className="secondary-button" disabled={busy || locked || !selectedPlacement || selected[seed] === currentKey} onClick={() => {
         if (fromSameZone && !window.confirm(entry
           ? `¿Intercambiar ${placementPairLabel(selectedPlacement!)} (Pareja ${selectedPlacement!.seed}) con ${registrationLabel(entry.registration)} (Pareja ${seed}) dentro de ${zone.name}? Los partidos y horarios se conservarán.`
           : `¿Mover ${placementPairLabel(selectedPlacement!)} desde Pareja ${selectedPlacement!.seed} al lugar libre Pareja ${seed} dentro de ${zone.name}? Los partidos y horarios se conservarán.`)) return;
@@ -66,7 +66,7 @@ export function ProgramZoneEditor({ zone, venues, slots, onClose, onChanged, onM
           : `¿Mover ${placementPairLabel(selectedPlacement!)} desde ${selectedPlacement!.zoneName}, Pareja ${selectedPlacement!.seed}, al lugar libre ${zone.name}, Pareja ${seed}? Los partidos pendientes de ambas zonas se actualizarán.`)) return;
         if (!selectedPlacement) return;
         void run(() => assignZonePlace(zone.id, seed, { registrationId: selectedPlacement.registrationId, localityId: selectedPlacement.localityId }));
-      }}>{exchange ? 'Intercambiar' : fromSameZone ? 'Reordenar' : fromAnotherZone ? 'Mover' : entry ? 'Reemplazar' : 'Asignar'}</button></div>;
+      }}>{exchange ? 'Intercambiar' : fromSameZone ? 'Reordenar' : fromAnotherZone ? 'Mover' : entry ? 'Reemplazar' : 'Asignar'}</button>{entry && <button type="button" className={entry.locked ? 'inline-link is-locked' : 'inline-link'} disabled={busy || locked} aria-pressed={entry.locked} onClick={() => void run(() => setZoneEntryLocked(zone.id, entry.id, !entry.locked))}>{entry.locked ? 'Fijada' : 'Fijar'}</button>}</div></div>;
     })}</div>}
     <h3>Partidos</h3>
     <div className="map-zone-games">{slots.map((slot) => <div key={slot.id}><strong>P{slot.sequence}</strong><span>{slot.court?.name ?? 'Sin cancha'} · {slot.scheduledAt ? new Date(slot.scheduledAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : 'Sin horario'}</span>

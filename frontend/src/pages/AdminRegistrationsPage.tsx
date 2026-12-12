@@ -18,6 +18,8 @@ import {
   getCuilWhatsAppPreview,
   getLocalities,
   getRegistrations,
+  getTournaments,
+  getTournament,
   openRegistrationPaymentProof,
   sendAccessGrantTokenByWhatsApp,
   sendAccessGrantCuilRequestByWhatsApp,
@@ -38,9 +40,11 @@ import type {
   PairRegistration,
   RegistrationAccessGrant,
   RegistrationStatus,
+  Tournament,
 } from "../types";
 
 const initialGrant: AccessGrantPayload = {
+  tournamentId: undefined,
   contactName: "",
   contactEmail: "",
   contactPhone: "",
@@ -70,6 +74,9 @@ export function AdminRegistrationsPage() {
   const [registrations, setRegistrations] = useState<PairRegistration[]>([]);
   const [localities, setLocalities] = useState<Locality[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [tournamentId, setTournamentId] = useState(0);
+  const [enabledCategoryIds, setEnabledCategoryIds] = useState<number[]>([]);
   const [grant, setGrant] = useState<AccessGrantPayload>(initialGrant);
   const [localityDraft, setLocalityDraft] =
     useState<LocalityPayload>(initialLocality);
@@ -99,10 +106,10 @@ export function AdminRegistrationsPage() {
   const visibleGrants =
     grantFilter === "ACTIVE_UNUSED" ? activeUnusedGrants : grants;
   const load = () => {
-    getAccessGrants({ search: search || undefined })
+    getAccessGrants({ tournamentId: tournamentId || undefined, search: search || undefined })
       .then(setGrants)
       .catch((reason: Error) => setError(reason.message));
-    getRegistrations({ search: search || undefined })
+    getRegistrations({ tournamentId: tournamentId || undefined, search: search || undefined })
       .then(setRegistrations)
       .catch((reason: Error) => setError(reason.message));
   };
@@ -114,7 +121,16 @@ export function AdminRegistrationsPage() {
     getCategories()
       .then(setCategories)
       .catch((reason: Error) => setError(reason.message));
+    getTournaments().then((items) => {
+      setTournaments(items);
+      setTournamentId(items.find((item) => item.status === 'ACTIVE')?.id ?? items[0]?.id ?? 0);
+    }).catch((reason: Error) => setError(reason.message));
   }, []);
+  useEffect(() => {
+    if (!tournamentId) { setEnabledCategoryIds([]); load(); return; }
+    load();
+    getTournament(tournamentId).then((tournament) => setEnabledCategoryIds(tournament.categories.map((category) => category.categoryId))).catch((reason: Error) => setError(reason.message));
+  }, [tournamentId]);
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") load();
@@ -137,6 +153,7 @@ export function AdminRegistrationsPage() {
   const openNewGrant = () => {
     closeGrant();
     setError(null);
+    setGrant({ ...initialGrant, tournamentId });
     setOpenGrant(true);
   };
   const create = async (event: React.FormEvent) => {
@@ -401,6 +418,10 @@ export function AdminRegistrationsPage() {
         </button>
       </div>
       <div className="toolbar">
+        <select aria-label="Torneo" value={tournamentId} onChange={(event) => setTournamentId(Number(event.target.value))}>
+          <option value={0}>Todos los torneos</option>
+          {tournaments.map((tournament) => <option key={tournament.id} value={tournament.id}>{tournament.name}</option>)}
+        </select>
         <input
           placeholder="Buscar por token, localidad o jugadora"
           value={search}
@@ -734,6 +755,7 @@ export function AdminRegistrationsPage() {
                 {error}
               </div>
             ) : null}
+            <label className="span-2">Torneo *<select value={grant.tournamentId ?? ''} onChange={(event) => setGrant({ ...grant, tournamentId: Number(event.target.value) || undefined })} required><option value="">Seleccionar torneo</option>{tournaments.map((tournament) => <option key={tournament.id} value={tournament.id}>{tournament.name}</option>)}</select></label>
             <label className="span-2">
               Localidad / equipo *
               <select
@@ -751,7 +773,7 @@ export function AdminRegistrationsPage() {
                 disabled={creatingLocality}
               >
                 <option value="">Seleccionar equipo existente</option>
-                {getRegistrationLocalities(localities).map((item) => (
+                {getRegistrationLocalities(localities).filter((item) => enabledCategoryIds.includes(item.categoryId ?? 0)).map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}, {item.provinceName} - {item.category?.name}
                   </option>
@@ -816,7 +838,7 @@ export function AdminRegistrationsPage() {
                   >
                     <option value="">Seleccionar categoria</option>
                     {categories
-                      .filter((item) => item.active)
+                      .filter((item) => item.active && enabledCategoryIds.includes(item.id))
                       .map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.name}

@@ -102,8 +102,20 @@ export class RegistrationsService {
     const category = locality.category;
     if (!category) throw new BadRequestException('Debe seleccionar una categoria');
     if (!category.active) throw new BadRequestException('La categoria seleccionada no esta activa');
+    const tournament = await this.tournamentsRepository.findOneBy({ id: dto.tournamentId });
+    if (!tournament) throw new NotFoundException('Torneo no encontrado');
+    const categoryEnabled = await this.tournamentsRepository.manager.createQueryBuilder()
+      .from('tournament_categories', 'tournamentCategory')
+      .where('"tournamentCategory"."tournamentId" = :tournamentId', { tournamentId: tournament.id })
+      .andWhere('"tournamentCategory"."categoryId" = :categoryId', { categoryId: category.id })
+      .getExists();
+    if (!categoryEnabled) {
+      throw new BadRequestException('La categoria seleccionada no pertenece al torneo');
+    }
     const grant = this.accessGrantsRepository.create({
       token,
+      tournamentId: tournament.id,
+      tournament,
       localityId: locality.id,
       locality,
       categoryId: category.id,
@@ -125,9 +137,14 @@ export class RegistrationsService {
   async listAccessGrants(query: QueryAccessGrantsDto) {
     const qb = this.accessGrantsRepository.createQueryBuilder('grant').leftJoinAndSelect('grant.category', 'category')
       .leftJoinAndSelect('grant.locality', 'locality')
+      .leftJoinAndSelect('grant.tournament', 'tournament')
       .leftJoin('grant.registrations', 'registration')
       .addSelect(['registration.id', 'registration.status', 'registration.feeWaived', 'registration.paymentDeferredUntilConfirmed', 'registration.paymentProofStoredName'])
       .leftJoinAndMapOne('grant.whatsappDelivery', WhatsAppDelivery, 'delivery', 'delivery.messageId = grant.whatsappMessageId');
+
+    if (query.tournamentId) {
+      qb.andWhere('grant.tournamentId = :tournamentId', { tournamentId: query.tournamentId });
+    }
 
     if (query.categoryId) {
       qb.andWhere('grant.categoryId = :categoryId', { categoryId: query.categoryId });
@@ -546,7 +563,7 @@ export class RegistrationsService {
         if (new Set(submittedDnis).size !== submittedDnis.length) throw new BadRequestException('Las jugadoras deben tener DNI diferentes');
         if (playerThreePhoto && !dto.playerThreeName?.trim()) throw new BadRequestException('Debe completar los datos de la suplente antes de adjuntar su foto');
         drivePhotos = await this.uploadPlayerPhotos(files, dto);
-        const activeTournament = await this.tournamentsRepository.findOne({ where: { status: TournamentStatus.ACTIVE }, order: { startsAt: 'ASC', id: 'ASC' } });
+        const grantTournament = grant.tournamentId ? await this.tournamentsRepository.findOneBy({ id: grant.tournamentId }) : null;
         const registration = this.registrationsRepository.create({
           ...existing,
           accessGrantId: grant.id,
@@ -559,7 +576,7 @@ export class RegistrationsService {
           representingText: dto.representingText.trim(),
           contactEmail: normalizeOptional(dto.contactEmail),
           feeWaived: existing?.feeWaived ?? grant.feeWaived,
-          feePerPlayer: existing?.feePerPlayer ?? activeTournament?.feePerPlayer ?? 15000,
+          feePerPlayer: existing?.feePerPlayer ?? grantTournament?.feePerPlayer ?? 15000,
           paymentDeferredUntilConfirmed: existing?.paymentDeferredUntilConfirmed ?? grant.paymentDeferredUntilConfirmed,
           playerOneName: dto.playerOneName.trim(),
           playerOneDni: dto.playerOneDni.trim(),
@@ -656,7 +673,11 @@ export class RegistrationsService {
   }
 
   async list(query: QueryRegistrationsDto) {
-    const qb = this.registrationsRepository.createQueryBuilder('registration').leftJoinAndSelect('registration.category', 'category').leftJoinAndSelect('registration.locality', 'locality').leftJoinAndSelect('registration.payments', 'payments');
+    const qb = this.registrationsRepository.createQueryBuilder('registration').leftJoinAndSelect('registration.category', 'category').leftJoinAndSelect('registration.locality', 'locality').leftJoinAndSelect('registration.accessGrant', 'accessGrant').leftJoinAndSelect('accessGrant.tournament', 'tournament').leftJoinAndSelect('registration.payments', 'payments');
+
+    if (query.tournamentId) {
+      qb.andWhere('accessGrant.tournamentId = :tournamentId', { tournamentId: query.tournamentId });
+    }
 
     if (query.categoryId) {
       qb.andWhere('registration.categoryId = :categoryId', { categoryId: query.categoryId });

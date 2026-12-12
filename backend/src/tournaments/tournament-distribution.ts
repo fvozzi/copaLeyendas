@@ -5,12 +5,14 @@ export interface DistributionRegistration {
   localityId: number;
   localityName: string;
   label: string;
+  locked?: boolean;
 }
 
 export interface DistributionCategoryInput {
   id: number;
   name: string;
   registrations: DistributionRegistration[];
+  plannedTeamCount?: number;
   capacities?: number[] | null;
   methodology?: ZoneMethodology;
   qualifiersPerZone?: number;
@@ -24,6 +26,7 @@ export interface DistributionVenueInput {
 export interface DistributionExistingAssignment {
   zoneIndex: number;
   venueId: number;
+  locked?: boolean;
 }
 
 export interface DistributionZonePlan {
@@ -39,6 +42,7 @@ export interface DistributionCategoryPlan {
   tournamentCategoryId: number;
   categoryName: string;
   registrationCount: number;
+  plannedTeamCount: number;
   capacities: number[];
   layoutMode: 'AUTOMATIC' | 'MANUAL';
   methodology: ZoneMethodology;
@@ -88,12 +92,14 @@ export function planTournamentDistribution(
     try {
       capacities = category.capacities?.length
         ? validateConfiguredCapacities(category.capacities)
-        : calculateZoneCapacities(category.registrations.length);
+        : calculateZoneCapacities(Math.max(category.registrations.length, category.plannedTeamCount ?? 0));
     } catch (error) {
       warnings.push(error instanceof Error ? error.message : 'No se pudo calcular la cantidad de zonas.');
     }
     const availablePlaces = capacities.reduce((sum, capacity) => sum + capacity, 0);
+    const plannedTeamCount = Math.max(category.registrations.length, category.plannedTeamCount ?? 0);
     if (category.registrations.length > availablePlaces && capacities.length) warnings.push(`Hay ${category.registrations.length} parejas y solo ${availablePlaces} lugares configurados. Agregá una zona o aumentá su capacidad.`);
+    if (plannedTeamCount > availablePlaces && capacities.length) warnings.push(`Hay ${plannedTeamCount} parejas previstas y solo ${availablePlaces} lugares configurados.`);
     if (category.capacities?.length && category.registrations.length < availablePlaces) {
       const pending = availablePlaces - category.registrations.length;
       warnings.push(`${pending === 1 ? 'Queda' : 'Quedan'} ${pending} ${pending === 1 ? 'lugar disponible' : 'lugares disponibles'} para próximas parejas confirmadas.`);
@@ -120,12 +126,35 @@ export function planTournamentDistribution(
     });
     if (zones.some((zone) => !zone.venue)) {
       warnings.push('Dirección debe asignar una sede a cada zona antes de distribuir las parejas y generar los partidos.');
-      plans.push({ tournamentCategoryId: category.id, categoryName: category.name, registrationCount: category.registrations.length, capacities, layoutMode: category.capacities?.length ? 'MANUAL' : 'AUTOMATIC', methodology, qualifiersPerZone, nextStage, venue: null, zones, warnings });
+      plans.push({ tournamentCategoryId: category.id, categoryName: category.name, registrationCount: category.registrations.length, plannedTeamCount, capacities, layoutMode: category.capacities?.length ? 'MANUAL' : 'AUTOMATIC', methodology, qualifiersPerZone, nextStage, venue: null, zones, warnings });
       continue;
     }
     const preference = (registration: DistributionRegistration) => existingAssignments.get(`${category.id}:${registration.id}`);
+    const lockedRegistrations = category.registrations.filter((registration) => preference(registration)?.locked);
+    for (const registration of lockedRegistrations) {
+      const assignment = preference(registration)!;
+      const target = zones[assignment.zoneIndex];
+      if (!target) {
+        warnings.push(`${registration.label} estaba fijada en una zona que ya no existe.`);
+        continue;
+      }
+      if (target.registrations.length >= target.capacity) {
+        warnings.push(`${target.name} no tiene lugar para conservar a ${registration.label}.`);
+        continue;
+      }
+      target.registrations.push({ ...registration, locked: true });
+      venueLoad.set(target.venue!.id, (venueLoad.get(target.venue!.id) ?? 0) + 1);
+      const history = localityVenueHistory.get(registration.localityId) ?? new Map<number, number>();
+      history.set(target.venue!.id, (history.get(target.venue!.id) ?? 0) + 1);
+      localityVenueHistory.set(registration.localityId, history);
+    }
+    const unlockedRegistrations = category.registrations.filter((registration) => !preference(registration)?.locked);
+    localityGroups.clear();
+    for (const registration of unlockedRegistrations) {
+      localityGroups.set(registration.localityId, [...(localityGroups.get(registration.localityId) ?? []), registration]);
+    }
     const remainingPreferences = new Map<number, number>();
-    for (const registration of category.registrations) {
+    for (const registration of unlockedRegistrations) {
       const preferred = preference(registration);
       if (preferred && preferred.zoneIndex < zones.length) remainingPreferences.set(preferred.zoneIndex, (remainingPreferences.get(preferred.zoneIndex) ?? 0) + 1);
     }
@@ -169,7 +198,7 @@ export function planTournamentDistribution(
     }
     const assignedVenueIds = new Set(zones.flatMap((zone) => zone.venue ? [zone.venue.id] : []));
     const venue = assignedVenueIds.size === 1 ? zones[0]?.venue ?? null : null;
-    plans.push({ tournamentCategoryId: category.id, categoryName: category.name, registrationCount: category.registrations.length, capacities, layoutMode: category.capacities?.length ? 'MANUAL' : 'AUTOMATIC', methodology, qualifiersPerZone, nextStage, venue, zones, warnings });
+    plans.push({ tournamentCategoryId: category.id, categoryName: category.name, registrationCount: category.registrations.length, plannedTeamCount, capacities, layoutMode: category.capacities?.length ? 'MANUAL' : 'AUTOMATIC', methodology, qualifiersPerZone, nextStage, venue, zones, warnings });
   }
   return plans;
 }

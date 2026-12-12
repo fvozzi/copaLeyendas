@@ -93,13 +93,13 @@ it('lets Direction configure four zones of three while only eleven pairs are con
   await act(async () => add.click());
   const methodology = container.querySelector<HTMLSelectElement>('[aria-label="Metodología de Damas A"]')!;
   await act(async () => { methodology.value = 'ROUND_ROBIN'; methodology.dispatchEvent(new Event('change', { bubbles: true })); });
-  expect(container.querySelector('[aria-label="Configuración de zonas de Damas A"]')?.textContent).toContain('12 lugares para 11 confirmadas · 1 libre');
+  expect(container.querySelector('[aria-label="Configuración de zonas de Damas A"]')?.textContent).toContain('12 lugares para 11 previstas · 11 confirmadas · 1 libre');
   expect(container.textContent).toContain('Cuartos de final');
   expect(container.textContent).toContain('cada pareja enfrenta una vez');
   const save = [...container.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === 'Fijar configuración')!;
   await act(async () => save.click());
 
-  expect(setTournamentDistributionLayout).toHaveBeenCalledWith(1, 5, [3, 3, 3, 3], 'ROUND_ROBIN', 2);
+  expect(setTournamentDistributionLayout).toHaveBeenCalledWith(1, 5, [3, 3, 3, 3], 11, 'ROUND_ROBIN', 2);
   expect(container.textContent).toContain('Definido por Dirección');
   expect(container.textContent).toContain('3 + 3 + 3 + 3');
   await act(async () => root.unmount());

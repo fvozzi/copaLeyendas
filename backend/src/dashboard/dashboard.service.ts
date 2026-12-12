@@ -36,16 +36,18 @@ export class DashboardService {
   async getSummary() {
     const [posts, registrations, accessGrants, tournament, categories, players] = await Promise.all([
       this.postsRepository.find(),
-      this.registrationsRepository.find({ relations: { category: true, locality: true } }),
+      this.registrationsRepository.find({ relations: { category: true, locality: true, accessGrant: true } }),
       this.accessGrantsRepository.find({ relations: { category: true, locality: true } }),
       this.tournamentsRepository.findOne({ where: { status: TournamentStatus.ACTIVE }, order: { startsAt: 'ASC', id: 'ASC' } }),
       this.categoriesRepository.find({ order: { sortOrder: 'ASC', name: 'ASC' } }),
       this.playersService.getCuilProgress(),
     ]);
+    const tournamentRegistrations = tournament ? registrations.filter((registration) => registration.accessGrant?.tournamentId == null || registration.accessGrant.tournamentId === tournament.id) : registrations;
+    const tournamentAccessGrants = tournament ? accessGrants.filter((grant) => grant.tournamentId == null || grant.tournamentId === tournament.id) : accessGrants;
     const zones = tournament ? await this.zonesRepository.find({ where: { tournamentCategory: { tournamentId: tournament.id } }, relations: { venue: true, tournamentCategory: { category: true } } }) : [];
     const zoneEntries = zones.length ? await this.zoneEntriesRepository.find({ where: zones.map(zone => ({ zoneId: zone.id })) }) : [];
     const zonesById = new Map(zones.map(zone => [zone.id, zone]));
-    const shirtDistribution = await this.playersService.getShirtDistribution(registrations, zoneEntries.flatMap(entry => {
+    const shirtDistribution = await this.playersService.getShirtDistribution(tournamentRegistrations, zoneEntries.flatMap(entry => {
       const zone = zonesById.get(entry.zoneId);
       return zone ? [{ registrationId: entry.registrationId, zoneId: zone.id, zoneName: zone.name, categoryId: zone.tournamentCategory.categoryId, seed: entry.seed }] : [];
     }));
@@ -59,18 +61,18 @@ export class DashboardService {
       },
       players,
       registrations: {
-        total: registrations.length,
-        byCategory: countByCategory(registrations, categories),
-        confirmedByCategory: countByCategory(registrations.filter((registration) => registration.status === RegistrationStatus.CONFIRMED), categories),
-        byCategoryAndStatus: countRegistrationStatusesByCategory(registrations, categories),
-        byStatus: countBy(registrations, 'status'),
+        total: tournamentRegistrations.length,
+        byCategory: countByCategory(tournamentRegistrations, categories),
+        confirmedByCategory: countByCategory(tournamentRegistrations.filter((registration) => registration.status === RegistrationStatus.CONFIRMED), categories),
+        byCategoryAndStatus: countRegistrationStatusesByCategory(tournamentRegistrations, categories),
+        byStatus: countBy(tournamentRegistrations, 'status'),
         shirtSizes: shirtDistribution.totals,
         shirtDistribution,
       },
       accessGrants: {
-        total: accessGrants.length,
-        byCategory: countByCategory(accessGrants, categories),
-        byStatus: countBy(accessGrants.map((grant) => ({
+        total: tournamentAccessGrants.length,
+        byCategory: countByCategory(tournamentAccessGrants, categories),
+        byStatus: countBy(tournamentAccessGrants.map((grant) => ({
           status: grant.status === 'ACTIVE' && grant.consumedAt ? 'USED' : grant.status,
         })), 'status'),
       },

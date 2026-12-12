@@ -6,6 +6,11 @@ export class QueryAccessGrantsDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  tournamentId?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
   categoryId?: number;
 
   @IsOptional()
