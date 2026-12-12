@@ -21,7 +21,7 @@ class ResultDto { @IsInt() homeScore: number; @IsInt() awayScore: number; }
 class AssignPlaceDto { @IsOptional() @IsInt() @Min(1) registrationId?: number; @IsOptional() @IsInt() @Min(1) localityId?: number; }
 class ApplyDistributionDto { @IsString() baseVersion: string; @IsOptional() @IsBoolean() resetProgram?: boolean; }
 class DistributionVenueDto { @IsInt() @Min(1) tournamentCategoryId: number; @IsInt() @Min(0) zoneIndex: number; @IsInt() @Min(1) venueId: number; }
-class DistributionLayoutDto { @IsInt() @Min(1) tournamentCategoryId: number; @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(4) @IsInt({ each: true }) @Min(3, { each: true }) @Max(4, { each: true }) capacities?: number[] | null; @IsOptional() @IsInt() @Min(0) plannedTeamCount?: number; @IsOptional() @IsEnum(ZoneMethodology) methodology?: ZoneMethodology; @IsOptional() @IsInt() @Min(1) @Max(2) qualifiersPerZone?: number; }
+class DistributionLayoutDto { @IsInt() @Min(1) tournamentCategoryId: number; @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(4) @IsInt({ each: true }) @Min(3, { each: true }) @Max(4, { each: true }) capacities?: number[] | null; @IsOptional() @IsInt() @Min(0) plannedTeamCount?: number; @IsOptional() @IsEnum(ZoneMethodology) methodology?: ZoneMethodology; @IsOptional() @IsInt() @Min(1) @Max(2) qualifiersPerZone?: number; @IsOptional() @IsBoolean() crossVenueSemifinals?: boolean; }
 class AttendanceDto { @IsBoolean() present: boolean; }
 class ZoneEntryLockDto { @IsBoolean() locked: boolean; }
 

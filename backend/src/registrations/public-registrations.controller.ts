@@ -7,6 +7,7 @@ import { CreatePublicRegistrationDto } from './dto/create-public-registration.dt
 import { ensurePaymentProofDir } from './payment-proof-storage';
 import { RegistrationsService } from './registrations.service';
 import { UpdateTeamCuilsDto } from './dto/update-team-cuils.dto';
+import { LookupPublicPlayerDto } from './dto/lookup-public-player.dto';
 
 @Controller('public/registrations')
 export class PublicRegistrationsController {
@@ -16,6 +17,12 @@ export class PublicRegistrationsController {
   @Header('Cache-Control', 'no-store')
   getAccessToken(@Param('token') token: string) {
     return this.registrationsService.getPublicAccessGrant(token);
+  }
+
+  @Post('access/:token/player')
+  @Header('Cache-Control', 'no-store')
+  getPlayerByDni(@Param('token') token: string, @Body() dto: LookupPublicPlayerDto) {
+    return this.registrationsService.getPublicPlayerByDni(token, dto.dni);
   }
 
   @Get('cuil/:token')

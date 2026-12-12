@@ -1,5 +1,4 @@
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import { Player } from '../players/player.entity';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { Category } from '../categories/category.entity';
 import { JoinColumn, ManyToOne } from 'typeorm';
 
@@ -23,9 +22,6 @@ export class Locality {
   @ManyToOne(() => Category, (category) => category.localities, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'categoryId' })
   category: Category | null;
-
-  @OneToMany(() => Player, (player) => player.locality)
-  players: Player[];
 
   @CreateDateColumn()
   createdAt: Date;

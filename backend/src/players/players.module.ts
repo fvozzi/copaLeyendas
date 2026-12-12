@@ -9,9 +9,12 @@ import { GoogleDrivePhotoStorageService } from '../registrations/google-drive-ph
 import { Tournament } from '../tournaments/tournament.entity';
 import { Zone } from '../tournaments/zone.entity';
 import { ZoneEntry } from '../tournaments/zone-entry.entity';
+import { TournamentCategory } from '../tournaments/tournament-category.entity';
+import { RegistrationAccessGrant } from '../registrations/registration-access-grant.entity';
+import { TournamentPlayerAssignment } from './tournament-player-assignment.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Player, Locality, PairRegistration, Tournament, Zone, ZoneEntry])],
+  imports: [TypeOrmModule.forFeature([Player, TournamentPlayerAssignment, Locality, PairRegistration, RegistrationAccessGrant, Tournament, TournamentCategory, Zone, ZoneEntry])],
   controllers: [PlayersController],
   providers: [PlayersService, GoogleDrivePhotoStorageService],
   exports: [PlayersService],

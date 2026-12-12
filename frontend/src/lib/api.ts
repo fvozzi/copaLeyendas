@@ -8,6 +8,7 @@ import type {
   PairRegistration,
   PostPayload,
   PublicAccessGrant,
+  PublicPlayerLookup,
   PublicRegistrationPayload,
   PublicRegistrationResponse,
   PublicCurrentTournament,
@@ -245,6 +246,12 @@ export function getPublicRegistrationAccess(token: string) {
   return request<PublicAccessGrant>(`/public/registrations/access/${encodeURIComponent(token)}`);
 }
 
+export function getPublicRegistrationPlayer(token: string, dni: string) {
+  return request<PublicPlayerLookup>(`/public/registrations/access/${encodeURIComponent(token)}/player`, {
+    method: 'POST', body: JSON.stringify({ dni }),
+  });
+}
+
 export function getPublicTeamCuilRoster(token: string) {
   return request<PublicTeamCuilRoster>(`/public/registrations/cuil/${encodeURIComponent(token)}`);
 }
@@ -316,7 +323,10 @@ export function createPublicRegistration(payload: PublicRegistrationPayload) {
     formData.set('contactEmail', payload.contactEmail);
   }
   formData.set('playerOneName', payload.playerOneName);
+  if (payload.playerOneId) formData.set('playerOneId', String(payload.playerOneId));
   formData.set('playerOneDni', payload.playerOneDni);
+  formData.set('playerOneCountry', payload.playerOneCountry);
+  if (payload.playerOneCuil) formData.set('playerOneCuil', payload.playerOneCuil);
   formData.set('playerOneBirthDate', payload.playerOneBirthDate);
   formData.set('playerOnePhone', payload.playerOnePhone);
   if (payload.playerOneInstagram) {
@@ -326,7 +336,10 @@ export function createPublicRegistration(payload: PublicRegistrationPayload) {
   formData.set('playerOneHasCommercialAgreement', String(payload.playerOneHasCommercialAgreement));
   if (payload.playerOneCommercialAgreementDetails) formData.set('playerOneCommercialAgreementDetails', payload.playerOneCommercialAgreementDetails);
   formData.set('playerTwoName', payload.playerTwoName);
+  if (payload.playerTwoId) formData.set('playerTwoId', String(payload.playerTwoId));
   formData.set('playerTwoDni', payload.playerTwoDni);
+  formData.set('playerTwoCountry', payload.playerTwoCountry);
+  if (payload.playerTwoCuil) formData.set('playerTwoCuil', payload.playerTwoCuil);
   formData.set('playerTwoBirthDate', payload.playerTwoBirthDate);
   formData.set('playerTwoPhone', payload.playerTwoPhone);
   if (payload.playerTwoInstagram) {
@@ -338,9 +351,12 @@ export function createPublicRegistration(payload: PublicRegistrationPayload) {
   if (payload.playerThreeName) {
     formData.set('playerThreeName', payload.playerThreeName);
   }
+  if (payload.playerThreeId) formData.set('playerThreeId', String(payload.playerThreeId));
   if (payload.playerThreeDni) {
     formData.set('playerThreeDni', payload.playerThreeDni);
   }
+  if (payload.playerThreeCountry) formData.set('playerThreeCountry', payload.playerThreeCountry);
+  if (payload.playerThreeCuil) formData.set('playerThreeCuil', payload.playerThreeCuil);
   if (payload.playerThreeBirthDate) {
     formData.set('playerThreeBirthDate', payload.playerThreeBirthDate);
   }
@@ -473,7 +489,7 @@ export function deleteTournamentZone(id: number) { return request<{ success: boo
 export function divideTournamentZones(id: number) { return request(`/tournaments/categories/${id}/divide-zones`, { method: 'POST' }, true); }
 export function getTournamentDistribution(id: number) { return request<TournamentDistribution>(`/tournaments/${id}/distribution`, {}, true); }
 export function setTournamentDistributionVenue(id: number, tournamentCategoryId: number, zoneIndex: number, venueId: number) { return request<TournamentDistribution>(`/tournaments/${id}/distribution/venue`, { method: 'PATCH', body: JSON.stringify({ tournamentCategoryId, zoneIndex, venueId }) }, true); }
-export function setTournamentDistributionLayout(id: number, tournamentCategoryId: number, capacities: number[] | null, plannedTeamCount: number, methodology: ZoneMethodology, qualifiersPerZone: number) { return request<TournamentDistribution>(`/tournaments/${id}/distribution/layout`, { method: 'PATCH', body: JSON.stringify({ tournamentCategoryId, capacities, plannedTeamCount, methodology, qualifiersPerZone }) }, true); }
+export function setTournamentDistributionLayout(id: number, tournamentCategoryId: number, capacities: number[] | null, plannedTeamCount: number, methodology: ZoneMethodology, qualifiersPerZone: number, crossVenueSemifinals: boolean) { return request<TournamentDistribution>(`/tournaments/${id}/distribution/layout`, { method: 'PATCH', body: JSON.stringify({ tournamentCategoryId, capacities, plannedTeamCount, methodology, qualifiersPerZone, crossVenueSemifinals }) }, true); }
 export function applyTournamentDistribution(id: number, baseVersion: string, resetProgram = false) { return request<TournamentDistribution>(`/tournaments/${id}/distribution/apply`, { method: 'POST', body: JSON.stringify({ baseVersion, resetProgram }) }, true); }
 export function setTournamentAttendance(id: number, registrationId: number, present: boolean) { return request<TournamentDistribution>(`/tournaments/${id}/attendance/${registrationId}`, { method: 'PATCH', body: JSON.stringify({ present }) }, true); }
 export function getTournamentScheduleGrid(id: number) { return request<TournamentScheduleSlot[]>(`/tournaments/${id}/schedule-grid`, {}, true); }
@@ -568,8 +584,8 @@ export function deleteLocality(id: number) {
   return request<{ success: boolean }>(`/localities/${id}`, { method: 'DELETE' }, true);
 }
 
-export function getPlayers(search?: string) {
-  return request<Player[]>(`/players${buildQuery({ search })}`, {}, true);
+export function getPlayers(search?: string, tournamentId?: number) {
+  return request<Player[]>(`/players${buildQuery({ search, tournamentId })}`, {}, true);
 }
 
 export async function downloadPlayersExport(kind: 'full' | 'insurance') {
@@ -579,7 +595,7 @@ export async function downloadPlayersExport(kind: 'full' | 'insurance') {
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = url;
-  link.download = kind === 'insurance' ? 'jugadoras-seguro.csv' : 'jugadoras-completo.csv';
+  link.download = kind === 'insurance' ? 'jugadores-seguro.csv' : 'jugadores-completo.csv';
   link.click();
   URL.revokeObjectURL(url);
 }

@@ -7,6 +7,7 @@ import { UpdateLocalityDto } from './dto/update-locality.dto';
 import { Locality } from './locality.entity';
 import { Category } from '../categories/category.entity';
 import { RegistrationAccessGrant } from '../registrations/registration-access-grant.entity';
+import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
 
 @Injectable()
 export class LocalitiesService {
@@ -17,6 +18,8 @@ export class LocalitiesService {
     private readonly categoriesRepository: Repository<Category>,
     @InjectRepository(RegistrationAccessGrant)
     private readonly accessGrantsRepository: Repository<RegistrationAccessGrant>,
+    @InjectRepository(TournamentPlayerAssignment)
+    private readonly playerAssignmentsRepository: Repository<TournamentPlayerAssignment>,
   ) {}
 
   async list(query: QueryLocalitiesDto) {
@@ -79,9 +82,15 @@ export class LocalitiesService {
 
   async remove(id: number) {
     const locality = await this.getById(id);
-    const grants = await this.accessGrantsRepository.count({ where: { localityId: id } });
+    const [grants, assignments] = await Promise.all([
+      this.accessGrantsRepository.count({ where: { localityId: id } }),
+      this.playerAssignmentsRepository.count({ where: { localityId: id } }),
+    ]);
     if (grants) {
       throw new BadRequestException('Este equipo tiene habilitaciones o inscripciones. Eliminalas primero en Inscripciones, o desactiva el equipo.');
+    }
+    if (assignments) {
+      throw new BadRequestException('Este equipo forma parte del historial de una edicion. Desactivalo para conservar esas participaciones.');
     }
     const result = await this.localitiesRepository.delete(id);
     if (!result.affected) throw new NotFoundException('Localidad no encontrada');

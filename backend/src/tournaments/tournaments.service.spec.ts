@@ -15,6 +15,7 @@ import { TournamentZoneVenuePlan } from './tournament-zone-venue-plan.entity';
 import { RegistrationAccessGrant } from '../registrations/registration-access-grant.entity';
 import { Locality } from '../localities/locality.entity';
 import { Player } from '../players/player.entity';
+import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
 import { ZoneMethodology } from './tournament-methodology';
 import { removeMatchResultPhoto } from './match-result-photo-storage';
 import { renderMatchResultCard } from './match-result-card';
@@ -23,6 +24,7 @@ vi.mock('./tournament.entity', () => ({ Tournament: class Tournament {} }));
 vi.mock('./tournament-category.entity', () => ({ TournamentCategory: class TournamentCategory {} }));
 vi.mock('./zone.entity', () => ({ Zone: class Zone {} }));
 vi.mock('./zone-entry.entity', () => ({ ZoneEntry: class ZoneEntry {} }));
+vi.mock('../players/tournament-player-assignment.entity', () => ({ TournamentPlayerAssignment: class TournamentPlayerAssignment {} }));
 vi.mock('./tournament-match.entity', () => ({ TournamentMatch: class TournamentMatch {} }));
 vi.mock('./tournament-schedule-slot.entity', () => ({ TournamentScheduleSlot: class TournamentScheduleSlot {} }));
 vi.mock('../registrations/pair-registration.entity', () => ({ PairRegistration: class PairRegistration {} }));
@@ -195,6 +197,40 @@ it('adds two semifinals and a final for a category with two zones', async () => 
   expect(matches.at(-1)).toMatchObject({ homeSourceMatchId: semifinals[0].id, awaySourceMatchId: semifinals[1].id });
 });
 
+it('crosses quarterfinal branches from different venues in the semifinals when configured', async () => {
+  const { service, planned, matches, repositories, venue } = setup();
+  const category = await repositories.get(TournamentCategory).findOneBy({ id: 8 });
+  category.qualifiersPerZone = 2;
+  category.crossVenueSemifinals = true;
+  const otherVenue = { ...venue, id: 2, name: 'Otra sede' };
+  const zones = ['A', 'B', 'C', 'D'].map((name, index) => ({
+    id: index + 1, capacity: 4, tournamentCategoryId: 8, name,
+    venueId: index < 2 ? venue.id : otherVenue.id,
+    venue: index < 2 ? venue : otherVenue,
+    tournamentCategory: category,
+  }));
+  const zoneRepository = repositories.get(Zone);
+  zoneRepository.find.mockResolvedValue(zones);
+  zoneRepository.findOne.mockImplementation(async ({ where }: any) => zones.find((zone) => zone.id === where.id));
+  vi.spyOn(service as any, 'fixtureInManager').mockResolvedValue([]);
+
+  await service.scheduleGrid(1);
+
+  const quarterfinals = matches.filter((match) => match.homeQualifierZoneId);
+  expect(quarterfinals).toMatchObject([
+    { homeQualifierZoneId: 1, homeQualifierRank: 1, awayQualifierZoneId: 2, awayQualifierRank: 2 },
+    { homeQualifierZoneId: 2, homeQualifierRank: 1, awayQualifierZoneId: 1, awayQualifierRank: 2 },
+    { homeQualifierZoneId: 3, homeQualifierRank: 1, awayQualifierZoneId: 4, awayQualifierRank: 2 },
+    { homeQualifierZoneId: 4, homeQualifierRank: 1, awayQualifierZoneId: 3, awayQualifierRank: 2 },
+  ]);
+  const semifinalSlots = planned.filter((slot) => slot.stage === 'SEMIFINAL').sort((left, right) => left.matchOrder - right.matchOrder);
+  const semifinals = semifinalSlots.map((slot) => matches.find((match) => match.id === slot.matchId));
+  expect(semifinals).toMatchObject([
+    { homeSourceMatchId: quarterfinals[0].id, awaySourceMatchId: quarterfinals[2].id },
+    { homeSourceMatchId: quarterfinals[3].id, awaySourceMatchId: quarterfinals[1].id },
+  ]);
+});
+
 it('uses the same real games in Program and Zone, preserves scheduling, and reflects assigned pairs and results', async () => {
   const { service, planned, matches, slotRepository, venue } = setup();
   planned.length = 0;
@@ -321,9 +357,9 @@ it('persists a manual zone layout with room for future confirmed pairs', async (
     .mockResolvedValueOnce({ hasResults: false, plans: [{ tournamentCategoryId: 8, registrationCount: 11 }] })
     .mockResolvedValueOnce({ hasResults: false, plans: [{ tournamentCategoryId: 8, registrationCount: 11, capacities: [3, 3, 3, 3] }] });
 
-  await service.setDistributionLayout(1, { tournamentCategoryId: 8, capacities: [3, 3, 3, 3], methodology: ZoneMethodology.ROUND_ROBIN, qualifiersPerZone: 2 });
+  await service.setDistributionLayout(1, { tournamentCategoryId: 8, capacities: [3, 3, 3, 3], methodology: ZoneMethodology.ROUND_ROBIN, qualifiersPerZone: 2, crossVenueSemifinals: true });
 
-  expect(category).toMatchObject({ zoneCapacities: [3, 3, 3, 3], zoneCount: 4, zoneSize: 3, methodology: ZoneMethodology.ROUND_ROBIN, qualifiersPerZone: 2 });
+  expect(category).toMatchObject({ zoneCapacities: [3, 3, 3, 3], zoneCount: 4, zoneSize: 3, methodology: ZoneMethodology.ROUND_ROBIN, qualifiersPerZone: 2, crossVenueSemifinals: true });
   expect(categoryRepository.save).toHaveBeenCalledWith(category);
   expect(venuePlans.delete).toHaveBeenCalledWith(expect.objectContaining({ tournamentCategoryId: 8 }));
 });
@@ -409,7 +445,7 @@ describe('fixtures with unassigned places', () => {
     repositories.set(PairRegistration, registrationRepository);
     repositories.set(RegistrationAccessGrant, grantRepository);
     repositories.set(Locality, { findOneBy: vi.fn(async () => locality) });
-    repositories.set(Player, { find: vi.fn(async () => players) });
+    repositories.set(TournamentPlayerAssignment, { find: vi.fn(async () => players.map((player) => ({ tournamentId: 1, localityId: locality.id, player }))) });
 
     await service.assignPlace(1, undefined, 1, locality.id);
 
@@ -434,7 +470,7 @@ describe('fixtures with unassigned places', () => {
     repositories.set(PairRegistration, registrationRepository);
     repositories.set(RegistrationAccessGrant, grantRepository);
     repositories.set(Locality, { findOneBy: vi.fn(async () => locality) });
-    repositories.set(Player, { find: vi.fn(async () => players) });
+    repositories.set(TournamentPlayerAssignment, { find: vi.fn(async () => players.map((player) => ({ tournamentId: 1, localityId: locality.id, player }))) });
 
     await service.assignPlace(1, oldRegistration.id, 1, locality.id);
 

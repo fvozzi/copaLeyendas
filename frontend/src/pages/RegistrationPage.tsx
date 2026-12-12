@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import shirtSizeGuideImage from '../assets/shirt-size-guide.png';
-import { createPublicRegistration, getPublicRegistrationAccess } from '../lib/api';
+import { createPublicRegistration, getPublicRegistrationAccess, getPublicRegistrationPlayer } from '../lib/api';
 import { heardAboutLabels, shirtSizeLabels } from '../lib/content';
 import type {
   HeardAboutSource,
@@ -19,6 +19,8 @@ const initialForm: PublicRegistrationPayload = {
   contactEmail: '',
   playerOneName: '',
   playerOneDni: '',
+  playerOneCountry: 'Argentina',
+  playerOneCuil: '',
   playerOneBirthDate: '',
   playerOnePhone: '',
   playerOneInstagram: '',
@@ -27,6 +29,8 @@ const initialForm: PublicRegistrationPayload = {
   playerOneCommercialAgreementDetails: '',
   playerTwoName: '',
   playerTwoDni: '',
+  playerTwoCountry: 'Argentina',
+  playerTwoCuil: '',
   playerTwoBirthDate: '',
   playerTwoPhone: '',
   playerTwoInstagram: '',
@@ -35,6 +39,8 @@ const initialForm: PublicRegistrationPayload = {
   playerTwoCommercialAgreementDetails: '',
   playerThreeName: '',
   playerThreeDni: '',
+  playerThreeCountry: 'Argentina',
+  playerThreeCuil: '',
   playerThreeBirthDate: '',
   playerThreePhone: '',
   playerThreeInstagram: '',
@@ -47,8 +53,14 @@ type PlayerFieldPrefix = 'playerOne' | 'playerTwo' | 'playerThree';
 type PlayerPhotos = Record<PlayerFieldPrefix, File | null>;
 type PhotoMessages = Record<PlayerFieldPrefix, string | null>;
 type FieldErrors = Record<string, string | undefined>;
+type PlayerLookupState = Record<PlayerFieldPrefix, { status: 'idle' | 'loading' | 'found' | 'not-found'; cuilLocked: boolean }>;
 const initialPlayerPhotos: PlayerPhotos = { playerOne: null, playerTwo: null, playerThree: null };
 const initialPhotoMessages: PhotoMessages = { playerOne: null, playerTwo: null, playerThree: null };
+const initialLookupState: PlayerLookupState = {
+  playerOne: { status: 'idle', cuilLocked: false },
+  playerTwo: { status: 'idle', cuilLocked: false },
+  playerThree: { status: 'idle', cuilLocked: false },
+};
 
 export function RegistrationPage() {
   const [searchParams] = useSearchParams();
@@ -63,6 +75,7 @@ export function RegistrationPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [playerLookups, setPlayerLookups] = useState<PlayerLookupState>(initialLookupState);
   const feePerPlayer = access?.registration?.feePerPlayer ?? 15000;
   const money = (amount: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(amount);
   const previousRosterSize = access?.registration?.coveredRosterSize ?? (access?.registration?.fields.playerThreeName?.trim() ? 3 : 2);
@@ -88,6 +101,53 @@ export function RegistrationPage() {
     setPhotoMessages(initialPhotoMessages);
     setError(null);
     setFieldErrors({});
+    setPlayerLookups(initialLookupState);
+  };
+
+  const lookupPlayer = async (prefix: PlayerFieldPrefix, dni: string, token = form.accessToken) => {
+    const normalizedDni = dni.trim();
+    if (!token || normalizedDni.length < 6 || playerLookups[prefix].status === 'loading') return;
+    setPlayerLookups((current) => ({ ...current, [prefix]: { status: 'loading', cuilLocked: false } }));
+    try {
+      const result = await getPublicRegistrationPlayer(token, normalizedDni);
+      if (!result.found) {
+        setPlayerLookups((current) => ({ ...current, [prefix]: { status: 'not-found', cuilLocked: false } }));
+        return;
+      }
+      const player = result.player;
+      setForm((current) => ({
+        ...current,
+        [`${prefix}Id`]: player.id,
+        [`${prefix}Name`]: player.fullName,
+        [`${prefix}Dni`]: player.dni,
+        [`${prefix}Country`]: player.country || 'Argentina',
+        [`${prefix}Cuil`]: player.cuil ?? '',
+        [`${prefix}BirthDate`]: player.birthDate ?? '',
+        [`${prefix}Phone`]: player.phone ?? '',
+        [`${prefix}Instagram`]: player.instagram ?? '',
+        [`${prefix}ShirtSize`]: player.shirtSize ?? 'M',
+      }));
+      setPlayerLookups((current) => ({ ...current, [prefix]: { status: 'found', cuilLocked: Boolean(player.cuil) } }));
+    } catch (reason) {
+      setPlayerLookups((current) => ({ ...current, [prefix]: { status: 'idle', cuilLocked: false } }));
+      setError(reason instanceof Error ? reason.message : 'No se pudo buscar el/la jugador/a.');
+    }
+  };
+
+  const chooseAnotherPlayer = (prefix: PlayerFieldPrefix) => {
+    setForm((current) => ({
+      ...current,
+      [`${prefix}Id`]: undefined,
+      [`${prefix}Name`]: '',
+      [`${prefix}Dni`]: '',
+      [`${prefix}Country`]: 'Argentina',
+      [`${prefix}Cuil`]: '',
+      [`${prefix}BirthDate`]: '',
+      [`${prefix}Phone`]: '',
+      [`${prefix}Instagram`]: '',
+      [`${prefix}ShirtSize`]: 'M',
+    }));
+    setPlayerLookups((current) => ({ ...current, [prefix]: { status: 'idle', cuilLocked: false } }));
   };
 
   const handlePlayerPhoto = async (player: PlayerFieldPrefix, file: File | null) => {
@@ -138,7 +198,12 @@ export function RegistrationPage() {
       setPaymentProof(null);
       setPlayerPhotos(initialPlayerPhotos);
       setPhotoMessages(initialPhotoMessages);
+      setPlayerLookups(initialLookupState);
       setFieldErrors({});
+      const savedDnis = (['playerOne', 'playerTwo', 'playerThree'] as PlayerFieldPrefix[])
+        .map((prefix) => ({ prefix, dni: String(registrationFields?.[`${prefix}Dni`] ?? '').trim() }))
+        .filter((item) => item.dni.length >= 6);
+      await Promise.all(savedDnis.map((item) => lookupPlayer(item.prefix, item.dni, result.token)));
     } catch (reason) {
       setAccess(null);
       setError(reason instanceof Error ? reason.message : 'No se pudo validar el token.');
@@ -163,7 +228,7 @@ export function RegistrationPage() {
     event.preventDefault();
     setError(null);
     const errors = validateRegistration(form, paymentProof, !additionalPlayers && Boolean(access?.feeWaived || access?.paymentDeferredUntilConfirmed || access?.registration?.paymentProofName));
-    if (additionalPlayers && !paymentProof) errors.paymentProof = 'Adjuntá un nuevo comprobante por la suplente agregada.';
+    if (additionalPlayers && !paymentProof) errors.paymentProof = 'Adjuntá un nuevo comprobante por el/la suplente agregado/a.';
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
       const reasons = [...new Set(Object.values(errors).filter((message): message is string => Boolean(message)))];
@@ -184,10 +249,16 @@ export function RegistrationPage() {
         heardAboutOtherText: form.heardAboutOtherText?.trim() || undefined,
         contactEmail: form.contactEmail?.trim() || undefined,
         playerOneInstagram: form.playerOneInstagram?.trim() || undefined,
+        playerOneCountry: form.playerOneCountry.trim(),
+        playerOneCuil: form.playerOneCuil?.trim() || undefined,
         playerTwoInstagram: form.playerTwoInstagram?.trim() || undefined,
+        playerTwoCountry: form.playerTwoCountry.trim(),
+        playerTwoCuil: form.playerTwoCuil?.trim() || undefined,
         playerThreeName: form.playerThreeName?.trim() || undefined,
         playerThreeShirtSize: form.playerThreeName?.trim() ? form.playerThreeShirtSize : undefined,
         playerThreeDni: form.playerThreeDni?.trim() || undefined,
+        playerThreeCountry: form.playerThreeName?.trim() ? form.playerThreeCountry?.trim() || 'Argentina' : undefined,
+        playerThreeCuil: form.playerThreeName?.trim() ? form.playerThreeCuil?.trim() || undefined : undefined,
         playerThreeBirthDate: form.playerThreeBirthDate?.trim() || undefined,
         playerThreePhone: form.playerThreePhone?.trim() || undefined,
         playerThreeInstagram: form.playerThreeInstagram?.trim() || undefined,
@@ -218,7 +289,7 @@ export function RegistrationPage() {
         <h1>Solo se registran localidades habilitadas por Direccion del Torneo</h1>
           {!access ? <p>
             Primero ingresas el token entregado por la organizacion. Si el token esta activo, se
-            abre el formulario para cargar hasta 3 jugadoras y completar la inscripcion.
+            abre el formulario para cargar hasta 3 jugadores/as y completar la inscripcion.
           </p> : <p>Completá los datos de tu equipo para finalizar la inscripción.</p>}
           <p><strong>Consultas y asesoramiento con respecto al formulario</strong><br />Mel: (011) 37768403 / Sonia: (011) 69338065</p>
       </div>
@@ -324,6 +395,8 @@ export function RegistrationPage() {
               fieldPrefix="playerOne"
               name={form.playerOneName}
               dni={form.playerOneDni}
+              country={form.playerOneCountry}
+              cuil={form.playerOneCuil ?? ''}
               birthDate={form.playerOneBirthDate}
               phone={form.playerOnePhone}
               instagram={form.playerOneInstagram ?? ''}
@@ -338,6 +411,9 @@ export function RegistrationPage() {
               onCommercialAgreementChange={(hasAgreement, details) => setForm((current) => ({ ...current, playerOneHasCommercialAgreement: hasAgreement, playerOneCommercialAgreementDetails: details }))}
               errors={fieldErrors}
               onChange={(field, value) => updateField(field, value)}
+              lookup={playerLookups.playerOne}
+              onLookup={() => lookupPlayer('playerOne', form.playerOneDni)}
+              onChooseAnother={() => chooseAnotherPlayer('playerOne')}
             />
 
             <PlayerFields
@@ -345,6 +421,8 @@ export function RegistrationPage() {
               fieldPrefix="playerTwo"
               name={form.playerTwoName}
               dni={form.playerTwoDni}
+              country={form.playerTwoCountry}
+              cuil={form.playerTwoCuil ?? ''}
               birthDate={form.playerTwoBirthDate}
               phone={form.playerTwoPhone}
               instagram={form.playerTwoInstagram ?? ''}
@@ -359,14 +437,19 @@ export function RegistrationPage() {
               onCommercialAgreementChange={(hasAgreement, details) => setForm((current) => ({ ...current, playerTwoHasCommercialAgreement: hasAgreement, playerTwoCommercialAgreementDetails: details }))}
               errors={fieldErrors}
               onChange={(field, value) => updateField(field, value)}
+              lookup={playerLookups.playerTwo}
+              onLookup={() => lookupPlayer('playerTwo', form.playerTwoDni)}
+              onChooseAnother={() => chooseAnotherPlayer('playerTwo')}
             />
 
             <PlayerFields
-              title="Jugadora 3 / suplente"
+              title="Jugador/a 3 / suplente"
               optionalCaption="Si la hubiera"
               fieldPrefix="playerThree"
               name={form.playerThreeName ?? ''}
               dni={form.playerThreeDni ?? ''}
+              country={form.playerThreeCountry ?? 'Argentina'}
+              cuil={form.playerThreeCuil ?? ''}
               birthDate={form.playerThreeBirthDate ?? ''}
               phone={form.playerThreePhone ?? ''}
               instagram={form.playerThreeInstagram ?? ''}
@@ -380,6 +463,9 @@ export function RegistrationPage() {
               onCommercialAgreementChange={(hasAgreement, details) => setForm((current) => ({ ...current, playerThreeHasCommercialAgreement: hasAgreement, playerThreeCommercialAgreementDetails: details }))}
               errors={fieldErrors}
               onChange={(field, value) => updateField(field, value)}
+              lookup={playerLookups.playerThree}
+              onLookup={() => lookupPlayer('playerThree', form.playerThreeDni ?? '')}
+              onChooseAnother={() => chooseAnotherPlayer('playerThree')}
             />
 
             <div className="form-section span-2" id="guia-talles">
@@ -398,7 +484,7 @@ export function RegistrationPage() {
 
             <div className="form-section span-2">
               <h3>Inscripcion y comprobante</h3>
-              <p>{money(feePerPlayer)} por cada jugadora. 2 jugadoras: {money(2 * feePerPlayer)}. 3 jugadoras: {money(3 * feePerPlayer)}.</p>
+              <p>{money(feePerPlayer)} por cada jugador/a. 2 jugadores/as: {money(2 * feePerPlayer)}. 3 jugadores/as: {money(3 * feePerPlayer)}.</p>
               {additionalPlayers > 0 && <p role="status"><strong>Pago adicional por la suplente: {money(additionalPlayers * feePerPlayer)}.</strong> Adjuntá un nuevo comprobante. El comprobante anterior se conserva.</p>}
               {access.feeWaived ? (
                 <div className="inline-state inline-state-success">
@@ -446,6 +532,8 @@ function PlayerFields(props: {
   optionalCaption?: string;
   name: string;
   dni: string;
+  country: string;
+  cuil: string;
   birthDate: string;
   phone: string;
   instagram: string;
@@ -460,6 +548,9 @@ function PlayerFields(props: {
   onCommercialAgreementChange: (hasAgreement: boolean, details: string) => void;
   errors: FieldErrors;
   onChange: (field: keyof PublicRegistrationPayload, value: string) => void;
+  lookup: { status: 'idle' | 'loading' | 'found' | 'not-found'; cuilLocked: boolean };
+  onLookup: () => void | Promise<void>;
+  onChooseAnother: () => void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -481,6 +572,8 @@ function PlayerFields(props: {
         {props.title}
         {props.optionalCaption ? ` (${props.optionalCaption})` : ''}
       </h3>
+      {props.lookup.status === 'found' ? <div className="inline-state inline-state-success player-identity-state" role="status"><span>Jugador/a reconocido/a. Precargamos su ficha; podés actualizar sus datos.</span><button type="button" className="inline-link" onClick={props.onChooseAnother}>Elegir otra persona</button></div> : null}
+      {props.lookup.status === 'not-found' ? <small className="field-hint" role="status">DNI nuevo: completá los datos para crear la ficha.</small> : null}
       <div className="player-grid">
         <label>
           Nombres y apellidos
@@ -499,6 +592,8 @@ function PlayerFields(props: {
           DNI
           <input
             value={props.dni}
+            readOnly={props.lookup.status === 'found'}
+            onBlur={() => void props.onLookup()}
             onChange={(event) =>
               props.onChange(
                 `${props.fieldPrefix}Dni` as keyof PublicRegistrationPayload,
@@ -506,7 +601,29 @@ function PlayerFields(props: {
               )
             }
           />
+          {props.lookup.status === 'loading' ? <small className="field-hint" role="status">Buscando jugador/a...</small> : null}
           <FieldError message={fieldError('Dni')} />
+        </label>
+        <label>
+          País
+          <input
+            value={props.country}
+            onChange={(event) => props.onChange(`${props.fieldPrefix}Country` as keyof PublicRegistrationPayload, event.target.value)}
+            placeholder="Argentina"
+          />
+          <FieldError message={fieldError('Country')} />
+        </label>
+        <label>
+          CUIL {isArgentina(props.country) ? '(obligatorio)' : '(opcional)'}
+          <input
+            inputMode="numeric"
+            value={props.cuil}
+            readOnly={props.lookup.cuilLocked}
+            onChange={(event) => props.onChange(`${props.fieldPrefix}Cuil` as keyof PublicRegistrationPayload, event.target.value)}
+            placeholder="20-12345678-6"
+          />
+          {props.lookup.cuilLocked ? <small className="field-hint">El CUIL existente se conserva y no puede modificarse desde la inscripción.</small> : null}
+          <FieldError message={fieldError('Cuil')} />
         </label>
         <label>
           Fecha de nacimiento
@@ -573,7 +690,7 @@ function PlayerFields(props: {
           <FieldError message={fieldError('ShirtSize')} />
         </label>
         <div className="player-photo-field" role="group" aria-labelledby={`${props.fieldPrefix}-photo-label`}>
-          <span id={`${props.fieldPrefix}-photo-label`} className="field-label">Foto de la jugadora</span>
+          <span id={`${props.fieldPrefix}-photo-label`} className="field-label">Foto del/de la jugador/a</span>
           <div className="player-photo-actions">
             <button type="button" className="secondary-button" onClick={() => fileInput.current?.click()}>Buscar en archivos</button>
             {showCamera ? <button type="button" className="secondary-button" onClick={() => cameraInput.current?.click()}>Usar cámara</button> : null}
@@ -651,8 +768,13 @@ function validateRegistration(form: PublicRegistrationPayload, paymentProof: Fil
   (['playerOne', 'playerTwo', 'playerThree'] as PlayerFieldPrefix[]).forEach((prefix, index) => {
     const active = index < 2 || Boolean(String(form[`${prefix}Name` as keyof PublicRegistrationPayload] ?? '').trim());
     if (!active) return;
-    const names: [string, string, number][] = [['Name', 'El nombre', 4], ['Dni', 'El DNI', 6], ['BirthDate', 'La fecha de nacimiento', 1], ['Phone', 'El celular', 6]];
+    const names: [string, string, number][] = [['Name', 'El nombre', 4], ['Dni', 'El DNI', 6], ['Country', 'El país', 2], ['BirthDate', 'La fecha de nacimiento', 1], ['Phone', 'El celular', 6]];
     names.forEach(([suffix, label, min]) => { const field = `${prefix}${suffix}` as keyof PublicRegistrationPayload; required(field, label, min); });
+    const country = String(form[`${prefix}Country` as keyof PublicRegistrationPayload] ?? '');
+    const cuil = String(form[`${prefix}Cuil` as keyof PublicRegistrationPayload] ?? '');
+    const dni = String(form[`${prefix}Dni` as keyof PublicRegistrationPayload] ?? '');
+    if (isArgentina(country) && !cuil.trim()) errors[`${prefix}Cuil`] = 'El CUIL es obligatorio para jugadores/as argentinos/as.';
+    else if (cuil.trim() && !validCuilForDni(cuil, dni)) errors[`${prefix}Cuil`] = 'Ingresá un CUIL válido que corresponda al DNI.';
     const agreement = form[`${prefix}HasCommercialAgreement` as keyof PublicRegistrationPayload];
     if (agreement && !form[`${prefix}CommercialAgreementDetails` as keyof PublicRegistrationPayload]) errors[`${prefix}CommercialAgreementDetails`] = 'Seleccioná una marca.';
   });
@@ -660,9 +782,27 @@ function validateRegistration(form: PublicRegistrationPayload, paymentProof: Fil
 }
 
 function validationErrorsFromMessage(message: string): FieldErrors {
-  const fields = ['playerOneName', 'playerOneDni', 'playerOneBirthDate', 'playerOnePhone', 'playerOneCommercialAgreementDetails', 'playerTwoName', 'playerTwoDni', 'playerTwoBirthDate', 'playerTwoPhone', 'playerTwoCommercialAgreementDetails', 'playerThreeName', 'playerThreeDni', 'playerThreeBirthDate', 'playerThreePhone', 'playerThreeCommercialAgreementDetails', 'representingText', 'contactEmail'];
+  const fields = ['playerOneName', 'playerOneDni', 'playerOneCountry', 'playerOneCuil', 'playerOneBirthDate', 'playerOnePhone', 'playerOneCommercialAgreementDetails', 'playerTwoName', 'playerTwoDni', 'playerTwoCountry', 'playerTwoCuil', 'playerTwoBirthDate', 'playerTwoPhone', 'playerTwoCommercialAgreementDetails', 'playerThreeName', 'playerThreeDni', 'playerThreeCountry', 'playerThreeCuil', 'playerThreeBirthDate', 'playerThreePhone', 'playerThreeCommercialAgreementDetails', 'representingText', 'contactEmail'];
   return fields.reduce<FieldErrors>((errors, field) => {
     if (message.includes(field)) errors[field] = 'Revisá este campo.';
     return errors;
   }, {});
+}
+
+function normalizeCountry(value: string) {
+  return value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function isArgentina(value: string) {
+  return normalizeCountry(value) === 'argentina';
+}
+
+function validCuilForDni(value: string, dniValue: string) {
+  const cuil = value.replace(/\D/g, '');
+  const dni = dniValue.replace(/\D/g, '').padStart(8, '0');
+  if (cuil.length !== 11 || cuil.slice(2, 10) !== dni) return false;
+  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const remainder = weights.reduce((total, weight, index) => total + Number(cuil[index]) * weight, 0) % 11;
+  const verifier = remainder === 0 ? 0 : remainder === 1 ? 9 : 11 - remainder;
+  return Number(cuil[10]) === verifier;
 }

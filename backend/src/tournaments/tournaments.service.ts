@@ -11,6 +11,7 @@ import { RegistrationAccessGrant } from '../registrations/registration-access-gr
 import { HeardAboutSource, RegistrationAccessGrantStatus, RegistrationStatus } from '../registrations/registration.enums';
 import { Locality } from '../localities/locality.entity';
 import { Player } from '../players/player.entity';
+import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
 import { MatchStatus, ParticipantSource, TournamentStatus } from './tournament.enums';
 import { TournamentCategory } from './tournament-category.entity';
 import { TournamentMatch } from './tournament-match.entity';
@@ -25,7 +26,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { ProgramScenarioDto } from './program-scenario.dto';
 import { simulateProgram } from './program-scenario';
 import { readMatchResultPhoto, removeMatchResultPhoto, storeMatchPhotoBuffer } from './match-result-photo-storage';
-import { planTournamentDistribution, type DistributionRegistration } from './tournament-distribution';
+import { planTournamentDistribution, validCrossVenueSemifinalZones, type DistributionRegistration } from './tournament-distribution';
 import { TournamentRegistrationAttendance } from './tournament-registration-attendance.entity';
 import { TournamentZoneVenuePlan } from './tournament-zone-venue-plan.entity';
 import { preservedProgramAssignments } from './distribution-program';
@@ -262,7 +263,7 @@ export class TournamentsService {
         throw new BadRequestException('Selecciona una pareja confirmada de esta categoria');
       }
       if (localityId && registration.localityId !== localityId) {
-        const { locality, players } = await this.zoneRoster(manager, categoryId, localityId);
+        const { locality, players } = await this.zoneRoster(manager, tournamentId, categoryId, localityId);
         if (!sameRegistrationRoster(registration, players)) throw new BadRequestException('La inscripcion elegida no corresponde al equipo activo seleccionado');
         await this.reconcileAdministrativeRegistration(manager, registration, locality, players);
       }
@@ -270,7 +271,7 @@ export class TournamentsService {
     }
     if (!localityId) throw new BadRequestException('Selecciona un equipo de esta categoria');
 
-    const { locality, players } = await this.zoneRoster(manager, categoryId, localityId);
+    const { locality, players } = await this.zoneRoster(manager, tournamentId, categoryId, localityId);
     const confirmed = await registrations.find({ where: { categoryId, status: RegistrationStatus.CONFIRMED, accessGrant: { tournamentId } }, relations: { accessGrant: true } });
     const matching = confirmed.find((registration) => sameRegistrationRoster(registration, players));
     if (matching) {
@@ -309,13 +310,16 @@ export class TournamentsService {
     }));
   }
 
-  private async zoneRoster(manager: EntityManager, categoryId: number, localityId: number) {
+  private async zoneRoster(manager: EntityManager, tournamentId: number, categoryId: number, localityId: number) {
     const locality = await manager.getRepository(Locality).findOneBy({ id: localityId });
     if (!locality || !locality.active || locality.categoryId !== categoryId) throw new BadRequestException('Selecciona un equipo activo de esta categoria');
-    const players = await manager.getRepository(Player).find({ where: { localityId }, order: { id: 'ASC' } });
-    if (players.length < 2 || players.length > 3) throw new BadRequestException('El equipo debe tener dos o tres jugadoras para incorporarlo a una zona');
+    const assignments = await manager.getRepository(TournamentPlayerAssignment).find({
+      where: { tournamentId, localityId }, relations: { player: true }, order: { id: 'ASC' },
+    });
+    const players = assignments.map((assignment) => assignment.player);
+    if (players.length < 2 || players.length > 3) throw new BadRequestException('El equipo debe tener dos o tres jugadores/as para incorporarlo a una zona');
     if (players.some((player) => !player.birthDate || !player.phone?.trim() || !player.shirtSize)) {
-      throw new BadRequestException('Completa fecha de nacimiento, telefono y talle de todas las jugadoras antes de incorporar el equipo a una zona');
+      throw new BadRequestException('Completa fecha de nacimiento, telefono y talle de todos/as los/as jugadores/as antes de incorporar el equipo a una zona');
     }
     return { locality, players };
   }
@@ -427,7 +431,7 @@ export class TournamentsService {
     return this.distributionPreview(tournamentId);
   }
 
-  async setDistributionLayout(tournamentId: number, dto: { tournamentCategoryId: number; capacities?: number[] | null; plannedTeamCount?: number; methodology?: ZoneMethodology; qualifiersPerZone?: number }) {
+  async setDistributionLayout(tournamentId: number, dto: { tournamentCategoryId: number; capacities?: number[] | null; plannedTeamCount?: number; methodology?: ZoneMethodology; qualifiersPerZone?: number; crossVenueSemifinals?: boolean }) {
     return this.t.manager.transaction(async (manager) => {
       const tournament = await manager.getRepository(Tournament).findOne({ where: { id: tournamentId }, lock: { mode: 'pessimistic_write' } });
       if (!tournament) throw new NotFoundException('Torneo no encontrado');
@@ -450,6 +454,7 @@ export class TournamentsService {
       if (dto.plannedTeamCount !== undefined) category.plannedTeamCount = dto.plannedTeamCount;
       if (dto.methodology !== undefined) category.methodology = dto.methodology;
       if (dto.qualifiersPerZone !== undefined) category.qualifiersPerZone = dto.qualifiersPerZone;
+      if (dto.crossVenueSemifinals !== undefined) category.crossVenueSemifinals = dto.crossVenueSemifinals;
       await manager.getRepository(TournamentCategory).save(category);
       if (dto.capacities) await manager.getRepository(TournamentZoneVenuePlan).delete({
         tournamentCategoryId: category.id, zoneIndex: MoreThanOrEqual(dto.capacities.length),
@@ -510,6 +515,7 @@ export class TournamentsService {
       'Dirección puede configurar entre una y cuatro zonas, con capacidad de 3 o 4 parejas cada una.',
       'Cada categoría usa Metodología Provincia o Todos contra todas; la elección se aplica a todas sus zonas y cambia su fixture real.',
       'La primera etapa eliminatoria se infiere con las clasificadas: 8 juegan cuartos, 4 semifinales y 2 final.',
+      'Opcionalmente, con dos sedes y dos zonas por sede, las semifinales cruzan ramas de sedes distintas para evitar una revancha inmediata de la fase de zonas.',
       'Si no hay una configuración manual, el sistema calcula automáticamente zonas completas de 3 o 4 parejas.',
       'Una configuración puede dejar lugares libres para incorporar nuevas parejas confirmadas sin empezar de cero.',
       'Las parejas fijadas conservan obligatoriamente su zona en los próximos recálculos.',
@@ -519,7 +525,7 @@ export class TournamentsService {
     ];
     const snapshot = {
       tournament: { id: tournament.id, updatedAt: (tournament as Tournament & { updatedAt?: Date }).updatedAt },
-      categories: categories.map((category) => ({ id: category.id, categoryId: category.categoryId, name: category.category.name, zoneCapacities: category.zoneCapacities, plannedTeamCount: category.plannedTeamCount, methodology: category.methodology, qualifiersPerZone: category.qualifiersPerZone })),
+      categories: categories.map((category) => ({ id: category.id, categoryId: category.categoryId, name: category.category.name, zoneCapacities: category.zoneCapacities, plannedTeamCount: category.plannedTeamCount, methodology: category.methodology, qualifiersPerZone: category.qualifiersPerZone, crossVenueSemifinals: category.crossVenueSemifinals })),
       registrations: registrations.map((registration) => ({ id: registration.id, categoryId: registration.categoryId, localityId: registration.localityId, updatedAt: registration.updatedAt })),
       attendance: attendanceRows.map((row) => ({ registrationId: row.registrationId, present: row.present, updatedAt: row.updatedAt })),
       venues: venues.map((venue) => ({ id: venue.id, name: venue.name, active: venue.active })),
@@ -543,6 +549,7 @@ export class TournamentsService {
       capacities: category.zoneCapacities,
       methodology: category.methodology,
       qualifiersPerZone: category.qualifiersPerZone,
+      crossVenueSemifinals: category.crossVenueSemifinals,
       plannedTeamCount: category.plannedTeamCount,
       registrations: eligibleRegistrations.filter((registration) => registration.categoryId === category.categoryId).map((registration) => this.distributionRegistration(registration)),
     })), venues.map((venue) => ({ id: venue.id, name: venue.name })), new Map(venuePlans.map((plan) => [`${plan.tournamentCategoryId}:${plan.zoneIndex}`, plan.venueId])), existingAssignments);
@@ -580,13 +587,25 @@ export class TournamentsService {
       const categorySlots = slots.filter((slot) => slot.tournamentCategoryId === category.id && slot.stage !== 'ZONE');
       if (categorySlots.some((slot) => !stages.includes(slot.stage as 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL'))) return false;
       if (stages.some((stage) => categorySlots.filter((slot) => slot.stage === stage).length !== expectedCounts[stage])) return false;
-      const qualifierPairs = directQualifierPairs(categoryZones, category.qualifiersPerZone ?? 2);
-      return categorySlots.filter((slot) => slot.stage === firstStage).every((slot) => {
+      const crossVenueSemifinals = Boolean(category.crossVenueSemifinals
+        && validCrossVenueSemifinalZones(categoryZones, category.qualifiersPerZone ?? 2));
+      const qualifierPairs = directQualifierPairs(categoryZones, category.qualifiersPerZone ?? 2, crossVenueSemifinals);
+      const directMatchesValid = categorySlots.filter((slot) => slot.stage === firstStage).every((slot) => {
         const match = slot.matchId ? slotMatchById.get(slot.matchId) : undefined;
         const qualifiers = qualifierPairs[slot.matchOrder - 1];
         return Boolean(match && qualifiers
           && match.homeQualifierZoneId === qualifiers[0].zoneId && match.homeQualifierRank === qualifiers[0].rank
           && match.awayQualifierZoneId === qualifiers[1].zoneId && match.awayQualifierRank === qualifiers[1].rank);
+      });
+      if (!directMatchesValid || firstStage !== 'QUARTERFINAL') return directMatchesValid;
+      const quarterfinals = categorySlots.filter((slot) => slot.stage === 'QUARTERFINAL').sort((left, right) => left.matchOrder - right.matchOrder);
+      const expectedSemifinals = semifinalSourcePairs(quarterfinals, crossVenueSemifinals);
+      return categorySlots.filter((slot) => slot.stage === 'SEMIFINAL').every((slot) => {
+        const match = slot.matchId ? slotMatchById.get(slot.matchId) : undefined;
+        const sources = expectedSemifinals[slot.matchOrder - 1];
+        return Boolean(match && sources
+          && match.homeSourceMatchId === sources[0]?.matchId
+          && match.awaySourceMatchId === sources[1]?.matchId);
       });
     });
 
@@ -604,6 +623,7 @@ export class TournamentsService {
            layoutMode: category.zoneCapacities?.length ? 'MANUAL' as const : 'AUTOMATIC' as const,
            methodology: category.methodology ?? ZoneMethodology.PROVINCE,
            qualifiersPerZone: category.qualifiersPerZone ?? 2,
+           crossVenueSemifinals: category.crossVenueSemifinals ?? false,
            nextStage: inferredKnockoutStage(categoryZones.length, category.qualifiersPerZone ?? 2),
           venue: venueIds.size === 1 ? categoryZones[0]?.venue ?? null : null,
           zones: categoryZones.map((zone) => ({
@@ -625,6 +645,7 @@ export class TournamentsService {
     }));
     const complete = plans.length > 0 && plans.every((plan) => plan.capacities.length > 0
       && plan.nextStage !== null
+      && (!plan.crossVenueSemifinals || validCrossVenueSemifinalZones(plan.zones, plan.qualifiersPerZone))
       && plan.capacities.reduce((sum, capacity) => sum + capacity, 0) >= plan.plannedTeamCount
       && plan.zones.every((zone) => Boolean(zone.venue))
       && plan.zones.reduce((sum, zone) => sum + zone.registrations.length, 0) === plan.registrationCount);
@@ -889,13 +910,19 @@ export class TournamentsService {
       const sources = slots.filter((item) => item.tournamentCategoryId === slot.tournamentCategoryId && item.stage === (stage === 'SEMIFINAL' ? 'QUARTERFINAL' : 'SEMIFINAL')).sort((a, b) => a.matchOrder - b.matchOrder);
       const firstStage = inferredKnockoutStage(categoryZones.length, category.qualifiersPerZone ?? 2);
       const directQualifiers = stage === firstStage;
-      const qualifierPairs = directQualifierPairs(categoryZones, category.qualifiersPerZone ?? 2);
+      const crossVenueSemifinals = Boolean(category.crossVenueSemifinals
+        && firstStage === 'QUARTERFINAL'
+        && validCrossVenueSemifinalZones(categoryZones, category.qualifiersPerZone ?? 2));
+      const qualifierPairs = directQualifierPairs(categoryZones, category.qualifiersPerZone ?? 2, crossVenueSemifinals);
       const qualifiers = qualifierPairs[slot.matchOrder - 1];
+      const sourcePair = stage === 'SEMIFINAL' && firstStage === 'QUARTERFINAL'
+        ? semifinalSourcePairs(sources, crossVenueSemifinals)[slot.matchOrder - 1]
+        : [sources[(slot.matchOrder - 1) * 2], sources[(slot.matchOrder - 1) * 2 + 1]];
       const match = await repository.save(repository.create({ zoneId: null, matchOrder: slot.matchOrder, status: MatchStatus.PENDING,
         scheduledAt: slot.scheduledAt, homeSource: directQualifiers ? ParticipantSource.DIRECT : ParticipantSource.WINNER,
         awaySource: directQualifiers ? ParticipantSource.DIRECT : ParticipantSource.WINNER,
-        homeSourceMatchId: directQualifiers ? null : sources[(slot.matchOrder - 1) * 2]?.matchId,
-        awaySourceMatchId: directQualifiers ? null : sources[(slot.matchOrder - 1) * 2 + 1]?.matchId,
+        homeSourceMatchId: directQualifiers ? null : sourcePair?.[0]?.matchId,
+        awaySourceMatchId: directQualifiers ? null : sourcePair?.[1]?.matchId,
         homeQualifierZoneId: directQualifiers ? qualifiers?.[0].zoneId : null, homeQualifierRank: directQualifiers ? qualifiers?.[0].rank : null,
         awayQualifierZoneId: directQualifiers ? qualifiers?.[1].zoneId : null, awayQualifierRank: directQualifiers ? qualifiers?.[1].rank : null,
       }));
@@ -1332,18 +1359,24 @@ function registrationRoster(players: Player[]) {
   return {
     playerOneName: one.fullName.trim(),
     playerOneDni: one.dni.trim(),
+    playerOneCountry: one.country || 'Argentina',
+    playerOneCuil: one.cuil,
     playerOneBirthDate: one.birthDate!,
     playerOnePhone: one.phone!.trim(),
     playerOneInstagram: one.instagram,
     playerOneShirtSize: one.shirtSize!,
     playerTwoName: two.fullName.trim(),
     playerTwoDni: two.dni.trim(),
+    playerTwoCountry: two.country || 'Argentina',
+    playerTwoCuil: two.cuil,
     playerTwoBirthDate: two.birthDate!,
     playerTwoPhone: two.phone!.trim(),
     playerTwoInstagram: two.instagram,
     playerTwoShirtSize: two.shirtSize!,
     playerThreeName: three?.fullName.trim() ?? null,
     playerThreeDni: three?.dni.trim() ?? null,
+    playerThreeCountry: three?.country ?? null,
+    playerThreeCuil: three?.cuil ?? null,
     playerThreeBirthDate: three?.birthDate ?? null,
     playerThreePhone: three?.phone?.trim() ?? null,
     playerThreeInstagram: three?.instagram ?? null,
@@ -1363,11 +1396,22 @@ function currentLocalityLabel(locality: Pick<Locality, 'name' | 'provinceName'>)
   return [locality.name, locality.provinceName].map((value) => value?.trim()).filter(Boolean).join(', ');
 }
 
-function directQualifierPairs(zones: Zone[], qualifiersPerZone: number) {
+function directQualifierPairs(zones: Zone[], qualifiersPerZone: number, crossVenueSemifinals = false) {
+  const venueOrder = new Map<number, number>();
+  if (crossVenueSemifinals && validCrossVenueSemifinalZones(zones, qualifiersPerZone)) {
+    const venueGroups = new Map<number, Zone[]>();
+    for (const zone of zones) venueGroups.set(zone.venueId, [...(venueGroups.get(zone.venueId) ?? []), zone]);
+    [...venueGroups.entries()]
+      .sort((left, right) => left[1][0].name.localeCompare(right[1][0].name, 'es', { numeric: true }))
+      .forEach(([venueId], index) => venueOrder.set(venueId, index));
+  }
+  const orderedZones = venueOrder.size
+    ? [...zones].sort((left, right) => venueOrder.get(left.venueId)! - venueOrder.get(right.venueId)! || left.name.localeCompare(right.name, 'es', { numeric: true }))
+    : zones;
   const qualifiers: Array<{ zoneId: number; rank: number }> = [];
-  if (qualifiersPerZone === 1) zones.forEach((zone) => qualifiers.push({ zoneId: zone.id, rank: 1 }));
-  else for (let index = 0; index < zones.length; index += 2) {
-    const first = zones[index], second = zones[index + 1];
+  if (qualifiersPerZone === 1) orderedZones.forEach((zone) => qualifiers.push({ zoneId: zone.id, rank: 1 }));
+  else for (let index = 0; index < orderedZones.length; index += 2) {
+    const first = orderedZones[index], second = orderedZones[index + 1];
     if (!second) break;
     qualifiers.push(
       { zoneId: first.id, rank: 1 }, { zoneId: second.id, rank: 2 },
@@ -1375,4 +1419,10 @@ function directQualifierPairs(zones: Zone[], qualifiersPerZone: number) {
     );
   }
   return Array.from({ length: Math.floor(qualifiers.length / 2) }, (_, index) => [qualifiers[index * 2], qualifiers[index * 2 + 1]] as const);
+}
+
+function semifinalSourcePairs<T>(quarterfinals: T[], crossVenueSemifinals: boolean) {
+  return crossVenueSemifinals
+    ? [[quarterfinals[0], quarterfinals[2]], [quarterfinals[3], quarterfinals[1]]] as const
+    : [[quarterfinals[0], quarterfinals[1]], [quarterfinals[2], quarterfinals[3]]] as const;
 }

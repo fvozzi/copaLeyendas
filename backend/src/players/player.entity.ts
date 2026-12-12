@@ -1,7 +1,8 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import { Locality } from '../localities/locality.entity';
+import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { ShirtSize } from '../registrations/registration.enums';
+import { PlayerSex } from './player-sex';
 import { ShirtModel } from './shirt-model';
+import { TournamentPlayerAssignment } from './tournament-player-assignment.entity';
 
 @Entity('players')
 export class Player {
@@ -16,6 +17,12 @@ export class Player {
 
   @Column({ type: 'varchar', nullable: true, unique: true })
   cuil: string | null;
+
+  @Column({ type: 'enum', enum: PlayerSex, enumName: 'player_sex', default: PlayerSex.FEMALE })
+  sex: PlayerSex;
+
+  @Column({ type: 'varchar', default: 'Argentina' })
+  country: string;
 
   @Column({ type: 'date', nullable: true })
   birthDate: string | null;
@@ -32,12 +39,8 @@ export class Player {
   @Column({ type: 'enum', enum: ShirtModel, enumName: 'shirt_model', nullable: true })
   shirtModel: ShirtModel | null;
 
-  @Column({ type: 'integer', nullable: true })
-  localityId: number | null;
-
-  @ManyToOne(() => Locality, (locality) => locality.players, { onDelete: 'SET NULL', nullable: true })
-  @JoinColumn({ name: 'localityId' })
-  locality: Locality | null;
+  @OneToMany(() => TournamentPlayerAssignment, (assignment) => assignment.player)
+  assignments: TournamentPlayerAssignment[];
 
   @CreateDateColumn()
   createdAt: Date;

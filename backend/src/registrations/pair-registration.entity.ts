@@ -83,6 +83,12 @@ export class PairRegistration {
   @Column()
   playerOneDni: string;
 
+  @Column({ type: 'varchar', default: 'Argentina' })
+  playerOneCountry: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  playerOneCuil: string | null;
+
   @Column({ type: 'date' })
   playerOneBirthDate: string;
 
@@ -123,6 +129,12 @@ export class PairRegistration {
   @Column()
   playerTwoDni: string;
 
+  @Column({ type: 'varchar', default: 'Argentina' })
+  playerTwoCountry: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  playerTwoCuil: string | null;
+
   @Column({ type: 'date' })
   playerTwoBirthDate: string;
 
@@ -162,6 +174,12 @@ export class PairRegistration {
 
   @Column({ type: 'varchar', nullable: true })
   playerThreeDni: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  playerThreeCountry: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  playerThreeCuil: string | null;
 
   @Column({ type: 'date', nullable: true })
   playerThreeBirthDate: string | null;

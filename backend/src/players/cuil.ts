@@ -5,7 +5,7 @@ export function normalizeAndValidateCuil(value: string, dni: string) {
   const normalizedDni = dni.replace(/\D/g, '').padStart(8, '0');
   if (cuil.length !== 11) throw new BadRequestException('El CUIL debe tener 11 digitos');
   if (cuil.slice(2, 10) !== normalizedDni) {
-    throw new BadRequestException('El DNI incluido en el CUIL no coincide con la jugadora');
+    throw new BadRequestException('El DNI incluido en el CUIL no coincide con el/la jugador/a');
   }
   const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
   const sum = weights.reduce((total, weight, index) => total + Number(cuil[index]) * weight, 0);

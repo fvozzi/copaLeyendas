@@ -4,6 +4,7 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   MaxLength,
@@ -54,6 +55,21 @@ export class CreatePublicRegistrationDto {
   @MaxLength(32)
   playerOneDni: string;
 
+  @IsOptional()
+  @Transform(({ value }) => value === undefined || value === '' ? undefined : Number(value))
+  @IsInt()
+  playerOneId?: number;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  playerOneCountry: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  playerOneCuil?: string;
+
   @IsDateString()
   playerOneBirthDate: string;
 
@@ -89,6 +105,21 @@ export class CreatePublicRegistrationDto {
   @MinLength(6)
   @MaxLength(32)
   playerTwoDni: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === undefined || value === '' ? undefined : Number(value))
+  @IsInt()
+  playerTwoId?: number;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  playerTwoCountry: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  playerTwoCuil?: string;
 
   @IsDateString()
   playerTwoBirthDate: string;
@@ -126,6 +157,22 @@ export class CreatePublicRegistrationDto {
   @MinLength(6)
   @MaxLength(32)
   playerThreeDni?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === undefined || value === '' ? undefined : Number(value))
+  @IsInt()
+  playerThreeId?: number;
+
+  @ValidateIf((dto) => Boolean(dto.playerThreeName?.trim()))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  playerThreeCountry?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  playerThreeCuil?: string;
 
   @ValidateIf((dto) => Boolean(dto.playerThreeName?.trim()))
   @IsDateString()

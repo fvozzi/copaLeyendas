@@ -16,6 +16,7 @@ export interface DistributionCategoryInput {
   capacities?: number[] | null;
   methodology?: ZoneMethodology;
   qualifiersPerZone?: number;
+  crossVenueSemifinals?: boolean;
 }
 
 export interface DistributionVenueInput {
@@ -47,6 +48,7 @@ export interface DistributionCategoryPlan {
   layoutMode: 'AUTOMATIC' | 'MANUAL';
   methodology: ZoneMethodology;
   qualifiersPerZone: number;
+  crossVenueSemifinals: boolean;
   nextStage: 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL' | null;
   venue: DistributionVenueInput | null;
   zones: DistributionZonePlan[];
@@ -88,6 +90,7 @@ export function planTournamentDistribution(
     const warnings: string[] = [];
     const methodology = category.methodology ?? ZoneMethodology.PROVINCE;
     const qualifiersPerZone = category.qualifiersPerZone ?? 2;
+    const crossVenueSemifinals = category.crossVenueSemifinals ?? false;
     let capacities: number[] = [];
     try {
       capacities = category.capacities?.length
@@ -126,7 +129,7 @@ export function planTournamentDistribution(
     });
     if (zones.some((zone) => !zone.venue)) {
       warnings.push('Dirección debe asignar una sede a cada zona antes de distribuir las parejas y generar los partidos.');
-      plans.push({ tournamentCategoryId: category.id, categoryName: category.name, registrationCount: category.registrations.length, plannedTeamCount, capacities, layoutMode: category.capacities?.length ? 'MANUAL' : 'AUTOMATIC', methodology, qualifiersPerZone, nextStage, venue: null, zones, warnings });
+      plans.push({ tournamentCategoryId: category.id, categoryName: category.name, registrationCount: category.registrations.length, plannedTeamCount, capacities, layoutMode: category.capacities?.length ? 'MANUAL' : 'AUTOMATIC', methodology, qualifiersPerZone, crossVenueSemifinals, nextStage, venue: null, zones, warnings });
       continue;
     }
     const preference = (registration: DistributionRegistration) => existingAssignments.get(`${category.id}:${registration.id}`);
@@ -198,9 +201,19 @@ export function planTournamentDistribution(
     }
     const assignedVenueIds = new Set(zones.flatMap((zone) => zone.venue ? [zone.venue.id] : []));
     const venue = assignedVenueIds.size === 1 ? zones[0]?.venue ?? null : null;
-    plans.push({ tournamentCategoryId: category.id, categoryName: category.name, registrationCount: category.registrations.length, plannedTeamCount, capacities, layoutMode: category.capacities?.length ? 'MANUAL' : 'AUTOMATIC', methodology, qualifiersPerZone, nextStage, venue, zones, warnings });
+    if (crossVenueSemifinals && !validCrossVenueSemifinalZones(zones, qualifiersPerZone)) {
+      warnings.push('El cruce de semifinales entre sedes requiere cuatro zonas, dos clasificadas por zona y exactamente dos sedes con dos zonas cada una.');
+    }
+    plans.push({ tournamentCategoryId: category.id, categoryName: category.name, registrationCount: category.registrations.length, plannedTeamCount, capacities, layoutMode: category.capacities?.length ? 'MANUAL' : 'AUTOMATIC', methodology, qualifiersPerZone, crossVenueSemifinals, nextStage, venue, zones, warnings });
   }
   return plans;
+}
+
+export function validCrossVenueSemifinalZones(zones: Pick<DistributionZonePlan, 'venue'>[], qualifiersPerZone: number) {
+  if (zones.length !== 4 || qualifiersPerZone !== 2 || zones.some((zone) => !zone.venue)) return false;
+  const countByVenue = new Map<number, number>();
+  for (const zone of zones) countByVenue.set(zone.venue!.id, (countByVenue.get(zone.venue!.id) ?? 0) + 1);
+  return countByVenue.size === 2 && [...countByVenue.values()].every((count) => count === 2);
 }
 
 function validateConfiguredCapacities(capacities: number[]) {

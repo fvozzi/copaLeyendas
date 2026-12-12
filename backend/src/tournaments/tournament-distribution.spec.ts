@@ -66,6 +66,18 @@ describe('planTournamentDistribution', () => {
     expect(plan.warnings).toContain('6 parejas clasificadas no forman un cuadro directo. Configurá zonas y clasificadas para obtener 2, 4 u 8 equipos en la etapa siguiente.');
   });
 
+  it('requires two venues with two zones each for cross-venue semifinals', () => {
+    const registrations = Array.from({ length: 12 }, (_, index) => ({ id: index + 1, localityId: index + 1, localityName: `Equipo ${index + 1}`, label: `Pareja ${index + 1}` }));
+    const venues = [{ id: 1, name: 'Norte' }, { id: 2, name: 'Sur' }];
+    const category = { id: 3, name: 'Damas A', capacities: [3, 3, 3, 3], registrations, qualifiersPerZone: 2, crossVenueSemifinals: true };
+    const [valid] = planTournamentDistribution([category], venues, new Map([['3:0', 1], ['3:1', 1], ['3:2', 2], ['3:3', 2]]));
+    const [invalid] = planTournamentDistribution([category], venues, new Map([['3:0', 1], ['3:1', 1], ['3:2', 1], ['3:3', 2]]));
+
+    expect(valid.crossVenueSemifinals).toBe(true);
+    expect(valid.warnings).not.toContain('El cruce de semifinales entre sedes requiere cuatro zonas, dos clasificadas por zona y exactamente dos sedes con dos zonas cada una.');
+    expect(invalid.warnings).toContain('El cruce de semifinales entre sedes requiere cuatro zonas, dos clasificadas por zona y exactamente dos sedes con dos zonas cada una.');
+  });
+
   it('keeps a locality in one venue and separates its pairs into different zones', () => {
     const registrations = Array.from({ length: 8 }, (_, index) => ({
       id: index + 1,

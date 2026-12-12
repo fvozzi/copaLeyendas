@@ -9,6 +9,7 @@ import { RegistrationAccessGrantStatus, RegistrationStatus } from './registratio
 import { RegistrationsService } from './registrations.service';
 import { Locality } from '../localities/locality.entity';
 import { Player } from '../players/player.entity';
+import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
 import { ZoneEntry } from '../tournaments/zone-entry.entity';
 import { TournamentMatch } from '../tournaments/tournament-match.entity';
 import { WhatsAppDelivery } from '../whatsapp/whatsapp-delivery.entity';
@@ -19,6 +20,7 @@ vi.mock('./registration-payment.entity', () => ({ RegistrationPayment: class Reg
 vi.mock('./registration-access-grant.entity', () => ({ RegistrationAccessGrant: class RegistrationAccessGrant {} }));
 vi.mock('../localities/locality.entity', () => ({ Locality: class Locality {} }));
 vi.mock('../players/player.entity', () => ({ Player: class Player {} }));
+vi.mock('../players/tournament-player-assignment.entity', () => ({ TournamentPlayerAssignment: class TournamentPlayerAssignment {} }));
 vi.mock('../tournaments/zone-entry.entity', () => ({ ZoneEntry: class ZoneEntry {} }));
 vi.mock('../tournaments/tournament-match.entity', () => ({ TournamentMatch: class TournamentMatch {} }));
 vi.mock('../whatsapp/whatsapp-delivery.entity', () => ({ WhatsAppDelivery: class WhatsAppDelivery {} }));
@@ -40,17 +42,18 @@ function setup() {
   const manager = {
     find: vi.fn().mockResolvedValue([]),
     create: vi.fn((_entity, value) => value),
-    findOne: vi.fn(async (entity) => entity === RegistrationAccessGrant ? grant : null),
-    findOneBy: vi.fn(async (entity) => entity === Locality ? grant.locality : null),
+    findOne: vi.fn(async (entity): Promise<any> => entity === RegistrationAccessGrant ? grant : null),
+    findOneBy: vi.fn(async (entity): Promise<any> => entity === Locality ? grant.locality : null),
     update: vi.fn().mockResolvedValue({ affected: 1 }),
     save: vi.fn(async (_entity, registration) => ({ ...registration, id: 10 })),
     delete: vi.fn().mockResolvedValue({ affected: 1 }),
+    createQueryBuilder: vi.fn(() => ({ where: vi.fn().mockReturnThis(), andWhere: vi.fn().mockReturnThis(), getMany: vi.fn().mockResolvedValue([]) })),
   };
   const registrations = {
     findOne: vi.fn().mockResolvedValue(null),
     find: vi.fn().mockResolvedValue([]),
     count: vi.fn().mockResolvedValue(0), create: vi.fn((value) => value),
-    manager: { find: manager.find, transaction: vi.fn(async (callback) => callback(manager)) },
+    manager: { find: manager.find, findOne: manager.findOne, transaction: vi.fn(async (callback) => callback(manager)) },
   };
   const players = { syncRegistrationPlayers: vi.fn().mockResolvedValue(undefined) };
   const whatsapp = {
@@ -68,11 +71,44 @@ function setup() {
 const registrationDto = {
   accessToken: 'COPA-EXAMPLE1', tournamentAvailabilityConfirmed: true,
   representingText: 'Junin', playerOneName: 'Uno', playerOneDni: '10000001', playerOnePhone: '1112345678',
+  playerOneCountry: 'Argentina', playerOneCuil: '27100000011',
   playerTwoName: 'Dos', playerTwoDni: '10000002', playerTwoPhone: '1112345679',
+  playerTwoCountry: 'Argentina', playerTwoCuil: '27100000029',
 } as CreatePublicRegistrationDto;
 
 describe('registration tracking', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  it('recognizes an existing player by DNI only while the registration token is active', async () => {
+    const { service, grant, registrations } = setup();
+    registrations.manager.find.mockResolvedValue([]);
+    registrations.manager.findOne.mockResolvedValue({
+      id: 21, fullName: 'Ana Existente', dni: '12345678', country: 'Argentina',
+      cuil: '27123456780', birthDate: '1980-04-03', phone: '1112345678',
+      instagram: '@ana', shirtSize: 'L',
+    });
+
+    await expect(service.getPublicPlayerByDni(grant.token, '12345678')).resolves.toEqual({
+      found: true,
+      player: expect.objectContaining({ id: 21, fullName: 'Ana Existente', cuil: '27123456780' }),
+    });
+    grant.status = RegistrationAccessGrantStatus.USED;
+    await expect(service.getPublicPlayerByDni(grant.token, '12345678')).rejects.toThrow('no esta habilitado');
+  });
+
+  it('requires CUIL for Argentina and never accepts a changed DNI for a recognized player', async () => {
+    const { service, manager, grant } = setup();
+    await expect(service.createPublic({ ...registrationDto, playerOneCuil: undefined }))
+      .rejects.toThrow('CUIL es obligatorio');
+
+    manager.findOneBy.mockImplementation(async (entity) => {
+      if (entity === Player) return { id: 21, fullName: 'Ana Existente', dni: '12345678', country: 'Argentina', cuil: '27123456780' };
+      if (entity === Locality) return grant.locality;
+      return null;
+    });
+    await expect(service.createPublic({ ...registrationDto, playerOneId: 21 }))
+      .rejects.toThrow('DNI de un jugador/a reconocido/a no se puede modificar');
+  });
 
   it('persists the accepted send time without overwriting a token consumed during the send', async () => {
     vi.useFakeTimers();
@@ -231,7 +267,7 @@ describe('registration tracking', () => {
     manager.find.mockImplementation(async (entity, options) => {
       if (entity === RegistrationAccessGrant) return [grant];
       if (entity === PairRegistration) return [registration];
-      if (entity === Player) return players;
+      if (entity === TournamentPlayerAssignment) return players.map((player) => ({ playerId: player.id, localityId: grant.localityId, player }));
       if (entity === ZoneEntry) return [zoneEntry];
       if (entity === TournamentMatch) return [assigned, downstream];
       return [];
@@ -283,8 +319,12 @@ describe('registration tracking', () => {
     const { service, grant, manager, players } = setup();
     grant.feeWaived = false;
     const previous = { ...registrationDto, id: 42, status: RegistrationStatus.CONFIRMED, adminNotes: 'Reviewed', feePerPlayer: 12000, paymentProofStoredName: 'pago.pdf', playerOnePhotoStoredName: 'drive:old' };
-    manager.findOne.mockImplementation(async (entity) => (entity === RegistrationAccessGrant ? grant : previous) as never);
-    const dto = { ...registrationDto, playerOneName: 'Nombre corregido', playerThreeName: 'Suplente', playerThreeDni: '33333333' };
+    manager.findOne.mockImplementation(async (entity) => {
+      if (entity === RegistrationAccessGrant) return grant;
+      if (entity === PairRegistration) return previous;
+      return null;
+    });
+    const dto = { ...registrationDto, playerOneName: 'Nombre corregido', playerThreeName: 'Suplente', playerThreeDni: '33333333', playerThreeCountry: 'Argentina', playerThreeCuil: '27333333339' };
     await expect(service.createPublic(dto)).rejects.toThrow('nuevo comprobante');
     expect(manager.save).not.toHaveBeenCalled();
     const result = await service.createPublic(dto, { paymentProof: { filename: 'extra.pdf', originalname: 'suplente.pdf', mimetype: 'application/pdf', size: 100 } as Express.Multer.File });
@@ -296,7 +336,11 @@ describe('registration tracking', () => {
 
   it('aborts a correction if synchronizing the players fails', async () => {
     const { service, grant, manager, players } = setup();
-    manager.findOne.mockImplementation(async (entity) => (entity === RegistrationAccessGrant ? grant : { ...registrationDto, id: 42 }) as never);
+    manager.findOne.mockImplementation(async (entity) => {
+      if (entity === RegistrationAccessGrant) return grant;
+      if (entity === PairRegistration) return { ...registrationDto, id: 42 };
+      return null;
+    });
     players.syncRegistrationPlayers.mockRejectedValue(new Error('Sync failed'));
     await expect(service.createPublic(registrationDto)).rejects.toThrow('Sync failed');
   });
@@ -304,17 +348,25 @@ describe('registration tracking', () => {
   it('requires the added-player proof even for a deferred non-waived registration', async () => {
     const { service, grant, manager } = setup();
     const previous = { ...registrationDto, id: 42, feeWaived: false, paymentDeferredUntilConfirmed: true };
-    manager.findOne.mockImplementation(async (entity) => (entity === RegistrationAccessGrant ? grant : previous) as never);
-    await expect(service.createPublic({ ...registrationDto, playerThreeName: 'Suplente', playerThreeDni: '33333333' })).rejects.toThrow('nuevo comprobante');
+    manager.findOne.mockImplementation(async (entity) => {
+      if (entity === RegistrationAccessGrant) return grant;
+      if (entity === PairRegistration) return previous;
+      return null;
+    });
+    await expect(service.createPublic({ ...registrationDto, playerThreeName: 'Suplente', playerThreeDni: '33333333', playerThreeCountry: 'Argentina', playerThreeCuil: '27333333339' })).rejects.toThrow('nuevo comprobante');
     expect(manager.save).not.toHaveBeenCalled();
   });
 
   it('does not charge again for a substitute whose payment was already recorded', async () => {
     const { service, grant, manager } = setup();
     const previous = { ...registrationDto, id: 42, feeWaived: false, paymentProofStoredName: 'initial.pdf' };
-    manager.findOne.mockImplementation(async (entity) => (entity === RegistrationAccessGrant ? grant : previous) as never);
+    manager.findOne.mockImplementation(async (entity) => {
+      if (entity === RegistrationAccessGrant) return grant;
+      if (entity === PairRegistration) return previous;
+      return null;
+    });
     manager.find.mockResolvedValue([{ rosterSize: 3, amount: 15000 }]);
-    await service.createPublic({ ...registrationDto, playerThreeName: 'Suplente', playerThreeDni: '33333333' });
+    await service.createPublic({ ...registrationDto, playerThreeName: 'Suplente', playerThreeDni: '33333333', playerThreeCountry: 'Argentina', playerThreeCuil: '27333333339' });
     expect(manager.save).toHaveBeenCalledOnce();
     expect(manager.save.mock.calls[0][0]).toBe(PairRegistration);
   });

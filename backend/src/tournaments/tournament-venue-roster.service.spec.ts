@@ -8,6 +8,7 @@ vi.mock('../courts/venue.entity', () => ({ Venue: class Venue {} }));
 vi.mock('../courts/venue-leader-assignment.entity', () => ({ VenueLeaderAssignment: class VenueLeaderAssignment {} }));
 vi.mock('./zone-entry.entity', () => ({ ZoneEntry: class ZoneEntry {} }));
 vi.mock('../players/player.entity', () => ({ Player: class Player {} }));
+vi.mock('../players/tournament-player-assignment.entity', () => ({ TournamentPlayerAssignment: class TournamentPlayerAssignment {} }));
 vi.mock('../auth/user.entity', () => ({ UserRole: { DIRECTOR: 'DIRECTOR', COURT_LEADER: 'COURT_LEADER', ASSISTANT: 'ASSISTANT' } }));
 
 const rows: VenueRosterRow[] = [
@@ -21,17 +22,16 @@ describe('venue player roster', () => {
     const entries = { find: vi.fn().mockResolvedValue([
       { zoneId: 10, seed: 1, zone: { venueId: 2, venue: { name: 'GEBA' }, tournamentCategory: { category: { name: 'Damas A' } } }, registration: { localityId: 7, locality: { name: 'Caseros' } } },
     ]) };
-    const players = { find: vi.fn().mockResolvedValue([
-      { id: 2, localityId: 7, fullName: 'Ana Gómez', dni: '30222333', phone: '5491122222222' },
-      { id: 3, localityId: 7, fullName: 'Beatriz López', dni: '30333444', phone: null },
-    ]) };
-    const service = new TournamentVenueRosterService({} as never, {} as never, {} as never, entries as never, players as never);
+    const assignments = [{ localityId: 7, player: { id: 2, fullName: 'Ana Gómez', dni: '30222333', phone: '5491122222222' } }, { localityId: 7, player: { id: 3, fullName: 'Beatriz López', dni: '30333444', phone: null } }];
+    const query = { innerJoinAndSelect: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(), andWhere: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(), addOrderBy: vi.fn().mockReturnThis(), getMany: vi.fn().mockResolvedValue(assignments) };
+    const playerAssignments = { createQueryBuilder: vi.fn(() => query) };
+    const service = new TournamentVenueRosterService({} as never, {} as never, {} as never, entries as never, playerAssignments as never);
 
     await expect(service.rows(1, [2])).resolves.toEqual([
       expect.objectContaining({ venueId: 2, fullName: 'Ana Gómez', category: 'Damas A', team: 'Caseros' }),
       expect.objectContaining({ venueId: 2, fullName: 'Beatriz López', phone: '', category: 'Damas A', team: 'Caseros' }),
     ]);
-    expect(players.find).toHaveBeenCalledWith(expect.objectContaining({ order: { fullName: 'ASC', id: 'ASC' } }));
+    expect(playerAssignments.createQueryBuilder).toHaveBeenCalledWith('assignment');
   });
 
   it('limits a court leader to assigned venues', async () => {

@@ -374,6 +374,21 @@ export interface PublicAccessGrant {
   } | null;
 }
 
+export type PublicPlayerLookup = { found: false; dni: string } | {
+  found: true;
+  player: {
+    id: number;
+    fullName: string;
+    dni: string;
+    country: string;
+    cuil: string | null;
+    birthDate: string | null;
+    phone: string | null;
+    instagram: string | null;
+    shirtSize: ShirtSize | null;
+  };
+};
+
 export interface PairRegistration {
   payments?: { id: number; kind: 'INITIAL' | 'ADDITIONAL' | 'REPLACEMENT'; players: number; amount: number; originalName: string; createdAt: string }[];
   id: number;
@@ -391,6 +406,8 @@ export interface PairRegistration {
   paymentDeferredUntilConfirmed: boolean;
   playerOneName: string;
   playerOneDni: string;
+  playerOneCountry: string;
+  playerOneCuil: string | null;
   playerOneBirthDate: string;
   playerOnePhone: string;
   playerOneInstagram: string | null;
@@ -399,6 +416,8 @@ export interface PairRegistration {
   playerOneCommercialAgreementDetails: string | null;
   playerTwoName: string;
   playerTwoDni: string;
+  playerTwoCountry: string;
+  playerTwoCuil: string | null;
   playerTwoBirthDate: string;
   playerTwoPhone: string;
   playerTwoInstagram: string | null;
@@ -407,6 +426,8 @@ export interface PairRegistration {
   playerTwoCommercialAgreementDetails: string | null;
   playerThreeName: string | null;
   playerThreeDni: string | null;
+  playerThreeCountry: string | null;
+  playerThreeCuil: string | null;
   playerThreeBirthDate: string | null;
   playerThreePhone: string | null;
   playerThreeInstagram: string | null;
@@ -431,7 +452,10 @@ export interface PublicRegistrationPayload {
   representingText: string;
   contactEmail?: string;
   playerOneName: string;
+  playerOneId?: number;
   playerOneDni: string;
+  playerOneCountry: string;
+  playerOneCuil?: string;
   playerOneBirthDate: string;
   playerOnePhone: string;
   playerOneInstagram?: string;
@@ -439,7 +463,10 @@ export interface PublicRegistrationPayload {
   playerOneHasCommercialAgreement: boolean;
   playerOneCommercialAgreementDetails?: string;
   playerTwoName: string;
+  playerTwoId?: number;
   playerTwoDni: string;
+  playerTwoCountry: string;
+  playerTwoCuil?: string;
   playerTwoBirthDate: string;
   playerTwoPhone: string;
   playerTwoInstagram?: string;
@@ -447,7 +474,10 @@ export interface PublicRegistrationPayload {
   playerTwoHasCommercialAgreement: boolean;
   playerTwoCommercialAgreementDetails?: string;
   playerThreeName?: string;
+  playerThreeId?: number;
   playerThreeDni?: string;
+  playerThreeCountry?: string;
+  playerThreeCuil?: string;
   playerThreeBirthDate?: string;
   playerThreePhone?: string;
   playerThreeInstagram?: string;
@@ -531,13 +561,13 @@ export interface Tournament { id: number; name: string; feePerPlayer: number; st
 export interface TournamentPayload { name: string; feePerPlayer?: number; startsAt?: string; endsAt?: string; playingDays?: string[]; city?: string; status?: 'DRAFT' | 'ACTIVE' | 'COMPLETED'; }
 export type ZoneMethodology = 'PROVINCE' | 'ROUND_ROBIN';
 export type KnockoutStage = 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL';
-export interface TournamentCategory { id: number; categoryId: number; pointsPerSet: number; setsToWin: number; zoneSize: number; zoneCount: number | null; zoneCapacities: number[] | null; plannedTeamCount: number; methodology: ZoneMethodology; qualifiersPerZone: number; category: Category; }
+export interface TournamentCategory { id: number; categoryId: number; pointsPerSet: number; setsToWin: number; zoneSize: number; zoneCount: number | null; zoneCapacities: number[] | null; plannedTeamCount: number; methodology: ZoneMethodology; qualifiersPerZone: number; crossVenueSemifinals: boolean; category: Category; }
 export interface TournamentZone { id: number; name: string; capacity: number; tournamentCategoryId: number; venueId: number; venue: Venue; tournamentCategory: TournamentCategory; entries?: ZoneEntry[]; }
 export interface TournamentDetail extends Tournament { categories: TournamentCategory[]; zones: TournamentZone[]; }
 export interface TournamentDistributionRegistration { id: number; localityId: number; localityName: string; label: string; locked?: boolean; }
 export interface TournamentAttendanceRegistration extends TournamentDistributionRegistration { tournamentCategoryId: number; categoryName: string; present: boolean; }
 export interface TournamentDistributionZone { id?: number; name: string; capacity: number; venue?: Pick<Venue, 'id' | 'name'> | null; venueAssignment?: 'AUTOMATIC' | 'MANUAL' | 'APPLIED'; registrations: TournamentDistributionRegistration[]; }
-export interface TournamentDistributionCategory { tournamentCategoryId: number; categoryName: string; registrationCount: number; plannedTeamCount: number; newRegistrationCount: number; capacities: number[]; layoutMode: 'AUTOMATIC' | 'MANUAL'; methodology: ZoneMethodology; qualifiersPerZone: number; nextStage: KnockoutStage | null; venue: Pick<Venue, 'id' | 'name'> | null; zones: TournamentDistributionZone[]; warnings: string[]; }
+export interface TournamentDistributionCategory { tournamentCategoryId: number; categoryName: string; registrationCount: number; plannedTeamCount: number; newRegistrationCount: number; capacities: number[]; layoutMode: 'AUTOMATIC' | 'MANUAL'; methodology: ZoneMethodology; qualifiersPerZone: number; crossVenueSemifinals: boolean; nextStage: KnockoutStage | null; venue: Pick<Venue, 'id' | 'name'> | null; zones: TournamentDistributionZone[]; warnings: string[]; }
 export interface TournamentDistribution { tournament: Pick<Tournament, 'id' | 'name'>; mode: 'PREVIEW' | 'CURRENT'; canApply: boolean; baseVersion: string; matchCount: number; hasResults: boolean; replacesPendingFixture: boolean; rules: string[]; plans: TournamentDistributionCategory[]; attendance: TournamentAttendanceRegistration[]; venues: Pick<Venue, 'id' | 'name'>[]; }
 export interface TournamentMatch { id: number; zoneId?: number | null; sequence?: number | null; homeQualifierZoneId?: number | null; awayQualifierZoneId?: number | null; homeQualifierRank?: number | null; awayQualifierRank?: number | null; matchOrder: number; status: string; court?: Court | null; homeRegistration: PairRegistration | null; awayRegistration: PairRegistration | null; homeSource?: 'DIRECT' | 'WINNER' | 'LOSER'; awaySource?: 'DIRECT' | 'WINNER' | 'LOSER'; homeSourceMatchId?: number | null; awaySourceMatchId?: number | null; homeScore: number | null; awayScore: number | null; scheduledAt: string | null; startedAt?: string | null; resultSourcePhotoAvailable?: boolean; resultPhotoAvailable?: boolean; resultCleanPhotoAvailable?: boolean; resultPhotoOriginalName?: string | null; resultSubmittedAt?: string | null; photoUrl?: string | null; cleanPhotoUrl?: string | null; }
 export interface ZoneEntry { id: number; seed: number; locked: boolean; registration: PairRegistration; }
@@ -591,6 +621,16 @@ export interface PlayerPortalDashboard {
 export interface PlayerPushConfig { enabled: boolean; publicKey: string | null; }
 export interface TournamentScheduleSlot { capacityWarning?: string | null; zoneCapacity?: number | null; id: number; matchId?: number | null; match?: TournamentMatch | null; tournamentId: number; tournamentCategoryId: number; zoneName: string; matchOrder: number; stage: 'ZONE' | 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL'; sequence: number; courtId: number | null; court: Court | null; scheduledAt: string | null; tournamentCategory: TournamentCategory; }
 
+export type PlayerSex = 'FEMALE' | 'MALE' | 'OTHER';
+export interface TournamentPlayerAssignment {
+  id: number;
+  tournamentId: number;
+  tournament: Tournament;
+  playerId: number;
+  localityId: number;
+  locality: Locality;
+}
+
 export interface Player {
   hasPhoto?: boolean;
   categoryName?: string | null;
@@ -600,13 +640,15 @@ export interface Player {
   id: number;
   fullName: string;
   dni: string;
+  sex: PlayerSex;
+  country: string;
   cuil: string | null;
   birthDate: string | null;
   phone: string | null;
   instagram: string | null;
   shirtSize: ShirtSize | null;
-  localityId: number | null;
-  locality: Locality | null;
+  assignments: TournamentPlayerAssignment[];
+  tournamentAssignment: TournamentPlayerAssignment | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -624,12 +666,15 @@ export interface BackupOverview extends BackupSettings { timezone: string; backu
 export interface PlayerPayload {
   fullName: string;
   dni: string;
+  sex: PlayerSex;
+  country?: string;
   cuil?: string;
   birthDate?: string;
   phone?: string;
   instagram?: string;
   shirtSize?: ShirtSize | '';
   shirtModel?: ShirtModel | '' | null;
+  tournamentId?: number;
   localityId?: number | null;
 }
 

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Tournament } from './tournament.entity';
 import { TournamentCategory } from './tournament-category.entity';
 import { Zone } from './zone.entity';
@@ -16,12 +16,13 @@ import { publicCourt, publicPair, publicProgramView, publicVenue } from './publi
 import { standings } from './zone-standings';
 import { Locality } from '../localities/locality.entity';
 import { Player } from '../players/player.entity';
+import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
 import { readMatchResultPhoto, removeMatchResultPhoto, storeMatchPhotoBuffer } from './match-result-photo-storage';
 import { renderMatchLogoWatermark } from './match-result-card';
 
 @Injectable()
 export class TournamentQueryService {
-  constructor(@InjectRepository(Tournament) private readonly tournaments: Repository<Tournament>, @InjectRepository(TournamentCategory) private readonly categories: Repository<TournamentCategory>, @InjectRepository(Zone) private readonly zones: Repository<Zone>, @InjectRepository(ZoneEntry) private readonly entries: Repository<ZoneEntry>, @InjectRepository(PairRegistration) private readonly registrations: Repository<PairRegistration>, @InjectRepository(TournamentMatch) private readonly matches: Repository<TournamentMatch>, @InjectRepository(Court) private readonly courts: Repository<Court>, @InjectRepository(Locality) private readonly localities: Repository<Locality>, @InjectRepository(Player) private readonly players: Repository<Player>) {}
+  constructor(@InjectRepository(Tournament) private readonly tournaments: Repository<Tournament>, @InjectRepository(TournamentCategory) private readonly categories: Repository<TournamentCategory>, @InjectRepository(Zone) private readonly zones: Repository<Zone>, @InjectRepository(ZoneEntry) private readonly entries: Repository<ZoneEntry>, @InjectRepository(PairRegistration) private readonly registrations: Repository<PairRegistration>, @InjectRepository(TournamentMatch) private readonly matches: Repository<TournamentMatch>, @InjectRepository(Court) private readonly courts: Repository<Court>, @InjectRepository(Locality) private readonly localities: Repository<Locality>, @InjectRepository(Player) private readonly players: Repository<Player>, @InjectRepository(TournamentPlayerAssignment) private readonly playerAssignments: Repository<TournamentPlayerAssignment>) {}
   async detail(id: number) {
     const tournament = await this.tournaments.findOneBy({ id });
     if (!tournament) throw new NotFoundException('Torneo no encontrado');
@@ -48,11 +49,16 @@ export class TournamentQueryService {
       this.entries.find({ where: { zone: { tournamentCategoryId } }, relations: { zone: true } }),
       this.localities.find({ where: { categoryId: category.categoryId, active: true }, order: { name: 'ASC', id: 'ASC' } }),
     ]);
-    const rosters = localities.length
-      ? await this.players.find({ where: { localityId: In(localities.map((locality) => locality.id)) }, order: { id: 'ASC' } })
+    const assignments = localities.length
+      ? await this.playerAssignments.createQueryBuilder('assignment')
+        .innerJoinAndSelect('assignment.player', 'player')
+        .where('assignment.tournamentId = :tournamentId', { tournamentId: category.tournamentId })
+        .andWhere('assignment.localityId IN (:...localityIds)', { localityIds: localities.map((locality) => locality.id) })
+        .orderBy('assignment.id', 'ASC')
+        .getMany()
       : [];
     const playersByLocality = new Map<number, Player[]>();
-    for (const player of rosters) playersByLocality.set(player.localityId!, [...(playersByLocality.get(player.localityId!) ?? []), player]);
+    for (const assignment of assignments) playersByLocality.set(assignment.localityId, [...(playersByLocality.get(assignment.localityId) ?? []), assignment.player]);
     const registrationsByLocality = new Map<number, PairRegistration[]>();
     for (const registration of registrations) registrationsByLocality.set(registration.localityId, [...(registrationsByLocality.get(registration.localityId) ?? []), registration]);
 

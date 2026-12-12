@@ -34,6 +34,7 @@ import { TournamentStatus } from '../tournaments/tournament.enums';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { WhatsAppDelivery } from '../whatsapp/whatsapp-delivery.entity';
 import { Player } from '../players/player.entity';
+import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
 import { ZoneEntry } from '../tournaments/zone-entry.entity';
 import { TournamentMatch } from '../tournaments/tournament-match.entity';
 import { MatchStatus } from '../tournaments/tournament.enums';
@@ -276,7 +277,7 @@ export class RegistrationsService {
     const dnis = registrationDnis(registration);
     const players = await this.registrationsRepository.manager.find(Player, { where: { dni: In(dnis) } });
     if (dnis.every((dni) => players.find((player) => player.dni.trim() === dni)?.cuil)) {
-      throw new BadRequestException('Todas las jugadoras de este equipo ya tienen CUIL cargado');
+      throw new BadRequestException('Todos/as los/as jugadores/as de este equipo ya tienen CUIL cargado');
     }
     const contactName = grant.contactName?.trim() || grant.locality.name;
     let result;
@@ -453,6 +454,31 @@ export class RegistrationsService {
     };
   }
 
+  async getPublicPlayerByDni(token: string, dni: string) {
+    const grant = await this.findAccessGrantByToken(token);
+    if (grant.status !== RegistrationAccessGrantStatus.ACTIVE) {
+      throw new BadRequestException('Este token no esta habilitado para cargar una inscripcion');
+    }
+    const normalizedDni = dni.trim();
+    if (normalizedDni.length < 6) throw new BadRequestException('Ingresa un numero de documento valido');
+    const player = await this.registrationsRepository.manager.findOne(Player, { where: { dni: normalizedDni } });
+    if (!player) return { found: false, dni: normalizedDni };
+    return {
+      found: true,
+      player: {
+        id: player.id,
+        fullName: player.fullName,
+        dni: player.dni,
+        country: player.country || 'Argentina',
+        cuil: player.cuil,
+        birthDate: player.birthDate,
+        phone: player.phone,
+        instagram: player.instagram,
+        shirtSize: player.shirtSize,
+      },
+    };
+  }
+
   async getPublicCuilRoster(token: string) {
     const grant = await this.findAccessGrantByToken(token);
     if (grant.status === RegistrationAccessGrantStatus.REVOKED) {
@@ -504,7 +530,7 @@ export class RegistrationsService {
         }
         const cuil = normalizeAndValidateCuil(submitted.cuil, player.dni);
         const assigned = await manager.findOne(Player, { where: { cuil } });
-        if (assigned && assigned.id !== player.id) throw new BadRequestException('Ese CUIL ya esta asignado a otra jugadora');
+        if (assigned && assigned.id !== player.id) throw new BadRequestException('Ese CUIL ya esta asignado a otro/a jugador/a');
         player.cuil = cuil;
         await manager.save(Player, player);
       }
@@ -546,7 +572,7 @@ export class RegistrationsService {
         const feeWaived = existing?.feeWaived ?? grant.feeWaived;
         const deferred = existing?.paymentDeferredUntilConfirmed ?? grant.paymentDeferredUntilConfirmed;
         const additionalPlayers = existing && !feeWaived ? Math.max(0, rosterSize - coveredRoster) : 0;
-        if (additionalPlayers && !paymentProof) throw new BadRequestException('Debe adjuntar un nuevo comprobante por la jugadora suplente agregada');
+        if (additionalPlayers && !paymentProof) throw new BadRequestException('Debe adjuntar un nuevo comprobante por el/la suplente agregado/a');
         if (!dto.tournamentAvailabilityConfirmed) {
           throw new BadRequestException('Debe confirmar disponibilidad para las fechas del torneo');
         }
@@ -560,7 +586,8 @@ export class RegistrationsService {
         }
 
         const submittedDnis = [dto.playerOneDni.trim(), dto.playerTwoDni.trim(), dto.playerThreeName?.trim() ? dto.playerThreeDni?.trim() : null].filter(Boolean);
-        if (new Set(submittedDnis).size !== submittedDnis.length) throw new BadRequestException('Las jugadoras deben tener DNI diferentes');
+        if (new Set(submittedDnis).size !== submittedDnis.length) throw new BadRequestException('Los/as jugadores/as deben tener DNI diferentes');
+        const identities = await this.validateSubmittedPlayerIdentities(manager, dto);
         if (playerThreePhoto && !dto.playerThreeName?.trim()) throw new BadRequestException('Debe completar los datos de la suplente antes de adjuntar su foto');
         drivePhotos = await this.uploadPlayerPhotos(files, dto);
         const grantTournament = grant.tournamentId ? await this.tournamentsRepository.findOneBy({ id: grant.tournamentId }) : null;
@@ -580,6 +607,8 @@ export class RegistrationsService {
           paymentDeferredUntilConfirmed: existing?.paymentDeferredUntilConfirmed ?? grant.paymentDeferredUntilConfirmed,
           playerOneName: dto.playerOneName.trim(),
           playerOneDni: dto.playerOneDni.trim(),
+          playerOneCountry: identities.playerOne.country,
+          playerOneCuil: identities.playerOne.cuil,
           playerOneBirthDate: dto.playerOneBirthDate,
           playerOnePhone: dto.playerOnePhone.trim(),
           playerOneInstagram: normalizeOptional(dto.playerOneInstagram),
@@ -592,6 +621,8 @@ export class RegistrationsService {
           playerOnePhotoSizeBytes: playerOnePhoto?.size ?? existing?.playerOnePhotoSizeBytes ?? null,
           playerTwoName: dto.playerTwoName.trim(),
           playerTwoDni: dto.playerTwoDni.trim(),
+          playerTwoCountry: identities.playerTwo.country,
+          playerTwoCuil: identities.playerTwo.cuil,
           playerTwoBirthDate: dto.playerTwoBirthDate,
           playerTwoPhone: dto.playerTwoPhone.trim(),
           playerTwoInstagram: normalizeOptional(dto.playerTwoInstagram),
@@ -604,6 +635,8 @@ export class RegistrationsService {
           playerTwoPhotoSizeBytes: playerTwoPhoto?.size ?? existing?.playerTwoPhotoSizeBytes ?? null,
           playerThreeName: normalizeOptional(dto.playerThreeName),
           playerThreeDni: normalizeOptional(dto.playerThreeDni),
+          playerThreeCountry: identities.playerThree?.country ?? null,
+          playerThreeCuil: identities.playerThree?.cuil ?? null,
           playerThreeBirthDate: normalizeOptional(dto.playerThreeBirthDate),
           playerThreePhone: normalizeOptional(dto.playerThreePhone),
           playerThreeInstagram: normalizeOptional(dto.playerThreeInstagram),
@@ -624,6 +657,8 @@ export class RegistrationsService {
 
         if (!registration.playerThreeName) {
           registration.playerThreeDni = null;
+          registration.playerThreeCountry = null;
+          registration.playerThreeCuil = null;
           registration.playerThreeBirthDate = null;
           registration.playerThreePhone = null;
           registration.playerThreeInstagram = null;
@@ -662,7 +697,7 @@ export class RegistrationsService {
       if (!correcting) await this.playersService.syncRegistrationPlayers(saved);
     } catch {
       // The players list retries this synchronization from the saved registrations.
-      this.logger.warn(`Inscripcion ${saved.id} recibida; sincronizacion de jugadoras pendiente`);
+      this.logger.warn(`Inscripcion ${saved.id} recibida; sincronizacion de jugadores/as pendiente`);
     }
 
     return {
@@ -670,6 +705,43 @@ export class RegistrationsService {
       status: saved.status,
       message: correcting ? 'Inscripci\u00f3n actualizada con \u00e9xito.' : 'Inscripci\u00f3n realizada con \u00e9xito.',
     };
+  }
+
+  private async validateSubmittedPlayerIdentities(manager: EntityManager, dto: CreatePublicRegistrationDto) {
+    const submitted = [
+      { prefix: 'playerOne' as const, id: dto.playerOneId, dni: dto.playerOneDni, country: dto.playerOneCountry, cuil: dto.playerOneCuil },
+      { prefix: 'playerTwo' as const, id: dto.playerTwoId, dni: dto.playerTwoDni, country: dto.playerTwoCountry, cuil: dto.playerTwoCuil },
+      dto.playerThreeName?.trim() && dto.playerThreeDni
+        ? { prefix: 'playerThree' as const, id: dto.playerThreeId, dni: dto.playerThreeDni, country: dto.playerThreeCountry ?? '', cuil: dto.playerThreeCuil }
+        : null,
+    ];
+    const result: Partial<Record<'playerOne' | 'playerTwo' | 'playerThree', { country: string; cuil: string | null }>> = {};
+    for (const item of submitted) {
+      if (!item) continue;
+      const dni = item.dni.trim();
+      const country = item.country.trim();
+      if (!country) throw new BadRequestException(`Falta indicar el pais de ${item.prefix}`);
+      let player = item.id ? await manager.findOneBy(Player, { id: item.id }) : null;
+      if (item.id && (!player || player.dni.trim() !== dni)) {
+        throw new BadRequestException('El DNI de un jugador/a reconocido/a no se puede modificar');
+      }
+      player ??= await manager.findOne(Player, { where: { dni } });
+      if (isArgentina(country) && !item.cuil?.trim()) {
+        throw new BadRequestException(`El CUIL es obligatorio para ${player?.fullName ?? dni}`);
+      }
+      const submittedCuil = item.cuil?.trim() ? normalizeAndValidateCuil(item.cuil, dni) : null;
+      if (player?.cuil && submittedCuil !== player.cuil) {
+        throw new BadRequestException(`El CUIL de ${player.fullName} no se puede modificar`);
+      }
+      const cuil = player?.cuil ?? submittedCuil;
+      if (cuil) {
+        const assigned = await manager.findOne(Player, { where: { cuil } });
+        if (assigned && assigned.id !== player?.id) throw new BadRequestException('Ese CUIL ya esta asignado a otro/a jugador/a');
+      }
+      result[item.prefix] = { country, cuil };
+    }
+    return result as Record<'playerOne' | 'playerTwo', { country: string; cuil: string | null }>
+      & { playerThree?: { country: string; cuil: string | null } };
   }
 
   async list(query: QueryRegistrationsDto) {
@@ -878,7 +950,17 @@ export class RegistrationsService {
       relations: { payments: true },
     });
     const registrationIds = registrations.map((registration) => registration.id);
-    const players = await manager.find(Player, { where: { localityId: locality.id } });
+    const assignments = await manager.find(TournamentPlayerAssignment, {
+      where: { localityId: locality.id }, relations: { player: true },
+    });
+    const players = [...new Map(assignments.map((assignment) => [assignment.playerId, assignment.player])).values()];
+    const otherAssignments = players.length
+      ? await manager.createQueryBuilder(TournamentPlayerAssignment, 'assignment')
+        .where('assignment.playerId IN (:...playerIds)', { playerIds: players.map((player) => player.id) })
+        .andWhere('assignment.localityId <> :localityId', { localityId: locality.id })
+        .getMany()
+      : [];
+    const assignedElsewhere = new Set(otherAssignments.map((assignment) => assignment.playerId));
     const allRegistrations = await manager.find(PairRegistration);
     const otherRegistrations = allRegistrations.filter((registration) => !registrationIds.includes(registration.id));
     const usedElsewhere = (dni: string) => otherRegistrations.some((registration) => [
@@ -886,7 +968,7 @@ export class RegistrationsService {
       registration.playerTwoDni,
       registration.playerThreeDni,
     ].some((value) => value?.trim() === dni.trim()));
-    const playersToDelete = players.filter((player) => !usedElsewhere(player.dni));
+    const playersToDelete = players.filter((player) => !usedElsewhere(player.dni) && !assignedElsewhere.has(player.id));
     const zoneEntries = registrationIds.length
       ? await manager.find(ZoneEntry, { where: { registrationId: In(registrationIds) } })
       : [];
@@ -987,8 +1069,8 @@ function publicRegistrationDraft(registration: PairRegistration) {
   }
   const photos: Record<string, string | null> = {};
   for (const prefix of ['playerOne', 'playerTwo', 'playerThree'] as const) {
-    for (const suffix of ['Name', 'Dni', 'BirthDate', 'Phone', 'Instagram', 'ShirtSize', 'HasCommercialAgreement', 'CommercialAgreementDetails'] as const) {
-      fields[`${prefix}${suffix}`] = registration[`${prefix}${suffix}`] ?? (suffix === 'ShirtSize' ? 'M' : suffix === 'HasCommercialAgreement' ? false : '');
+    for (const suffix of ['Name', 'Dni', 'Country', 'Cuil', 'BirthDate', 'Phone', 'Instagram', 'ShirtSize', 'HasCommercialAgreement', 'CommercialAgreementDetails'] as const) {
+      fields[`${prefix}${suffix}`] = registration[`${prefix}${suffix}`] ?? (suffix === 'Country' ? 'Argentina' : suffix === 'ShirtSize' ? 'M' : suffix === 'HasCommercialAgreement' ? false : '');
     }
     photos[prefix] = registration[`${prefix}PhotoStoredName`] ? registration[`${prefix}PhotoOriginalName`] || 'Foto cargada' : null;
   }
@@ -1000,6 +1082,14 @@ function publicRegistrationDraft(registration: PairRegistration) {
 function normalizeOptional(value?: string | null) {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
+}
+
+function normalizeCountry(value?: string | null) {
+  return (value ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function isArgentina(value?: string | null) {
+  return normalizeCountry(value) === 'argentina';
 }
 
 function registrationDnis(registration: PairRegistration) {

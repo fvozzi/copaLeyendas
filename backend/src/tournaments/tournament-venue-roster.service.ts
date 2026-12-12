@@ -1,12 +1,12 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import ExcelJS from 'exceljs';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { type AuthenticatedUser } from '../auth/current-user.decorator';
 import { UserRole } from '../auth/user.entity';
 import { VenueLeaderAssignment } from '../courts/venue-leader-assignment.entity';
 import { Venue } from '../courts/venue.entity';
-import { Player } from '../players/player.entity';
+import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
 import { TournamentStatus } from './tournament.enums';
 import { Tournament } from './tournament.entity';
 import { ZoneEntry } from './zone-entry.entity';
@@ -30,7 +30,7 @@ export class TournamentVenueRosterService {
     @InjectRepository(Venue) private readonly venues: Repository<Venue>,
     @InjectRepository(VenueLeaderAssignment) private readonly assignments: Repository<VenueLeaderAssignment>,
     @InjectRepository(ZoneEntry) private readonly entries: Repository<ZoneEntry>,
-    @InjectRepository(Player) private readonly players: Repository<Player>,
+    @InjectRepository(TournamentPlayerAssignment) private readonly playerAssignments: Repository<TournamentPlayerAssignment>,
   ) {}
 
   async currentForUser(user: AuthenticatedUser) {
@@ -83,14 +83,20 @@ export class TournamentVenueRosterService {
     }
     const localityIds = [...contexts.keys()];
     if (!localityIds.length) return [];
-    const players = await this.players.find({ where: { localityId: In(localityIds) }, order: { fullName: 'ASC', id: 'ASC' } });
-    const rows = players.flatMap((player) => (contexts.get(player.localityId!) ?? []).map((context) => ({
+    const assignments = await this.playerAssignments.createQueryBuilder('assignment')
+      .innerJoinAndSelect('assignment.player', 'player')
+      .where('assignment.tournamentId = :tournamentId', { tournamentId })
+      .andWhere('assignment.localityId IN (:...localityIds)', { localityIds })
+      .orderBy('player.fullName', 'ASC')
+      .addOrderBy('player.id', 'ASC')
+      .getMany();
+    const rows = assignments.flatMap((assignment) => (contexts.get(assignment.localityId) ?? []).map((context) => ({
       ...context,
-      id: (context.venueId * 1_000_000) + player.id,
-      playerId: player.id,
-      fullName: player.fullName,
-      dni: player.dni,
-      phone: player.phone ?? '',
+      id: (context.venueId * 1_000_000) + assignment.player.id,
+      playerId: assignment.player.id,
+      fullName: assignment.player.fullName,
+      dni: assignment.player.dni,
+      phone: assignment.player.phone ?? '',
     })));
     return rows.sort((left, right) => left.venueName.localeCompare(right.venueName, 'es')
       || left.category.localeCompare(right.category, 'es')

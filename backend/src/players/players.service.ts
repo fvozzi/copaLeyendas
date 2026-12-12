@@ -7,17 +7,21 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { Locality } from '../localities/locality.entity';
 import { PairRegistration } from '../registrations/pair-registration.entity';
+import { RegistrationAccessGrant } from '../registrations/registration-access-grant.entity';
 import { CreatePlayerDto } from './dto/create-player.dto';
 import { QueryPlayersDto } from './dto/query-players.dto';
 import { UpdatePlayerDto } from './dto/update-player.dto';
 import { Player } from './player.entity';
 import { distributeShirts, type ShirtZoneEntry } from '../dashboard/shirt-distribution';
 import { Tournament } from '../tournaments/tournament.entity';
+import { TournamentCategory } from '../tournaments/tournament-category.entity';
 import { TournamentStatus } from '../tournaments/tournament.enums';
 import { Zone } from '../tournaments/zone.entity';
 import { ZoneEntry } from '../tournaments/zone-entry.entity';
 import { ShirtModel } from './shirt-model';
-import { cuilMatchesDni, formatCuil, normalizeAndValidateCuil } from './cuil';
+import { formatCuil, normalizeAndValidateCuil } from './cuil';
+import { PlayerSex } from './player-sex';
+import { TournamentPlayerAssignment } from './tournament-player-assignment.entity';
 
 @Injectable()
 export class PlayersService {
@@ -30,6 +34,9 @@ export class PlayersService {
     @InjectRepository(Zone) private readonly zonesRepository: Repository<Zone>,
     @InjectRepository(ZoneEntry) private readonly zoneEntriesRepository: Repository<ZoneEntry>,
     private readonly drivePhotos: GoogleDrivePhotoStorageService,
+    @InjectRepository(TournamentPlayerAssignment) private readonly assignmentsRepository: Repository<TournamentPlayerAssignment>,
+    @InjectRepository(RegistrationAccessGrant) private readonly accessGrantsRepository: Repository<RegistrationAccessGrant>,
+    @InjectRepository(TournamentCategory) private readonly tournamentCategoriesRepository: Repository<TournamentCategory>,
   ) {}
 
   async list(query: QueryPlayersDto) {
@@ -37,11 +44,13 @@ export class PlayersService {
     // Repeating that roster synchronization while listing silently undid manual
     // unassignments and recreated players that a director had explicitly deleted.
     const registrations = await this.registrationsRepository.find({
-      relations: { category: true, locality: true },
+      relations: { category: true, locality: true, accessGrant: true },
       order: { updatedAt: 'ASC', id: 'ASC' },
     });
     const qb = this.playersRepository.createQueryBuilder('player')
-      .leftJoinAndSelect('player.locality', 'locality')
+      .leftJoinAndSelect('player.assignments', 'assignment')
+      .leftJoinAndSelect('assignment.tournament', 'assignmentTournament')
+      .leftJoinAndSelect('assignment.locality', 'locality')
       .leftJoinAndSelect('locality.category', 'category');
     if (query.search?.trim()) {
       const term = `%${query.search.trim().toLowerCase()}%`;
@@ -53,14 +62,19 @@ export class PlayersService {
     }
     const photos = registeredPhotos(registrations);
     const agreements = registeredAgreements(registrations);
-    const categories = registeredCategories(registrations);
+    const categories = registeredCategories(registrations, query.tournamentId);
     const players = await qb.orderBy('player.fullName', 'ASC').getMany();
     await this.getShirtDistribution(registrations, await this.getShirtZoneEntries(), players);
-    return players.map((player) => ({
-      ...player, hasPhoto: photos.has(player.dni.trim()),
-      categoryName: categories.get(player.dni.trim()) ?? player.locality?.category?.name ?? null,
-      ...(agreements.get(player.dni.trim()) ?? { hasCommercialAgreement: null, commercialAgreementDetails: null }),
-    }));
+    return players.map((player) => {
+      const tournamentAssignment = selectAssignment(player.assignments, query.tournamentId);
+      return {
+        ...player,
+        tournamentAssignment,
+        hasPhoto: photos.has(player.dni.trim()),
+        categoryName: categories.get(player.dni.trim()) ?? tournamentAssignment?.locality?.category?.name ?? null,
+        ...(agreements.get(player.dni.trim()) ?? { hasCommercialAgreement: null, commercialAgreementDetails: null }),
+      };
+    });
   }
 
   async getPhoto(id: number) {
@@ -70,7 +84,7 @@ export class PlayersService {
       order: { updatedAt: 'ASC', id: 'ASC' },
     });
     const photo = registeredPhotos(registrations).get(player.dni.trim());
-    if (!photo) throw new NotFoundException('La jugadora no tiene foto');
+    if (!photo) throw new NotFoundException('El/la jugador/a no tiene foto');
     const contentType = ['image/jpeg', 'image/png', 'image/webp'].includes(photo.contentType ?? '') ? photo.contentType! : 'application/octet-stream';
     if (photo.storedName.startsWith('drive:')) {
       return { filename: photo.filename, contentType, stream: new StreamableFile(await this.drivePhotos.download(photo.storedName)) };
@@ -82,8 +96,8 @@ export class PlayersService {
   }
 
   async getById(id: number) {
-    const player = await this.playersRepository.findOne({ where: { id }, relations: { locality: true } });
-    if (!player) throw new NotFoundException('Jugadora no encontrada');
+    const player = await this.playersRepository.findOne({ where: { id }, relations: { assignments: { locality: true, tournament: true } } });
+    if (!player) throw new NotFoundException('Jugador/a no encontrado/a');
     return player;
   }
 
@@ -96,33 +110,29 @@ export class PlayersService {
   }
 
   async create(dto: CreatePlayerDto) {
-    const locality = await this.resolveLocality(dto.localityId);
     const player = await this.playersRepository.save(this.playersRepository.create({
       fullName: dto.fullName.trim(), dni: dto.dni.trim(), birthDate: normalizeOptional(dto.birthDate),
       cuil: dto.cuil?.trim() ? normalizeAndValidateCuil(dto.cuil, dto.dni) : null,
       phone: normalizeOptional(dto.phone), instagram: normalizeOptional(dto.instagram), shirtSize: dto.shirtSize ?? null,
       shirtModel: dto.shirtModel ?? null,
-      localityId: locality?.id ?? null,
+      sex: dto.sex ?? PlayerSex.FEMALE,
+      country: normalizeOptional(dto.country) ?? 'Argentina',
     }));
-    await this.synchronizeLocalityRoster(player.localityId);
-    return player;
+    if (dto.tournamentId !== undefined && dto.localityId !== undefined) {
+      await this.setTournamentAssignment(player, dto.tournamentId, dto.localityId);
+    } else if (dto.localityId) {
+      throw new BadRequestException('Selecciona la edicion del torneo para asignar el equipo');
+    }
+    return this.getById(player.id);
   }
 
   async update(id: number, dto: UpdatePlayerDto) {
     const player = await this.getById(id);
     const previousDni = player.dni.trim();
-    const previousLocalityId = player.localityId;
-    const nextLocalityId = dto.localityId === undefined ? previousLocalityId : dto.localityId;
-    if (nextLocalityId !== previousLocalityId) await this.assertCanLeaveRegisteredRoster(player, previousLocalityId);
-    if (dto.localityId !== undefined) {
-      const locality = await this.resolveLocality(dto.localityId);
-      // getById loads the relation. Keep both the FK and the relation in sync so
-      // TypeORM cannot restore the previous locality object when localityId is null.
-      player.localityId = locality?.id ?? null;
-      player.locality = locality;
-    }
     if (dto.fullName !== undefined) player.fullName = dto.fullName.trim();
     if (dto.dni !== undefined) player.dni = dto.dni.trim();
+    if (dto.sex !== undefined) player.sex = dto.sex;
+    if (dto.country !== undefined) player.country = dto.country.trim();
     if (dto.cuil !== undefined) player.cuil = dto.cuil.trim() ? normalizeAndValidateCuil(dto.cuil, player.dni) : null;
     else if (dto.dni !== undefined && player.cuil) normalizeAndValidateCuil(player.cuil, player.dni);
     if (dto.birthDate !== undefined) player.birthDate = normalizeOptional(dto.birthDate);
@@ -132,16 +142,20 @@ export class PlayersService {
     if (dto.shirtModel !== undefined) player.shirtModel = dto.shirtModel;
     const saved = await this.playersRepository.save(player);
     await this.synchronizePlayerSnapshots(saved, previousDni);
-    await this.synchronizeLocalityRoster(previousLocalityId);
-    if (saved.localityId !== previousLocalityId) await this.synchronizeLocalityRoster(saved.localityId);
-    return saved;
+    if (dto.tournamentId !== undefined && dto.localityId !== undefined) {
+      await this.setTournamentAssignment(saved, dto.tournamentId, dto.localityId);
+    } else if (dto.localityId !== undefined) {
+      throw new BadRequestException('Selecciona la edicion del torneo para asignar el equipo');
+    }
+    return this.getById(saved.id);
   }
 
   async remove(id: number) {
     const player = await this.getById(id);
-    await this.assertCanLeaveRegisteredRoster(player, player.localityId);
+    for (const assignment of player.assignments ?? []) {
+      await this.assertCanLeaveRegisteredRoster(player, assignment.tournamentId, assignment.localityId);
+    }
     await this.playersRepository.remove(player);
-    await this.synchronizeLocalityRoster(player.localityId);
     return { success: true };
   }
 
@@ -149,19 +163,19 @@ export class PlayersService {
     const players = await this.list({});
     if (kind === 'insurance') {
       return {
-        filename: 'jugadoras-seguro.csv',
+        filename: 'jugadores-seguro.csv',
         content: toCsv(['Nombre completo', 'Fecha nacimiento', 'DNI', 'CUIL'], players.map((player) => [
           player.fullName,
           player.birthDate ?? '',
           player.dni,
-          insuranceCuil(player.cuil, player.locality?.provinceName),
+          insuranceCuil(player.cuil, player.country),
         ])),
       };
     }
     if (kind === 'full') {
       return {
-        filename: 'jugadoras-completo.csv',
-        content: toCsv(['ID', 'Nombre completo', 'DNI', 'CUIL', 'Fecha nacimiento', 'Celular', 'Instagram', 'Marca / acuerdo', 'Talle camiseta', 'Modelo asignado', 'Localidad / equipo', 'Provincia', 'Fecha de alta', 'Ultima actualizacion'], players.map((player) => [player.id, player.fullName, player.dni, formatCuil(player.cuil), player.birthDate ?? '', player.phone ?? '', player.instagram ?? '', player.hasCommercialAgreement === null ? 'Sin datos' : player.hasCommercialAgreement ? player.commercialAgreementDetails ?? 'Marca no especificada' : 'Sin acuerdo', player.shirtSize ?? '', player.shirtModel ?? '', player.locality?.name ?? '', player.locality?.provinceName ?? '', player.createdAt.toISOString(), player.updatedAt.toISOString()])),
+        filename: 'jugadores-completo.csv',
+        content: toCsv(['ID', 'Nombre completo', 'Sexo', 'Pais', 'DNI', 'CUIL', 'Fecha nacimiento', 'Celular', 'Instagram', 'Marca / acuerdo', 'Talle camiseta', 'Modelo asignado', 'Edicion', 'Localidad / equipo', 'Provincia', 'Fecha de alta', 'Ultima actualizacion'], players.map((player) => [player.id, player.fullName, sexLabel(player.sex), player.country, player.dni, formatCuil(player.cuil), player.birthDate ?? '', player.phone ?? '', player.instagram ?? '', player.hasCommercialAgreement === null ? 'Sin datos' : player.hasCommercialAgreement ? player.commercialAgreementDetails ?? 'Marca no especificada' : 'Sin acuerdo', player.shirtSize ?? '', player.shirtModel ?? '', player.tournamentAssignment?.tournament?.name ?? '', player.tournamentAssignment?.locality?.name ?? '', player.tournamentAssignment?.locality?.provinceName ?? '', player.createdAt.toISOString(), player.updatedAt.toISOString()])),
       };
     }
     throw new BadRequestException('Tipo de exportacion invalido');
@@ -191,6 +205,35 @@ export class PlayersService {
     return locality;
   }
 
+  private async setTournamentAssignment(player: Player, tournamentId: number, localityId: number | null) {
+    const current = await this.assignmentsRepository.findOne({ where: { tournamentId, playerId: player.id } });
+    if (current && current.localityId !== localityId) {
+      await this.assertCanLeaveRegisteredRoster(player, tournamentId, current.localityId);
+    }
+    if (!localityId) {
+      if (current) await this.assignmentsRepository.remove(current);
+      await this.synchronizeLocalityRoster(tournamentId, current?.localityId ?? null);
+      return;
+    }
+    const [tournament, locality] = await Promise.all([
+      this.tournamentsRepository.findOneBy({ id: tournamentId }),
+      this.resolveLocality(localityId),
+    ]);
+    if (!tournament) throw new NotFoundException('Torneo no encontrado');
+    if (locality?.categoryId) {
+      const categoryExists = await this.tournamentCategoriesRepository.existsBy({ tournamentId, categoryId: locality.categoryId });
+      if (!categoryExists) throw new BadRequestException('El equipo no pertenece a una categoria de esta edicion');
+    }
+    await this.assignmentsRepository.save(this.assignmentsRepository.create({
+      ...current,
+      tournamentId,
+      playerId: player.id,
+      localityId,
+    }));
+    if (current?.localityId && current.localityId !== localityId) await this.synchronizeLocalityRoster(tournamentId, current.localityId);
+    await this.synchronizeLocalityRoster(tournamentId, localityId);
+  }
+
   private async getShirtZoneEntries(): Promise<ShirtZoneEntry[]> {
     const tournament = await this.tournamentsRepository.findOne({
       where: { status: TournamentStatus.ACTIVE }, order: { startsAt: 'ASC', id: 'ASC' },
@@ -214,11 +257,17 @@ export class PlayersService {
 
   async syncRegistrationPlayers(registration: PairRegistration, correction?: { manager: EntityManager; previous: PairRegistration }, authoritativeDnis?: ReadonlySet<string>) {
     if (correction) return this.correctRegistrationPlayers(registration, correction.previous, correction.manager);
+    const accessGrant = registration.accessGrant?.tournamentId != null
+      ? registration.accessGrant
+      : await this.accessGrantsRepository.findOneBy({ id: registration.accessGrantId });
+    const tournamentId = accessGrant?.tournamentId ?? null;
     const candidates = [
       {
         prefix: 'playerOne' as const,
         fullName: registration.playerOneName,
         dni: registration.playerOneDni,
+        country: registration.playerOneCountry,
+        cuil: registration.playerOneCuil,
         birthDate: registration.playerOneBirthDate,
         phone: registration.playerOnePhone,
         instagram: registration.playerOneInstagram,
@@ -228,6 +277,8 @@ export class PlayersService {
         prefix: 'playerTwo' as const,
         fullName: registration.playerTwoName,
         dni: registration.playerTwoDni,
+        country: registration.playerTwoCountry,
+        cuil: registration.playerTwoCuil,
         birthDate: registration.playerTwoBirthDate,
         phone: registration.playerTwoPhone,
         instagram: registration.playerTwoInstagram,
@@ -238,6 +289,8 @@ export class PlayersService {
             prefix: 'playerThree' as const,
             fullName: registration.playerThreeName,
             dni: registration.playerThreeDni,
+            country: registration.playerThreeCountry,
+            cuil: registration.playerThreeCuil,
             birthDate: registration.playerThreeBirthDate,
             phone: registration.playerThreePhone,
             instagram: registration.playerThreeInstagram,
@@ -246,39 +299,50 @@ export class PlayersService {
         : null,
     ];
 
-    let refreshedSnapshot = false;
     for (const candidate of candidates) {
       if (!candidate) continue;
       const dni = candidate.dni.trim();
       const exists = await this.playersRepository.findOne({ where: { dni } });
       if (exists) {
-        assignPlayerSnapshot(registration, candidate.prefix, exists);
-        refreshedSnapshot = true;
-        if ((!authoritativeDnis || authoritativeDnis.has(dni)) && exists.localityId !== registration.localityId) {
-          exists.localityId = registration.localityId;
-          await this.playersRepository.save(exists);
+        if (exists.cuil && candidate.cuil && exists.cuil !== candidate.cuil) {
+          throw new BadRequestException(`El CUIL de ${exists.fullName} no se puede modificar`);
+        }
+        exists.fullName = candidate.fullName.trim();
+        exists.country = candidate.country?.trim() || exists.country || 'Argentina';
+        exists.cuil ??= candidate.cuil ?? null;
+        exists.birthDate = candidate.birthDate;
+        exists.phone = normalizeOptional(candidate.phone);
+        exists.instagram = normalizeOptional(candidate.instagram);
+        exists.shirtSize = candidate.shirtSize;
+        await this.playersRepository.save(exists);
+        if (tournamentId && (!authoritativeDnis || authoritativeDnis.has(dni))) {
+          await this.assignmentsRepository.upsert({ tournamentId, playerId: exists.id, localityId: registration.localityId }, ['tournamentId', 'playerId']);
         }
         continue;
       }
 
-      await this.playersRepository.save(
+      const created = await this.playersRepository.save(
         this.playersRepository.create({
           fullName: candidate.fullName.trim(),
           dni,
+          sex: PlayerSex.FEMALE,
+          country: candidate.country?.trim() || 'Argentina',
+          cuil: candidate.cuil ?? null,
           birthDate: candidate.birthDate,
           phone: normalizeOptional(candidate.phone),
           instagram: normalizeOptional(candidate.instagram),
           shirtSize: candidate.shirtSize,
-          localityId: registration.localityId,
         }),
       );
+      if (tournamentId) await this.assignmentsRepository.save(this.assignmentsRepository.create({ tournamentId, playerId: created.id, localityId: registration.localityId }));
     }
-    if (refreshedSnapshot) await this.registrationsRepository.save(registration);
-    await this.synchronizeLocalityRoster(registration.localityId);
+    if (tournamentId) await this.synchronizeLocalityRoster(tournamentId, registration.localityId);
   }
 
   private async correctRegistrationPlayers(registration: PairRegistration, previous: PairRegistration, manager: EntityManager) {
     const players = manager.getRepository(Player);
+    const assignments = manager.getRepository(TournamentPlayerAssignment);
+    const accessGrant = await manager.getRepository(RegistrationAccessGrant).findOneBy({ id: registration.accessGrantId });
     const prefixes = ['playerOne', 'playerTwo', 'playerThree'] as const;
     const currentDnis = prefixes.map((prefix) => registration[`${prefix}Dni`]?.trim()).filter(Boolean);
     for (const prefix of prefixes) {
@@ -286,18 +350,27 @@ export class PlayersService {
       const name = registration[`${prefix}Name`]?.trim();
       if (!dni || !name) continue;
       let player = await players.findOne({ where: { dni } });
-      const oldDni = previous[`${prefix}Dni`]?.trim();
-      // A corrected DNI keeps its player ID unless that identity is still used elsewhere.
-      if (!player && oldDni && oldDni !== dni && !currentDnis.includes(oldDni)) {
-        const otherRegistrations = await manager.count(PairRegistration, { where: prefixes.map((key) => ({ id: Not(registration.id), [`${key}Dni`]: oldDni })) });
-        if (!otherRegistrations) player = await players.findOne({ where: { dni: oldDni } });
-      }
-      await players.save(players.create({
-        ...player, dni, fullName: name, localityId: registration.localityId,
-        cuil: cuilMatchesDni(player?.cuil ?? null, dni) ? player!.cuil : null,
+      const saved = await players.save(players.create({
+        ...player, dni, fullName: name, sex: player?.sex ?? PlayerSex.FEMALE,
+        country: registration[`${prefix}Country`] || player?.country || 'Argentina',
+        cuil: player?.cuil ?? registration[`${prefix}Cuil`] ?? null,
         birthDate: registration[`${prefix}BirthDate`], phone: registration[`${prefix}Phone`],
         instagram: registration[`${prefix}Instagram`], shirtSize: registration[`${prefix}ShirtSize`],
       }));
+      if (accessGrant?.tournamentId) {
+        await assignments.upsert({ tournamentId: accessGrant.tournamentId, playerId: saved.id, localityId: registration.localityId }, ['tournamentId', 'playerId']);
+      }
+    }
+    if (accessGrant?.tournamentId) {
+      const previousDnis = prefixes.map((prefix) => previous[`${prefix}Dni`]?.trim()).filter((dni): dni is string => Boolean(dni));
+      for (const removedDni of previousDnis.filter((dni) => !currentDnis.includes(dni))) {
+        const removedPlayer = await players.findOne({ where: { dni: removedDni } });
+        if (!removedPlayer) continue;
+        const assignment = await assignments.findOne({
+          where: { tournamentId: accessGrant.tournamentId, playerId: removedPlayer.id, localityId: previous.localityId },
+        });
+        if (assignment) await assignments.remove(assignment);
+      }
     }
   }
 
@@ -331,12 +404,13 @@ export class PlayersService {
    * its current 2/3-player roster is also the pair roster. Existing positions are
    * preserved and a replacement fills the vacated position.
    */
-  private async synchronizeLocalityRoster(localityId: number | null) {
+  private async synchronizeLocalityRoster(tournamentId: number, localityId: number | null) {
     if (!localityId) return;
-    const [players, registrations] = await Promise.all([
-      this.playersRepository.find({ where: { localityId }, order: { id: 'ASC' } }),
-      this.registrationsRepository.find({ where: { localityId }, order: { id: 'ASC' } }),
+    const [assignments, registrations] = await Promise.all([
+      this.assignmentsRepository.find({ where: { tournamentId, localityId }, relations: { player: true }, order: { id: 'ASC' } }),
+      this.registrationsRepository.find({ where: { localityId, accessGrant: { tournamentId } }, relations: { accessGrant: true }, order: { id: 'ASC' } }),
     ]);
+    const players = assignments.map((assignment) => assignment.player);
     if (registrations.length !== 1 || players.length < 2 || players.length > 3) return;
 
     const registration = registrations[0];
@@ -366,18 +440,20 @@ export class PlayersService {
     await this.registrationsRepository.save(registration);
   }
 
-  private async assertCanLeaveRegisteredRoster(player: Player, localityId: number | null) {
+  private async assertCanLeaveRegisteredRoster(player: Player, tournamentId: number, localityId: number | null) {
     if (!localityId) return;
-    const referenced = await this.registrationsRepository.count({
-      where: [{ playerOneDni: player.dni }, { playerTwoDni: player.dni }, { playerThreeDni: player.dni }],
-    });
+    const referenced = await this.registrationsRepository.createQueryBuilder('registration')
+      .innerJoin('registration.accessGrant', 'accessGrant')
+      .where('accessGrant.tournamentId = :tournamentId', { tournamentId })
+      .andWhere('(registration.playerOneDni = :dni OR registration.playerTwoDni = :dni OR registration.playerThreeDni = :dni)', { dni: player.dni })
+      .getCount();
     if (!referenced) return;
     const [remainingPlayers, registrations] = await Promise.all([
-      this.playersRepository.count({ where: { localityId, id: Not(player.id) } }),
-      this.registrationsRepository.count({ where: { localityId } }),
+      this.assignmentsRepository.count({ where: { tournamentId, localityId, playerId: Not(player.id) } }),
+      this.registrationsRepository.count({ where: { localityId, accessGrant: { tournamentId } }, relations: { accessGrant: true } }),
     ]);
     if (registrations === 1 && (remainingPlayers === 2 || remainingPlayers === 3)) return;
-    throw new BadRequestException('La jugadora integra una pareja inscripta. Agregá primero su reemplazo al mismo equipo; luego podrás quitarla sin dejar el programa inconsistente.');
+    throw new BadRequestException('El/la jugador/a integra una pareja inscripta. Agrega primero su reemplazo al mismo equipo; luego podras quitarlo/a sin dejar el programa inconsistente.');
   }
 
 }
@@ -395,6 +471,8 @@ type RegistrationMetadata = {
 function assignPlayerSnapshot(registration: PairRegistration, prefix: PlayerPrefix, player: Player) {
   registration[`${prefix}Name`] = player.fullName.trim();
   registration[`${prefix}Dni`] = player.dni.trim();
+  registration[`${prefix}Country`] = player.country;
+  registration[`${prefix}Cuil`] = player.cuil;
   // These fields predate Players and are non-null for the first two positions.
   // Preserve the submitted value when a manually-created player has no value yet.
   if (player.birthDate) registration[`${prefix}BirthDate`] = player.birthDate;
@@ -432,6 +510,8 @@ function assignRegistrationMetadata(registration: PairRegistration, prefix: Play
 function clearThirdPlayerSnapshot(registration: PairRegistration) {
   registration.playerThreeName = null;
   registration.playerThreeDni = null;
+  registration.playerThreeCountry = null;
+  registration.playerThreeCuil = null;
   registration.playerThreeBirthDate = null;
   registration.playerThreePhone = null;
   registration.playerThreeInstagram = null;
@@ -449,9 +529,10 @@ function normalizeOptional(value?: string | null) {
   return trimmed ? trimmed : null;
 }
 
-function registeredCategories(registrations: PairRegistration[]) {
+function registeredCategories(registrations: PairRegistration[], tournamentId?: number) {
   const categories = new Map<string, string>();
   for (const registration of registrations) {
+    if (tournamentId && registration.accessGrant?.tournamentId !== tournamentId) continue;
     if (!registration.category?.name) continue;
     for (const prefix of ['playerOne', 'playerTwo', 'playerThree'] as const) {
       const dni = registration[`${prefix}Dni`]?.trim();
@@ -459,6 +540,24 @@ function registeredCategories(registrations: PairRegistration[]) {
     }
   }
   return categories;
+}
+
+function selectAssignment(assignments: TournamentPlayerAssignment[] | undefined, tournamentId?: number) {
+  if (!assignments?.length) return null;
+  if (tournamentId) return assignments.find((assignment) => assignment.tournamentId === tournamentId) ?? null;
+  return [...assignments].sort((left, right) => {
+    const leftActive = left.tournament?.status === TournamentStatus.ACTIVE ? 1 : 0;
+    const rightActive = right.tournament?.status === TournamentStatus.ACTIVE ? 1 : 0;
+    return rightActive - leftActive
+      || (right.tournament?.startsAt ?? '').localeCompare(left.tournament?.startsAt ?? '')
+      || right.id - left.id;
+  })[0];
+}
+
+function sexLabel(sex: PlayerSex) {
+  if (sex === PlayerSex.MALE) return 'Masculino';
+  if (sex === PlayerSex.OTHER) return 'Otro / no binario';
+  return 'Femenino';
 }
 
 function shirtModelsByDni(distribution: ReturnType<typeof distributeShirts>) {
@@ -499,7 +598,7 @@ function registeredPhotos(registrations: PairRegistration[]) {
       const dni = registration[`${prefix}Dni`]?.trim();
       const storedName = registration[`${prefix}PhotoStoredName`];
       if (dni && registration[`${prefix}Name`]?.trim() && storedName) photos.set(dni, {
-        storedName, filename: registration[`${prefix}PhotoOriginalName`] || 'foto-jugadora',
+        storedName, filename: registration[`${prefix}PhotoOriginalName`] || 'foto-jugador',
         contentType: registration[`${prefix}PhotoMimeType`],
       });
     }
@@ -511,6 +610,10 @@ function toCsv(headers: string[], rows: (string | number)[][]) {
   return [headers, ...rows].map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(';')).join('\r\n');
 }
 
-function insuranceCuil(cuil: string | null, provinceName?: string | null) {
-  return provinceName?.trim().toLocaleLowerCase('es') === 'uruguay' ? 'Extranjera' : formatCuil(cuil);
+function insuranceCuil(cuil: string | null, country?: string | null) {
+  return normalizeCountry(country) !== 'argentina' ? 'Extranjera' : formatCuil(cuil);
+}
+
+function normalizeCountry(value?: string | null) {
+  return (value ?? 'Argentina').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }

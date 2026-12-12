@@ -5,10 +5,12 @@ import { Category } from '../categories/category.entity';
 import { Locality } from './locality.entity';
 import { RegistrationAccessGrant } from '../registrations/registration-access-grant.entity';
 import { LocalitiesService } from './localities.service';
+import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
 
 vi.mock('./locality.entity', () => ({ Locality: class Locality {} }));
 vi.mock('../categories/category.entity', () => ({ Category: class Category {} }));
 vi.mock('../registrations/registration-access-grant.entity', () => ({ RegistrationAccessGrant: class RegistrationAccessGrant {} }));
+vi.mock('../players/tournament-player-assignment.entity', () => ({ TournamentPlayerAssignment: class TournamentPlayerAssignment {} }));
 
 function setup() {
   const manager = {
@@ -27,12 +29,14 @@ function setup() {
   };
   const categories = { findOne: vi.fn(async ({ where }) => ({ id: where.id })) };
   const grants = { count: vi.fn().mockResolvedValue(0) };
+  const assignments = { count: vi.fn().mockResolvedValue(0) };
   const service = new LocalitiesService(
     localities as unknown as Repository<Locality>,
     categories as unknown as Repository<Category>,
     grants as unknown as Repository<RegistrationAccessGrant>,
+    assignments as unknown as Repository<TournamentPlayerAssignment>,
   );
-  return { service, localities, manager, grants };
+  return { service, localities, manager, grants, assignments };
 }
 
 const existing = { id: 1, name: 'Junin', provinceName: 'Buenos Aires', categoryId: 1, active: true };
@@ -67,6 +71,14 @@ describe('LocalitiesService duplicate prevention', () => {
     await service.update(1, { active: false });
     expect(localities.find).not.toHaveBeenCalled();
     expect(manager.update).toHaveBeenCalledWith(Locality, 1, expect.objectContaining({ active: false }));
+  });
+
+  it('preserves teams that are part of a tournament edition history', async () => {
+    const { service, localities, assignments } = setup();
+    localities.findOne.mockResolvedValue(existing);
+    assignments.count.mockResolvedValue(1);
+    await expect(service.remove(existing.id)).rejects.toThrow('historial de una edicion');
+    expect(localities.delete).not.toHaveBeenCalled();
   });
 
   it('updates the referenced team without copying its name into related records', async () => {
