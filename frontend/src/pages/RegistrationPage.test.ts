@@ -58,11 +58,11 @@ describe('registration form', () => {
     const sections = container.querySelectorAll('.player-card');
     const playerSections = sections.length ? sections : Array.from(container.querySelectorAll('.form-section')).filter((section) => section.querySelector('.player-photo-field'));
     const firstInputs = playerSections[0].querySelectorAll('input');
-    expect(firstInputs[0].value).toBe('Jugadora Uno');
+    expect(firstInputs[1].value).toBe('Jugadora Uno');
     expect(playerSections[0].querySelectorAll('select')[1]?.value).toBe('L');
     expect(playerSections[0].querySelectorAll<HTMLInputElement>('.player-agreement-options input')[1].checked).toBe(true);
     const inputs = playerSections[2].querySelectorAll('input');
-    for (const [index, value] of ['Suplente Nueva', '33333333', 'Argentina', '27333333339', '1982-01-01', '3333333333'].entries()) {
+    for (const [index, value] of ['33333333', 'Suplente Nueva', 'Argentina', '27333333339', '1982-01-01', '3333333333'].entries()) {
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(inputs[index], value);
         inputs[index].dispatchEvent(new Event('input', { bubbles: true }));
@@ -104,13 +104,13 @@ describe('registration form', () => {
     const player = Array.from(container.querySelectorAll('.form-section')).find((section) => section.querySelector('h3')?.textContent?.includes('Delantero/a'))!;
     const inputs = player.querySelectorAll<HTMLInputElement>('input');
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(inputs[1], '12345678');
-      inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
-      inputs[1].dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(inputs[0], '12345678');
+      inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+      inputs[0].dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     });
     expect(getPublicRegistrationPlayer).toHaveBeenCalledWith('COPA-TEST', '12345678');
-    expect(inputs[0].value).toBe('Ana Existente');
-    expect(inputs[1].readOnly).toBe(true);
+    expect(inputs[0].readOnly).toBe(true);
+    expect(inputs[1].value).toBe('Ana Existente');
     expect(inputs[2].value).toBe('Argentina');
     expect(inputs[2].readOnly).toBe(false);
     expect(inputs[3].value).toBe('27123456780');
@@ -118,6 +118,7 @@ describe('registration form', () => {
     expect(inputs[5].value).toBe('1112345678');
     expect(player.querySelector('select')?.value).toBe('MALE');
     expect(player.textContent).toContain('Jugador/a reconocido/a');
+    expect(player.querySelector('label')?.textContent).toContain('DNI');
   });
 
   it('uses inclusive position labels and offers sex for every player', async () => {

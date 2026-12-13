@@ -586,6 +586,22 @@ function PlayerFields(props: {
       {props.lookup.status === 'not-found' ? <small className="field-hint" role="status">DNI nuevo: completá los datos para crear la ficha.</small> : null}
       <div className="player-grid">
         <label>
+          DNI
+          <input
+            value={props.dni}
+            readOnly={props.lookup.status === 'found'}
+            onBlur={() => void props.onLookup()}
+            onChange={(event) =>
+              props.onChange(
+                `${props.fieldPrefix}Dni` as keyof PublicRegistrationPayload,
+                event.target.value,
+              )
+            }
+          />
+          {props.lookup.status === 'loading' ? <small className="field-hint" role="status">Buscando jugador/a...</small> : null}
+          <FieldError message={fieldError('Dni')} />
+        </label>
+        <label>
           Nombres y apellidos
           <input
             value={props.name}
@@ -612,22 +628,6 @@ function PlayerFields(props: {
             <option value="OTHER">Otro / no binario</option>
           </select>
           <FieldError message={fieldError('Sex')} />
-        </label>
-        <label>
-          DNI
-          <input
-            value={props.dni}
-            readOnly={props.lookup.status === 'found'}
-            onBlur={() => void props.onLookup()}
-            onChange={(event) =>
-              props.onChange(
-                `${props.fieldPrefix}Dni` as keyof PublicRegistrationPayload,
-                event.target.value,
-              )
-            }
-          />
-          {props.lookup.status === 'loading' ? <small className="field-hint" role="status">Buscando jugador/a...</small> : null}
-          <FieldError message={fieldError('Dni')} />
         </label>
         <label>
           País
