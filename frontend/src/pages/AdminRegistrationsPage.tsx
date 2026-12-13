@@ -4,6 +4,7 @@ import { pairPlayerNames } from "../lib/pair-display";
 import { useEffect, useRef, useState } from "react";
 import { getRegistrationLocalities } from "../lib/localities";
 import { formatRegistrationDate } from "../lib/registration-dates";
+import { preferredTournamentId, tournamentOptionLabel, visibleTournaments } from "../lib/tournament-selection";
 import { AdminDataGrid } from "../components/AdminDataGrid";
 import { AdminDialog } from "../components/AdminDialog";
 import {
@@ -66,6 +67,7 @@ const money = new Intl.NumberFormat("es-AR", {
 
 export function AdminRegistrationsPage() {
   const creatingGrant = useRef(false);
+  const loadSequence = useRef(0);
   const [grantFilter, setGrantFilter] = useState<"ALL" | "ACTIVE_UNUSED">(
     "ALL",
   );
@@ -75,7 +77,9 @@ export function AdminRegistrationsPage() {
   const [localities, setLocalities] = useState<Locality[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
-  const [tournamentId, setTournamentId] = useState(0);
+  const [tournamentId, setTournamentId] = useState(-1);
+  const [showCompleted, setShowCompleted] = useState(false);
+  const [loadingLists, setLoadingLists] = useState(true);
   const [enabledCategoryIds, setEnabledCategoryIds] = useState<number[]>([]);
   const [grant, setGrant] = useState<AccessGrantPayload>(initialGrant);
   const [localityDraft, setLocalityDraft] =
@@ -105,35 +109,44 @@ export function AdminRegistrationsPage() {
   );
   const visibleGrants =
     grantFilter === "ACTIVE_UNUSED" ? activeUnusedGrants : grants;
-  const load = () => {
-    getAccessGrants({ tournamentId: tournamentId || undefined, search: search || undefined })
-      .then(setGrants)
-      .catch((reason: Error) => setError(reason.message));
-    getRegistrations({ tournamentId: tournamentId || undefined, search: search || undefined })
-      .then(setRegistrations)
-      .catch((reason: Error) => setError(reason.message));
+  const load = async (editionId = tournamentId, term = search) => {
+    const sequence = ++loadSequence.current;
+    setLoadingLists(true);
+    try {
+      const [grantItems, registrationItems] = await Promise.all([
+        getAccessGrants({ tournamentId: editionId || undefined, search: term || undefined }),
+        getRegistrations({ tournamentId: editionId || undefined, search: term || undefined }),
+      ]);
+      if (sequence !== loadSequence.current) return;
+      setGrants(grantItems);
+      setRegistrations(registrationItems);
+    } catch (reason) {
+      if (sequence === loadSequence.current) setError(reason instanceof Error ? reason.message : "No se pudieron cargar las inscripciones.");
+    } finally {
+      if (sequence === loadSequence.current) setLoadingLists(false);
+    }
   };
   useEffect(() => {
-    load();
-    getLocalities()
-      .then(setLocalities)
-      .catch((reason: Error) => setError(reason.message));
-    getCategories()
-      .then(setCategories)
-      .catch((reason: Error) => setError(reason.message));
-    getTournaments().then((items) => {
-      setTournaments(items);
-      setTournamentId(items.find((item) => item.status === 'ACTIVE')?.id ?? items[0]?.id ?? 0);
+    getTournaments().then((tournamentItems) => {
+      setTournaments(tournamentItems);
+      setTournamentId(preferredTournamentId(tournamentItems));
+    }).catch((reason: Error) => { setError(reason.message); setLoadingLists(false); });
+    Promise.all([getLocalities(), getCategories()]).then(([localityItems, categoryItems]) => {
+      setLocalities(localityItems);
+      setCategories(categoryItems);
     }).catch((reason: Error) => setError(reason.message));
   }, []);
   useEffect(() => {
-    if (!tournamentId) { setEnabledCategoryIds([]); load(); return; }
-    load();
-    getTournament(tournamentId).then((tournament) => setEnabledCategoryIds(tournament.categories.map((category) => category.categoryId))).catch((reason: Error) => setError(reason.message));
+    if (tournamentId < 0) return;
+    if (!tournamentId) { setEnabledCategoryIds([]); void load(0); return; }
+    void load(tournamentId);
+    let current = true;
+    getTournament(tournamentId).then((tournament) => { if (current) setEnabledCategoryIds(tournament.categories.map((category) => category.categoryId)); }).catch((reason: Error) => { if (current) setError(reason.message); });
+    return () => { current = false; };
   }, [tournamentId]);
   useEffect(() => {
     const refresh = () => {
-      if (document.visibilityState === "visible") load();
+      if (document.visibilityState === "visible" && tournamentId >= 0) void load();
     };
     const timer = window.setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
@@ -143,7 +156,7 @@ export function AdminRegistrationsPage() {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [search]);
+  }, [search, tournamentId]);
   const closeGrant = () => {
     setOpenGrant(false);
     setCreatingLocality(false);
@@ -413,23 +426,24 @@ export function AdminRegistrationsPage() {
           <p className="eyebrow">ABM</p>
           <h1>Inscripciones</h1>
         </div>
-        <button className="primary-button" onClick={openNewGrant}>
+        <button className="primary-button" onClick={openNewGrant} disabled={tournamentId <= 0}>
           Habilitar equipo
         </button>
       </div>
       <div className="toolbar">
         <select aria-label="Torneo" value={tournamentId} onChange={(event) => setTournamentId(Number(event.target.value))}>
           <option value={0}>Todos los torneos</option>
-          {tournaments.map((tournament) => <option key={tournament.id} value={tournament.id}>{tournament.name}</option>)}
+          {visibleTournaments(tournaments, showCompleted).map((tournament) => <option key={tournament.id} value={tournament.id}>{tournamentOptionLabel(tournament)}</option>)}
         </select>
         <input
           placeholder="Buscar por token, localidad o jugadora"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <button className="secondary-button" onClick={load}>
-          Buscar
+        <button className="secondary-button" disabled={loadingLists || tournamentId < 0} onClick={() => void load()}>
+          {loadingLists ? "Buscando..." : "Buscar"}
         </button>
+        <label className="checkbox-row tournament-completed-toggle"><input type="checkbox" checked={showCompleted} onChange={(event) => { const checked = event.target.checked; setShowCompleted(checked); if (!checked && tournaments.find((item) => item.id === tournamentId)?.status === 'COMPLETED') setTournamentId(preferredTournamentId(tournaments.filter((item) => item.status !== 'COMPLETED'))); }} /> Mostrar finalizados</label>
       </div>
       {error && !openGrant && !editing && !completeRemoval ? (
         <div className="inline-state">{error}</div>
@@ -755,7 +769,7 @@ export function AdminRegistrationsPage() {
                 {error}
               </div>
             ) : null}
-            <label className="span-2">Torneo *<select value={grant.tournamentId ?? ''} onChange={(event) => setGrant({ ...grant, tournamentId: Number(event.target.value) || undefined })} required><option value="">Seleccionar torneo</option>{tournaments.map((tournament) => <option key={tournament.id} value={tournament.id}>{tournament.name}</option>)}</select></label>
+            <label className="span-2">Torneo *<select value={grant.tournamentId ?? ''} onChange={(event) => setGrant({ ...grant, tournamentId: Number(event.target.value) || undefined })} required><option value="">Seleccionar torneo</option>{visibleTournaments(tournaments, showCompleted).map((tournament) => <option key={tournament.id} value={tournament.id}>{tournamentOptionLabel(tournament)}</option>)}</select></label>
             <label className="span-2">
               Localidad / equipo *
               <select

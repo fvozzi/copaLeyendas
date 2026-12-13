@@ -10,7 +10,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, In, Repository } from 'typeorm';
+import { Brackets, EntityManager, In, Not, Repository } from 'typeorm';
 import { CreatePublicRegistrationDto } from './dto/create-public-registration.dto';
 import { CreateAccessGrantDto } from './dto/create-access-grant.dto';
 import { ensurePaymentProofDir } from './payment-proof-storage';
@@ -30,6 +30,7 @@ import { Locality } from '../localities/locality.entity';
 import { PlayersService } from '../players/players.service';
 import { GoogleDrivePhotoStorageService } from './google-drive-photo-storage.service';
 import { Tournament } from '../tournaments/tournament.entity';
+import { TournamentCategory } from '../tournaments/tournament-category.entity';
 import { TournamentStatus } from '../tournaments/tournament.enums';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { WhatsAppDelivery } from '../whatsapp/whatsapp-delivery.entity';
@@ -162,7 +163,11 @@ export class RegistrationsService {
           inner
             .where('LOWER(locality.name) LIKE :term', { term })
             .orWhere('LOWER(locality.provinceName) LIKE :term', { term })
-            .orWhere('LOWER(grant.token) LIKE :term', { term });
+            .orWhere('LOWER(grant.token) LIKE :term', { term })
+            .orWhere('LOWER(COALESCE(grant.contactName, \'\')) LIKE :term', { term })
+            .orWhere('LOWER(COALESCE(registration.playerOneName, \'\')) LIKE :term', { term })
+            .orWhere('LOWER(COALESCE(registration.playerTwoName, \'\')) LIKE :term', { term })
+            .orWhere('LOWER(COALESCE(registration.playerThreeName, \'\')) LIKE :term', { term });
         }),
       );
     }
@@ -427,6 +432,68 @@ export class RegistrationsService {
       this.logger.warn(`El equipo ${impact.teamName} fue eliminado, pero no se pudieron borrar todas las fotos de resultados.`);
     }
     return { success: true, ...impact };
+  }
+
+  async removeDraftTournament(id: number) {
+    const registrationFiles = new Set<string>();
+    const resultPhotos = new Set<string>();
+    const result = await this.registrationsRepository.manager.transaction(async (manager) => {
+      const tournament = await manager.findOne(Tournament, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!tournament) throw new NotFoundException('Torneo no encontrado');
+      if (tournament.status !== TournamentStatus.DRAFT) {
+        throw new BadRequestException('Solo se puede eliminar un torneo en Borrador. Cambia primero su estado para evitar borrar una edicion activa o historica por error.');
+      }
+      const grants = await manager.find(RegistrationAccessGrant, {
+        where: { tournamentId: id }, relations: { registrations: { payments: true } },
+      });
+      const registrations = grants.flatMap((grant) => grant.registrations ?? []);
+      const registrationIds = registrations.map((registration) => registration.id);
+      const candidateDnis = [...new Set(registrations.flatMap(registrationDnis))];
+      const candidatePlayers = candidateDnis.length ? await manager.find(Player, { where: { dni: In(candidateDnis) } }) : [];
+      const otherAssignments = candidatePlayers.length ? await manager.find(TournamentPlayerAssignment, {
+        where: { tournamentId: Not(id), playerId: In(candidatePlayers.map((player) => player.id)) },
+      }) : [];
+      const assignedElsewhere = new Set(otherAssignments.map((assignment) => assignment.playerId));
+      const otherRegistrations = (await manager.find(PairRegistration)).filter((registration) => !registrationIds.includes(registration.id));
+      const playersToDelete = candidatePlayers.filter((player) => player.createdAt >= tournament.createdAt
+        && !assignedElsewhere.has(player.id)
+        && !otherRegistrations.some((registration) => registrationDnis(registration).includes(player.dni.trim())));
+      for (const registration of registrations) {
+        [
+          registration.paymentProofStoredName,
+          ...(registration.payments ?? []).map((payment) => payment.storedName),
+          registration.playerOnePhotoStoredName,
+          registration.playerTwoPhotoStoredName,
+          registration.playerThreePhotoStoredName,
+        ].forEach((storedName) => { if (storedName) registrationFiles.add(storedName); });
+      }
+      const matches = await manager.getRepository(TournamentMatch).createQueryBuilder('match')
+        .leftJoin('match.scheduleSlot', 'scheduleSlot')
+        .leftJoin('match.zone', 'zone')
+        .leftJoin('zone.tournamentCategory', 'tournamentCategory')
+        .where('scheduleSlot.tournamentId = :id OR tournamentCategory.tournamentId = :id', { id })
+        .getMany();
+      for (const match of matches) {
+        [match.resultSourcePhotoStoredName, match.resultPhotoStoredName, match.resultCleanPhotoStoredName]
+          .forEach((storedName) => { if (storedName) resultPhotos.add(storedName); });
+      }
+      const grantIds = grants.map((grant) => grant.id);
+      if (matches.length) await manager.delete(TournamentMatch, { id: In(matches.map((match) => match.id)) });
+      await manager.delete(TournamentCategory, { tournamentId: id });
+      if (registrationIds.length) await manager.delete(PairRegistration, { id: In(registrationIds) });
+      const whatsappMessageIds = grants.flatMap((grant) => grant.whatsappMessageId ? [grant.whatsappMessageId] : []);
+      if (whatsappMessageIds.length) await manager.delete(WhatsAppDelivery, { messageId: In(whatsappMessageIds) });
+      if (grantIds.length) await manager.delete(RegistrationAccessGrant, { id: In(grantIds) });
+      await manager.delete(Tournament, { id });
+      if (playersToDelete.length) await manager.delete(Player, { id: In(playersToDelete.map((player) => player.id)) });
+      return { success: true as const, teams: grantIds.length, registrations: registrationIds.length, players: playersToDelete.length };
+    });
+    registrationFiles.forEach((storedName) => this.cleanupStoredPaymentProof(storedName));
+    const photoResults = await Promise.allSettled([...resultPhotos].map((storedName) => removeMatchResultPhoto(storedName)));
+    if (photoResults.some((item) => item.status === 'rejected')) {
+      this.logger.warn(`El torneo ${id} fue eliminado, pero no se pudieron borrar todas las fotos de resultados.`);
+    }
+    return result;
   }
 
   async getPublicAccessGrant(token: string) {
@@ -767,7 +834,8 @@ export class RegistrationsService {
             .where('LOWER(registration.playerOneName) LIKE :term', { term })
             .orWhere('LOWER(registration.playerTwoName) LIKE :term', { term })
             .orWhere('LOWER(locality.name) LIKE :term', { term })
-            .orWhere('LOWER(COALESCE(registration.playerThreeName, \'\')) LIKE :term', { term });
+            .orWhere('LOWER(COALESCE(registration.playerThreeName, \'\')) LIKE :term', { term })
+            .orWhere('LOWER(accessGrant.token) LIKE :term', { term });
         }),
       );
     }

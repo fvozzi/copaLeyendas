@@ -14,6 +14,8 @@ import { ZoneEntry } from '../tournaments/zone-entry.entity';
 import { TournamentMatch } from '../tournaments/tournament-match.entity';
 import { WhatsAppDelivery } from '../whatsapp/whatsapp-delivery.entity';
 import { removeMatchResultPhoto } from '../tournaments/match-result-photo-storage';
+import { Tournament } from '../tournaments/tournament.entity';
+import { TournamentCategory } from '../tournaments/tournament-category.entity';
 
 vi.mock('./pair-registration.entity', () => ({ PairRegistration: class PairRegistration {} }));
 vi.mock('./registration-payment.entity', () => ({ RegistrationPayment: class RegistrationPayment {} }));
@@ -26,6 +28,7 @@ vi.mock('../tournaments/tournament-match.entity', () => ({ TournamentMatch: clas
 vi.mock('../whatsapp/whatsapp-delivery.entity', () => ({ WhatsAppDelivery: class WhatsAppDelivery {} }));
 vi.mock('../tournaments/match-result-photo-storage', () => ({ removeMatchResultPhoto: vi.fn() }));
 vi.mock('../tournaments/tournament.entity', () => ({ Tournament: class Tournament {} }));
+vi.mock('../tournaments/tournament-category.entity', () => ({ TournamentCategory: class TournamentCategory {} }));
 vi.mock('../categories/category.entity', () => ({ Category: class Category {} }));
 vi.mock('../players/players.service', () => ({ PlayersService: class PlayersService {} }));
 vi.mock('./google-drive-photo-storage.service', () => ({ GoogleDrivePhotoStorageService: class GoogleDrivePhotoStorageService {} }));
@@ -47,6 +50,7 @@ function setup() {
     update: vi.fn().mockResolvedValue({ affected: 1 }),
     save: vi.fn(async (_entity, registration) => ({ ...registration, id: 10 })),
     delete: vi.fn().mockResolvedValue({ affected: 1 }),
+    getRepository: vi.fn(() => ({ createQueryBuilder: vi.fn(() => ({ leftJoin: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(), getMany: vi.fn().mockResolvedValue([]) })) })),
     createQueryBuilder: vi.fn(() => ({ where: vi.fn().mockReturnThis(), andWhere: vi.fn().mockReturnThis(), getMany: vi.fn().mockResolvedValue([]) })),
   };
   const registrations = {
@@ -78,6 +82,19 @@ const registrationDto = {
 
 describe('registration tracking', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  it('deletes a test tournament only after it returns to draft', async () => {
+    const { service, manager } = setup();
+    manager.findOne.mockImplementation(async (entity): Promise<any> => entity === Tournament ? { id: 12, name: 'Prueba', status: 'DRAFT' } : null);
+    manager.find.mockResolvedValue([]);
+
+    await expect(service.removeDraftTournament(12)).resolves.toEqual({ success: true, teams: 0, registrations: 0, players: 0 });
+    expect(manager.delete).toHaveBeenCalledWith(TournamentCategory, { tournamentId: 12 });
+    expect(manager.delete).toHaveBeenCalledWith(Tournament, { id: 12 });
+
+    manager.findOne.mockResolvedValue({ id: 13, name: 'Real', status: 'ACTIVE' });
+    await expect(service.removeDraftTournament(13)).rejects.toThrow('Solo se puede eliminar un torneo en Borrador');
+  });
 
   it('recognizes an existing player by DNI only while the registration token is active', async () => {
     const { service, grant, registrations } = setup();

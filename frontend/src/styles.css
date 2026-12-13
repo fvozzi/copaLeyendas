@@ -3927,6 +3927,10 @@ textarea {
 
 .tournament-rosters-page { gap: 1.25rem; }
 .roster-main-toolbar label { display: grid; flex: 1 1 230px; gap: 0.35rem; color: var(--ink-soft); font-size: 0.78rem; font-weight: 800; }
+.toolbar .tournament-completed-toggle,
+.distribution-toolbar .tournament-completed-toggle,
+.program-header .tournament-completed-toggle { display: inline-flex; flex: 0 1 auto; min-height: 44px; align-items: center; align-self: end; gap: 0.5rem; padding: 0.65rem 0.8rem; color: var(--ink-soft); font-size: 0.78rem; font-weight: 800; white-space: nowrap; }
+.tournament-completed-toggle input { width: auto; min-height: 0; }
 .roster-category-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; }
 .roster-summary-card { display: grid; gap: 0.45rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.78); color: var(--ink); text-align: left; }
 .roster-summary-card:hover, .roster-summary-card.is-selected { border-color: var(--forest); box-shadow: 0 7px 20px rgba(18, 63, 57, 0.1); transform: none; }
@@ -3943,17 +3947,23 @@ textarea {
 .roster-team-list > header { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
 .roster-team-list h2, .roster-team-list p { margin: 0; }
 .roster-team-list header p { color: var(--ink-soft); font-size: 0.85rem; }
-.roster-team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
-.roster-team-card { display: grid; align-content: start; gap: 1rem; min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.8); }
+.roster-team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.65rem; }
+.roster-team-card { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.8); }
+.roster-team-card > summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 54px; padding: 0.75rem 0.9rem; cursor: pointer; list-style: none; }
+.roster-team-card > summary::-webkit-details-marker { display: none; }
+.roster-team-card > summary strong { font: 700 1.25rem/1 'Newsreader', serif; overflow-wrap: anywhere; }
+.roster-team-card > summary span { display: grid; place-items: center; flex: 0 0 auto; width: 1.55rem; height: 1.55rem; border-radius: 50%; background: rgba(23, 63, 57, 0.08); color: var(--forest); font-weight: 800; transition: transform 150ms ease; }
+.roster-team-card[open] > summary { border-bottom: 1px solid var(--line); background: rgba(23, 63, 57, 0.04); }
+.roster-team-card[open] > summary span { transform: rotate(45deg); }
+.roster-team-card-body { display: grid; align-content: start; gap: 1rem; padding: 0.9rem; }
 .roster-team-card-header { display: flex; align-items: start; justify-content: space-between; gap: 0.75rem; }
-.roster-team-card h3 { margin: 0.15rem 0 0; font: 700 1.55rem/1 'Newsreader', serif; overflow-wrap: anywhere; }
 .roster-team-card-header > div > span { color: var(--ink-soft); font-size: 0.8rem; }
 .roster-team-card .status-chip { flex: 0 0 auto; min-height: 28px; font-size: 0.72rem; }
 .roster-team-card ol { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
 .roster-team-card li { display: grid; padding: 0.55rem 0.65rem; border-radius: 8px; background: rgba(23, 63, 57, 0.05); }
 .roster-team-card li strong { font-size: 0.9rem; }
 .roster-team-card li small { color: var(--ink-soft); }
-.roster-team-card > .secondary-button { align-self: end; width: 100%; margin-top: auto; }
+.roster-team-card-body > .secondary-button { align-self: end; width: 100%; margin-top: auto; }
 .roster-empty-team { padding: 0.7rem; border-left: 3px solid var(--clay); color: var(--ink-soft); background: rgba(207, 100, 72, 0.07); }
 .admin-dialog.roster-editor-dialog { width: min(780px, 94vw); }
 .roster-player-field { display: grid; gap: 0.6rem; }

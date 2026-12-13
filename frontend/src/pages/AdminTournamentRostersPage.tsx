@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminDialog } from '../components/AdminDialog';
 import { getLocalities, getPlayers, getTournamentRosters, getTournaments, saveTournamentRoster } from '../lib/api';
+import { preferredTournamentId, tournamentOptionLabel, visibleTournaments } from '../lib/tournament-selection';
 import type { Locality, Player, Tournament, TournamentRosterOverview, TournamentRosterPayload, TournamentRosterTeam } from '../types';
 
 type EditorState = {
@@ -34,6 +35,7 @@ function statusClass(team: TournamentRosterTeam) {
 export function AdminTournamentRostersPage() {
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [tournamentId, setTournamentId] = useState<number | null>(null);
+  const [showCompleted, setShowCompleted] = useState(false);
   const [overview, setOverview] = useState<TournamentRosterOverview | null>(null);
   const [localities, setLocalities] = useState<Locality[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -51,7 +53,7 @@ export function AdminTournamentRostersPage() {
       setTournaments(editionItems);
       setLocalities(localityItems.filter((item) => item.active));
       setPlayers(playerItems);
-      setTournamentId(editionItems.find((item) => item.status === 'ACTIVE')?.id ?? editionItems[0]?.id ?? null);
+      setTournamentId(preferredTournamentId(editionItems) || null);
     }).catch((reason: Error) => setError(reason.message));
   }, []);
 
@@ -131,9 +133,10 @@ export function AdminTournamentRostersPage() {
     </div>
     <p className="field-hint">Acá se define quién representa a cada equipo/localidad y en qué categoría participa en esta edición. El padrón de Jugadores/as queda independiente.</p>
     <div className="toolbar roster-main-toolbar">
-      <label>Edición<select value={tournamentId ?? ''} onChange={(event) => { setTournamentId(event.target.value ? Number(event.target.value) : null); setCategoryFilter(''); }}><option value="">Seleccionar edición</option>{tournaments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label>Edición<select value={tournamentId ?? ''} onChange={(event) => { setTournamentId(event.target.value ? Number(event.target.value) : null); setCategoryFilter(''); }}><option value="">Seleccionar edición</option>{visibleTournaments(tournaments, showCompleted).map((item) => <option key={item.id} value={item.id}>{tournamentOptionLabel(item)}</option>)}</select></label>
       <label>Categoría<select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value ? Number(event.target.value) : '')}><option value="">Todas las categorías</option>{overview?.summaries.map((item) => <option key={item.categoryId} value={item.categoryId}>{item.categoryName}</option>)}</select></label>
       <label>Buscar<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Equipo, localidad o jugador/a" /></label>
+      <label className="checkbox-row tournament-completed-toggle"><input type="checkbox" checked={showCompleted} onChange={(event) => { const checked = event.target.checked; setShowCompleted(checked); if (!checked && tournaments.find((item) => item.id === tournamentId)?.status === 'COMPLETED') setTournamentId(preferredTournamentId(tournaments.filter((item) => item.status !== 'COMPLETED')) || null); }} /> Mostrar finalizados</label>
     </div>
     {error ? <div className="inline-state" role="alert">{error}</div> : null}
     {overview ? <section className="roster-category-summary" aria-label="Avance de categorías">
@@ -152,12 +155,15 @@ export function AdminTournamentRostersPage() {
     </section> : null}
     <section className="roster-team-list">
       <header><div><h2>Equipos</h2><p>{filteredTeams.length} visibles de {overview?.teams.length ?? 0}</p></div><Link className="secondary-button" to="/app/jugadoras">Abrir padrón de jugadores/as</Link></header>
-      {!filteredTeams.length ? <div className="inline-state">Todavía no hay equipos para estos filtros.</div> : <div className="roster-team-grid">{filteredTeams.map((team) => <article className="roster-team-card" key={`${team.categoryId}:${team.localityId}`}>
-        <div className="roster-team-card-header"><div><p className="eyebrow">{team.categoryName}</p><h3>{team.localityName}</h3><span>{team.provinceName}</span></div><span className={`status-chip ${statusClass(team)}`}>{teamStatus(team)}</span></div>
-        <ol>{team.players.map((player) => <li key={player.id}><strong>{player.fullName}</strong><small>DNI {player.dni}</small></li>)}</ol>
-        {!team.players.length ? <p className="roster-empty-team">Pendiente de completar jugadores/as.</p> : null}
-        <button type="button" className="secondary-button" onClick={() => openEdit(team)}>Configurar</button>
-      </article>)}</div>}
+      {!filteredTeams.length ? <div className="inline-state">Todavía no hay equipos para estos filtros.</div> : <div className="roster-team-grid">{filteredTeams.map((team) => <details className="roster-team-card" key={`${team.categoryId}:${team.localityId}`}>
+        <summary><strong>{team.localityName}</strong><span aria-hidden="true">+</span></summary>
+        <div className="roster-team-card-body">
+          <div className="roster-team-card-header"><div><p className="eyebrow">{team.categoryName}</p><span>{team.provinceName}</span></div><span className={`status-chip ${statusClass(team)}`}>{teamStatus(team)}</span></div>
+          <ol>{team.players.map((player) => <li key={player.id}><strong>{player.fullName}</strong><small>DNI {player.dni}</small></li>)}</ol>
+          {!team.players.length ? <p className="roster-empty-team">Pendiente de completar jugadores/as.</p> : null}
+          <button type="button" className="secondary-button" onClick={() => openEdit(team)}>Configurar</button>
+        </div>
+      </details>)}</div>}
     </section>
     {dialogOpen ? <AdminDialog title={editor.previousLocalityId ? 'Editar equipo' : 'Configurar equipo'} onClose={() => !saving && setDialogOpen(false)} className="roster-editor-dialog"><form className="editor-form roster-editor" onSubmit={save}>
       {modalError ? <div className="inline-state span-2" role="alert">{modalError}</div> : null}

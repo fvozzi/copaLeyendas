@@ -480,6 +480,7 @@ export function updateVenue(id: number, payload: VenuePayload) { return request<
 export function updateVenueLeaders(id: number, userIds: number[]) { return request<Venue>(`/courts/venues/${id}/leaders`, { method: 'PUT', body: JSON.stringify({ userIds }) }, true); }
 export function deleteVenue(id: number) { return request<{ success: boolean }>(`/courts/venues/${id}`, { method: 'DELETE' }, true); }
 export function getTournaments() { return request<Tournament[]>('/tournaments', {}, true); }
+export function deleteTournament(id: number) { return request<{ success: true; teams: number; registrations: number; players: number }>(`/tournaments/${id}`, { method: 'DELETE' }, true); }
 export function createTournament(payload: TournamentPayload) { return request<Tournament>('/tournaments', { method: 'POST', body: JSON.stringify(payload) }, true); }
 export function updateTournament(id: number, payload: TournamentPayload) { return request<Tournament>(`/tournaments/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, true); }
 export function getTournament(id: number) { return request<TournamentDetail>(`/tournaments/${id}`, {}, true); }

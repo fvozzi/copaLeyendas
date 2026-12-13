@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ProgramZoneEditor } from '../components/ProgramZoneEditor';
 import { applyTournamentDistribution, getTournament, getTournamentDistribution, getTournamentScheduleGrid, getTournaments, getVenues, setTournamentAttendance, setTournamentDistributionLayout, setTournamentDistributionVenue } from '../lib/api';
+import { preferredTournamentId, tournamentOptionLabel, visibleTournaments } from '../lib/tournament-selection';
 import type { Tournament, TournamentDistribution, TournamentDistributionCategory, TournamentScheduleSlot, TournamentZone, Venue, ZoneMethodology } from '../types';
 
 interface DistributionConfigurationDraft {
@@ -16,6 +17,7 @@ export function AdminDistributionPage() {
   const navigate = useNavigate();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [tournamentId, setTournamentId] = useState(0);
+  const [showCompleted, setShowCompleted] = useState(false);
   const [distribution, setDistribution] = useState<TournamentDistribution | null>(null);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
@@ -29,7 +31,7 @@ export function AdminDistributionPage() {
   useEffect(() => {
     getTournaments().then((items) => {
       setTournaments(items);
-      setTournamentId(items.find((item) => item.status === 'ACTIVE')?.id ?? items[0]?.id ?? 0);
+      setTournamentId(preferredTournamentId(items));
     }).catch((reason: Error) => setError(reason.message)).finally(() => setLoading(false));
   }, []);
 
@@ -132,7 +134,8 @@ export function AdminDistributionPage() {
       </details>
     </section>
     <div className="distribution-toolbar">
-      <label>Torneo<select value={tournamentId} onChange={(event) => setTournamentId(Number(event.target.value))}><option value="0">Seleccionar</option>{tournaments.map((tournament) => <option key={tournament.id} value={tournament.id}>{tournament.name}</option>)}</select></label>
+      <label>Torneo<select value={tournamentId} onChange={(event) => setTournamentId(Number(event.target.value))}><option value="0">Seleccionar</option>{visibleTournaments(tournaments, showCompleted).map((tournament) => <option key={tournament.id} value={tournament.id}>{tournamentOptionLabel(tournament)}</option>)}</select></label>
+      <label className="checkbox-row tournament-completed-toggle"><input type="checkbox" checked={showCompleted} onChange={(event) => { const checked = event.target.checked; setShowCompleted(checked); if (!checked && tournaments.find((item) => item.id === tournamentId)?.status === 'COMPLETED') setTournamentId(preferredTournamentId(tournaments.filter((item) => item.status !== 'COMPLETED'))); }} /> Mostrar finalizados</label>
       <button type="button" className="secondary-button" disabled={!tournamentId || loading} onClick={() => void calculate()}>{loading ? 'Calculando...' : 'Recalcular vista previa'}</button>
       {distribution?.mode === 'PREVIEW' && <button type="button" className="primary-button" disabled={!distribution.canApply || applying} onClick={() => void apply(false)}>{applying ? 'Generando...' : distribution.replacesPendingFixture ? distribution.plans.some((plan) => plan.newRegistrationCount > 0) ? 'Sumar nuevas confirmadas' : 'Aplicar conservando programación' : 'Aplicar y generar partidos'}</button>}
       {distribution?.mode === 'PREVIEW' && distribution.replacesPendingFixture && <button type="button" className="danger-link" disabled={!distribution.canApply || applying} onClick={() => void apply(true)}>Rehacer programación desde cero</button>}

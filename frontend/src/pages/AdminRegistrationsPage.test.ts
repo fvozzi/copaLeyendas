@@ -95,10 +95,25 @@ async function render(grantRows = grants) {
 
 it('keeps both registration lists as sortable tables on mobile', async () => {
   await render();
+  expect(getAccessGrants).toHaveBeenCalledWith(expect.objectContaining({ tournamentId: 1 }));
+  expect(getAccessGrants).not.toHaveBeenCalledWith(expect.objectContaining({ tournamentId: undefined }));
   expect(container.querySelector('.registrations-grants-card .preserve-table-mobile')).toBeTruthy();
   expect(container.querySelector('.registrations-received-card .preserve-table-mobile')).toBeTruthy();
   expect(container.querySelectorAll('.registrations-grants-card .admin-grid-sort')).toHaveLength(9);
   expect(container.querySelectorAll('.registrations-received-card .admin-grid-sort')).toHaveLength(5);
+});
+
+it('keeps the selected edition when applying the text search', async () => {
+  await render();
+  const search = container.querySelector<HTMLInputElement>('input[placeholder*="token"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'Ana Uno');
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const button = [...container.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent === 'Buscar')!;
+  await act(async () => button.click());
+  expect(getAccessGrants).toHaveBeenLastCalledWith({ tournamentId: 1, search: 'Ana Uno' });
+  expect(getRegistrations).toHaveBeenLastCalledWith({ tournamentId: 1, search: 'Ana Uno' });
 });
 
 it('filters active access grants that have not been used', async () => {

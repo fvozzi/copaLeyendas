@@ -15,6 +15,7 @@ import { TournamentVenueRosterService } from './tournament-venue-roster.service'
 import { ZoneMethodology } from './tournament-methodology';
 import { PlayerPortalLookupDto, PlayerPushSubscriptionDto } from './player-portal.dto';
 import { PlayerPortalService } from './player-portal.service';
+import { RegistrationsService } from '../registrations/registrations.service';
 
 class ScheduleMatchDto { @IsDateString() scheduledAt: string; }
 class ResultDto { @IsInt() homeScore: number; @IsInt() awayScore: number; }
@@ -28,7 +29,7 @@ class ZoneEntryLockDto { @IsBoolean() locked: boolean; }
 @Controller('tournaments')
 @UseGuards(JwtAuthGuard)
 export class TournamentsController {
-  constructor(private s: TournamentsService, private q: TournamentQueryService, private venuePdf: TournamentVenuePdfService, private venueRoster: TournamentVenueRosterService, private playerPortal: PlayerPortalService) {}
+  constructor(private s: TournamentsService, private q: TournamentQueryService, private venuePdf: TournamentVenuePdfService, private venueRoster: TournamentVenueRosterService, private playerPortal: PlayerPortalService, private registrationsService: RegistrationsService) {}
   @Get() list() { return this.s.list(); }
   @Get('operations') operations(@CurrentUser() user: AuthenticatedUser) { return this.s.operations(user); }
   @Get('operations/players') operationPlayers(@CurrentUser() user: AuthenticatedUser) { return this.venueRoster.currentForUser(user); }
@@ -80,6 +81,7 @@ export class TournamentsController {
   @Post(':id/program-scenario/apply') applyScenario(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: ProgramScenarioDto) { this.assertDirector(user); return this.s.scenario(id, dto, true); }
   @Post() create(@CurrentUser() user: AuthenticatedUser, @Body() dto: { name: string; startsAt?: string; endsAt?: string; playingDays?: string[]; city?: string }) { this.assertDirector(user); return this.s.create(dto); }
   @Patch(':id') update(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: { name?: string; startsAt?: string; endsAt?: string; playingDays?: string[]; city?: string; status?: TournamentStatus }) { this.assertDirector(user); return this.s.update(id, dto); }
+  @Delete(':id') remove(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) { this.assertDirector(user); return this.registrationsService.removeDraftTournament(id); }
   @Post(':id/categories') category(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: { categoryId: number; pointsPerSet?: number; setsToWin?: number; zoneSize?: number; zoneCount?: number | null }) { this.assertDirector(user); return this.s.addCategory(id, dto); }
   @Patch('categories/:id') updateCategory(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number, @Body() dto: { pointsPerSet?: number; setsToWin?: number; zoneSize?: number; zoneCount?: number | null; registrationsOpen?: boolean }) { this.assertDirector(user); return this.s.updateCategory(id, dto); }
   @Post('zones') createZone(@CurrentUser() user: AuthenticatedUser, @Body() dto: { tournamentCategoryId: number; venueId: number; name: string; capacity: number }) { this.assertDirector(user); return this.s.createZone(dto); }

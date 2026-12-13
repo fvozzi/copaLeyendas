@@ -41,4 +41,7 @@ it('shows category capacity and the edition-specific team roster', async () => {
   expect(container.textContent).toContain('Azul');
   expect(container.textContent).toContain('Ana Pérez');
   expect(container.textContent).toContain('Confirmada');
+  const team = container.querySelector<HTMLDetailsElement>('.roster-team-card')!;
+  expect(team.open).toBe(false);
+  expect(team.querySelector('summary')?.textContent).toBe('Azul+');
 });

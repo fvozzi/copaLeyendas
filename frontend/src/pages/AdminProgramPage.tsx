@@ -6,6 +6,7 @@ import { ProgramMap } from '../components/ProgramMap';
 import { ProgramScenarioDialog } from '../components/ProgramScenarioDialog';
 import { downloadTournamentVenueWorksheet, getCourts, getVenues, getTournamentScheduleGrid, getTournaments, updateTournamentScheduleSlot, redistributeTournamentCourts, saveMatchResult } from '../lib/api';
 import { pairPlayerNames } from '../lib/pair-display';
+import { preferredTournamentId, tournamentOptionLabel, visibleTournaments } from '../lib/tournament-selection';
 import type { Court, Venue, Tournament, TournamentScheduleSlot } from '../types';
 
 type ProgramTab = 'matches' | 'venues' | 'categories' | 'map';
@@ -41,6 +42,7 @@ export function AdminProgramPage() {
   const [courts, setCourts] = useState<Court[]>([]);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [tournamentId, setTournamentId] = useState(0);
+  const [showCompleted, setShowCompleted] = useState(false);
   const [slots, setSlots] = useState<TournamentScheduleSlot[]>([]);
   const [tab, setTab] = useState<ProgramTab>('matches');
   const [venueTab, setVenueTab] = useState('');
@@ -91,7 +93,7 @@ export function AdminProgramPage() {
   };
   useEffect(() => {
     Promise.all([getTournaments(), getCourts(), getVenues()]).then(([items, courtItems, venueItems]) => {
-      setTournaments(items); setTournamentId(items[0]?.id ?? 0); setCourts(courtItems); setVenues(venueItems);
+      setTournaments(items); setTournamentId(preferredTournamentId(items)); setCourts(courtItems); setVenues(venueItems);
     }).catch((reason: Error) => setError(reason.message));
   }, []);
   useEffect(() => {
@@ -158,7 +160,8 @@ export function AdminProgramPage() {
   const selectedCategory = byCategory[categoryTab] ? categoryTab : categoryOptions[0]?.id;
   return <div className="admin-panel program-page">
     <div className="program-header"><h1>Programación de partidos</h1>
-      <label>Torneo<select aria-label="Seleccionar torneo" disabled={saving} value={tournamentId} onChange={(event) => { setTournamentId(Number(event.target.value)); setVenueTab(''); setCourtTab('all'); setCategoryTab(''); }}><option value="0">Seleccionar torneo</option>{tournaments.map((tournament) => <option key={tournament.id} value={tournament.id}>{tournament.name}</option>)}</select></label>
+      <label>Torneo<select aria-label="Seleccionar torneo" disabled={saving} value={tournamentId} onChange={(event) => { setTournamentId(Number(event.target.value)); setVenueTab(''); setCourtTab('all'); setCategoryTab(''); }}><option value="0">Seleccionar torneo</option>{visibleTournaments(tournaments, showCompleted).map((tournament) => <option key={tournament.id} value={tournament.id}>{tournamentOptionLabel(tournament)}</option>)}</select></label>
+      <label className="checkbox-row tournament-completed-toggle"><input type="checkbox" checked={showCompleted} onChange={(event) => { const checked = event.target.checked; setShowCompleted(checked); if (!checked && tournaments.find((item) => item.id === tournamentId)?.status === 'COMPLETED') setTournamentId(preferredTournamentId(tournaments.filter((item) => item.status !== 'COMPLETED'))); }} /> Mostrar finalizados</label>
       <button type="button" className="primary-button" disabled={saving || !tournamentId} onClick={() => setScenarioOpen(true)}>Configurar calendario y sedes</button>
       <details className="program-options"><summary>Más acciones</summary><div>
         <Link className="secondary-button" to="/app/canchas/internas">Administrar canchas</Link>
