@@ -3925,6 +3925,48 @@ textarea {
   gap: 1.5rem;
 }
 
+.tournament-rosters-page { gap: 1.25rem; }
+.roster-main-toolbar label { display: grid; flex: 1 1 230px; gap: 0.35rem; color: var(--ink-soft); font-size: 0.78rem; font-weight: 800; }
+.roster-category-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; }
+.roster-summary-card { display: grid; gap: 0.45rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.78); color: var(--ink); text-align: left; }
+.roster-summary-card:hover, .roster-summary-card.is-selected { border-color: var(--forest); box-shadow: 0 7px 20px rgba(18, 63, 57, 0.1); transform: none; }
+.roster-summary-card.is-selected { background: rgba(23, 63, 57, 0.06); }
+.roster-summary-card.is-over { border-color: rgba(207, 100, 72, 0.7); }
+.roster-summary-card > span:first-child { color: var(--ink-soft); font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.roster-summary-card > strong { color: var(--forest); font: 700 2rem/1 'Newsreader', serif; }
+.roster-summary-card > strong small { font: 700 0.82rem/1.2 system-ui, sans-serif; }
+.roster-summary-card > em { color: var(--ink-soft); font-size: 0.75rem; font-style: normal; line-height: 1.35; }
+.roster-summary-card > b { color: #9e3a22; font-size: 0.75rem; }
+.roster-progress { display: block; height: 7px; overflow: hidden; border-radius: 999px; background: rgba(23, 63, 57, 0.1); }
+.roster-progress i { display: block; height: 100%; border-radius: inherit; background: var(--clay); }
+.roster-team-list { display: grid; gap: 1rem; }
+.roster-team-list > header { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
+.roster-team-list h2, .roster-team-list p { margin: 0; }
+.roster-team-list header p { color: var(--ink-soft); font-size: 0.85rem; }
+.roster-team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.roster-team-card { display: grid; align-content: start; gap: 1rem; min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.8); }
+.roster-team-card-header { display: flex; align-items: start; justify-content: space-between; gap: 0.75rem; }
+.roster-team-card h3 { margin: 0.15rem 0 0; font: 700 1.55rem/1 'Newsreader', serif; overflow-wrap: anywhere; }
+.roster-team-card-header > div > span { color: var(--ink-soft); font-size: 0.8rem; }
+.roster-team-card .status-chip { flex: 0 0 auto; min-height: 28px; font-size: 0.72rem; }
+.roster-team-card ol { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.roster-team-card li { display: grid; padding: 0.55rem 0.65rem; border-radius: 8px; background: rgba(23, 63, 57, 0.05); }
+.roster-team-card li strong { font-size: 0.9rem; }
+.roster-team-card li small { color: var(--ink-soft); }
+.roster-team-card > .secondary-button { align-self: end; width: 100%; margin-top: auto; }
+.roster-empty-team { padding: 0.7rem; border-left: 3px solid var(--clay); color: var(--ink-soft); background: rgba(207, 100, 72, 0.07); }
+.admin-dialog.roster-editor-dialog { width: min(780px, 94vw); }
+.roster-player-field { display: grid; gap: 0.6rem; }
+.roster-player-field > div:first-child { display: flex; justify-content: space-between; gap: 1rem; }
+.roster-player-field > div:first-child span { color: var(--ink-soft); font-size: 0.8rem; }
+.roster-player-picker { display: grid; max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
+.roster-player-picker label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.7rem; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+.roster-player-picker label:last-child { border-bottom: 0; }
+.roster-player-picker label.is-selected { background: rgba(23, 63, 57, 0.07); }
+.roster-player-picker label > span { display: grid; min-width: 0; }
+.roster-player-picker label strong, .roster-player-picker label small { overflow-wrap: anywhere; }
+.roster-player-picker label small { color: var(--ink-soft); }
+
 .admin-panel > *,
 .panel-header > *,
 .toolbar > * {
@@ -5056,6 +5098,13 @@ textarea {
   .admin-panel {
     gap: 1rem;
   }
+
+  .roster-category-summary,
+  .roster-team-grid { grid-template-columns: minmax(0, 1fr); }
+  .roster-team-list > header { display: grid; align-items: stretch; }
+  .roster-team-list > header .secondary-button { width: 100%; }
+  .roster-team-card-header { display: grid; }
+  .roster-team-card .status-chip { justify-self: start; }
 
   .panel-header {
     display: grid;

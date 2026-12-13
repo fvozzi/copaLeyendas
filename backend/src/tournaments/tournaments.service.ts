@@ -312,9 +312,9 @@ export class TournamentsService {
 
   private async zoneRoster(manager: EntityManager, tournamentId: number, categoryId: number, localityId: number) {
     const locality = await manager.getRepository(Locality).findOneBy({ id: localityId });
-    if (!locality || !locality.active || locality.categoryId !== categoryId) throw new BadRequestException('Selecciona un equipo activo de esta categoria');
+    if (!locality || !locality.active) throw new BadRequestException('Selecciona un equipo o localidad activo');
     const assignments = await manager.getRepository(TournamentPlayerAssignment).find({
-      where: { tournamentId, localityId }, relations: { player: true }, order: { id: 'ASC' },
+      where: { tournamentId, categoryId, localityId }, relations: { player: true }, order: { id: 'ASC' },
     });
     const players = assignments.map((assignment) => assignment.player);
     if (players.length < 2 || players.length > 3) throw new BadRequestException('El equipo debe tener dos o tres jugadores/as para incorporarlo a una zona');

@@ -1,5 +1,4 @@
-import { Type } from 'class-transformer';
-import { IsDateString, IsEnum, IsInt, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsDateString, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { ShirtSize } from '../../registrations/registration.enums';
 import { ShirtModel } from '../shirt-model';
 import { PlayerSex } from '../player-sex';
@@ -51,13 +50,4 @@ export class CreatePlayerDto {
   @IsEnum(ShirtModel)
   shirtModel?: ShirtModel | null;
 
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  localityId?: number | null;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  tournamentId?: number;
 }

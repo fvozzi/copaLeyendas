@@ -4,6 +4,7 @@ import { PlayersService } from './players.service';
 import { existsSync, createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { ShirtSize } from '../registrations/registration.enums';
+import { PlayerSex } from './player-sex';
 vi.mock('./player.entity', () => ({ Player: class Player {} }));
 vi.mock('../localities/locality.entity', () => ({ Locality: class Locality {} }));
 vi.mock('../registrations/pair-registration.entity', () => ({ PairRegistration: class PairRegistration {} }));
@@ -171,15 +172,15 @@ describe('registration player synchronization', () => {
     expect(synchronize).not.toHaveBeenCalled();
   });
 
-  it('persists an explicit unassignment and an explicit deletion', async () => {
-    const assignment = { id: 2, tournamentId: 10, playerId: 4, localityId: 7 };
+  it('keeps tournament participation outside player identity edits and supports deletion', async () => {
+    const assignment = { id: 2, tournamentId: 10, playerId: 4, localityId: 7, categoryId: 3 };
     const player = { id: 4, dni: '12345678', fullName: 'Jugadora', assignments: [assignment] };
     const players = { findOne: vi.fn(async () => player), find: vi.fn().mockResolvedValue([]), save: vi.fn(async (value) => value), remove: vi.fn(async () => player) };
     const registrations = { count: vi.fn().mockResolvedValue(0), find: vi.fn().mockResolvedValue([]), createQueryBuilder: vi.fn(() => ({ innerJoin: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(), andWhere: vi.fn().mockReturnThis(), getCount: vi.fn().mockResolvedValue(0) })) };
     const assignments = { findOne: vi.fn().mockResolvedValue(assignment), remove: vi.fn(), find: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(0) };
     const service = new PlayersService(players as never, {} as never, registrations as never, {} as never, {} as never, {} as never, {} as never, assignments as never, {} as never, {} as never);
-    await service.update(4, { tournamentId: 10, localityId: null });
-    expect(assignments.remove).toHaveBeenCalledWith(assignment);
+    await service.update(4, { fullName: 'Nombre actualizado' });
+    expect(assignments.remove).not.toHaveBeenCalled();
     await expect(service.remove(4)).resolves.toEqual({ success: true });
     expect(players.remove).toHaveBeenCalledWith(expect.objectContaining({ id: 4 }));
   });
@@ -192,13 +193,13 @@ describe('registration player synchronization', () => {
     const accessGrants = { findOneBy: vi.fn().mockResolvedValue({ id: 5, tournamentId: 10 }) };
     const service = new PlayersService(players as never, localities as never, registrations as never, {} as never, {} as never, {} as never, {} as never, assignments as never, accessGrants as never, {} as never);
     await service.syncRegistrationPlayers({
-      accessGrantId: 5, localityId: 9,
+      accessGrantId: 5, localityId: 9, categoryId: 3,
       playerOneName: 'Ana', playerOneDni: '123', playerOneCountry: 'Argentina', playerOneCuil: '20123000008', playerOnePhone: '1112345678',
       playerTwoName: 'Bea', playerTwoDni: '456',
       playerThreeName: null, playerThreeDni: null,
     } as never);
     expect(players.findOne).toHaveBeenCalledTimes(2);
-    expect(assignments.upsert).toHaveBeenCalledWith({ tournamentId: 10, playerId: 1, localityId: 9 }, ['tournamentId', 'playerId']);
+    expect(assignments.upsert).toHaveBeenCalledWith({ tournamentId: 10, playerId: 1, localityId: 9, categoryId: 3 }, ['tournamentId', 'playerId']);
     expect(players.save).toHaveBeenCalledWith(expect.objectContaining({ fullName: 'Ana', dni: '123', cuil: '20123000008', phone: '1112345678' }));
     expect(registrations.save).not.toHaveBeenCalled();
     expect(localities.findOne).not.toHaveBeenCalled();
@@ -217,7 +218,7 @@ describe('registration player synchronization', () => {
     expect(registrations.save).toHaveBeenCalledWith(expect.objectContaining({ id: 12, playerOneName: 'Nombre canónico' }));
   });
 
-  it('uses the current team roster to replace a stale registration player', async () => {
+  it('does not change tournament rosters when creating a player identity', async () => {
     const monica = { id: 8, fullName: 'Monica Torres', dni: '23175871', birthDate: '1973-07-26', phone: null, instagram: null, shirtSize: 'S', localityId: 4 };
     const pia = { id: 9, fullName: 'Pia Volpi', dni: '53954143', birthDate: '2003-02-24', phone: '091046119', instagram: 'pia_volpi', shirtSize: 'M', localityId: 4 };
     const registration = {
@@ -235,17 +236,14 @@ describe('registration player synchronization', () => {
     const categories = { existsBy: vi.fn().mockResolvedValue(true) };
     const service = new PlayersService(players as never, localities as never, registrations as never, tournaments as never, {} as never, {} as never, {} as never, assignments as never, {} as never, categories as never);
 
-    await service.create({ fullName: monica.fullName, dni: monica.dni, birthDate: monica.birthDate, shirtSize: ShirtSize.S, tournamentId: 10, localityId: 4 });
+    await service.create({ fullName: monica.fullName, dni: monica.dni, sex: PlayerSex.FEMALE, country: 'Argentina', birthDate: monica.birthDate, shirtSize: ShirtSize.S });
 
-    expect(registrations.save).toHaveBeenCalledWith(expect.objectContaining({
-      playerOneName: 'Monica Torres', playerOneDni: '23175871',
-      playerTwoName: 'Pia Volpi', playerTwoDni: '53954143',
-      playerOneHasCommercialAgreement: false, playerOneCommercialAgreementDetails: null, playerOnePhotoStoredName: null,
-    }));
+    expect(assignments.save).not.toHaveBeenCalled();
+    expect(registrations.save).not.toHaveBeenCalled();
   });
 
   it('prevents deleting a registered player until a replacement makes the roster valid', async () => {
-    const player = { id: 4, dni: '12345678', fullName: 'Titular', assignments: [{ tournamentId: 10, localityId: 7 }] };
+    const player = { id: 4, dni: '12345678', fullName: 'Titular', assignments: [{ tournamentId: 10, localityId: 7, categoryId: 3 }] };
     const players = { findOne: vi.fn(async () => player), remove: vi.fn() };
     const query = { innerJoin: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(), andWhere: vi.fn().mockReturnThis(), getCount: vi.fn().mockResolvedValue(1) };
     const registrations = { createQueryBuilder: vi.fn(() => query), count: vi.fn().mockResolvedValue(1) };

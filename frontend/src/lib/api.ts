@@ -24,6 +24,8 @@ import type {
   LocalityPayload,
   Player,
   PlayerPayload,
+  TournamentRosterOverview,
+  TournamentRosterPayload,
   PublicTeamCuilRoster,
   Category, CategoryPayload, Court, CourtPayload, Venue, VenuePayload,
   Tournament, TournamentPayload, TournamentDetail, TournamentMatch, ZoneDetail, ZoneRegistrationPlacement, AdminUser, AdminUserPayload, CashExpense, CashExpensePayload, CashIncomePayload, CashSummary, RegistrationCashIncomePayload, TournamentScheduleSlot,
@@ -586,6 +588,14 @@ export function deleteLocality(id: number) {
 
 export function getPlayers(search?: string, tournamentId?: number) {
   return request<Player[]>(`/players${buildQuery({ search, tournamentId })}`, {}, true);
+}
+
+export function getTournamentRosters(tournamentId: number) {
+  return request<TournamentRosterOverview>(`/players/tournament-rosters/overview${buildQuery({ tournamentId })}`, {}, true);
+}
+
+export function saveTournamentRoster(payload: TournamentRosterPayload) {
+  return request<TournamentRosterOverview>('/players/tournament-rosters', { method: 'POST', body: JSON.stringify(payload) }, true);
 }
 
 export async function downloadPlayersExport(kind: 'full' | 'insurance') {

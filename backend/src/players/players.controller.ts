@@ -6,12 +6,15 @@ import { CreatePlayerDto } from './dto/create-player.dto';
 import { QueryPlayersDto } from './dto/query-players.dto';
 import { UpdatePlayerDto } from './dto/update-player.dto';
 import { PlayersService } from './players.service';
+import { SaveTournamentRosterDto } from './dto/save-tournament-roster.dto';
 
 @Controller('players')
 @UseGuards(JwtAuthGuard, DirectorGuard)
 export class PlayersController {
   constructor(private readonly playersService: PlayersService) {}
   @Get() list(@Query() query: QueryPlayersDto) { return this.playersService.list(query); }
+  @Get('tournament-rosters/overview') tournamentRosters(@Query('tournamentId', ParseIntPipe) tournamentId: number) { return this.playersService.tournamentRosters(tournamentId); }
+  @Post('tournament-rosters') saveTournamentRoster(@Body() dto: SaveTournamentRosterDto) { return this.playersService.saveTournamentRoster(dto); }
   @Get('export/:kind')
   async export(@Param('kind') kind: string, @Res() response: Response) {
     const file = await this.playersService.export(kind);

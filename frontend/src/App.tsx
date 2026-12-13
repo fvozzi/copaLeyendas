@@ -11,6 +11,7 @@ import { AdminPostEditorPage } from './pages/AdminPostEditorPage';
 import { AdminPostsPage } from './pages/AdminPostsPage';
 import { AdminRegistrationsPage } from './pages/AdminRegistrationsPage';
 import { AdminPlayersPage } from './pages/AdminPlayersPage';
+import { AdminTournamentRostersPage } from './pages/AdminTournamentRostersPage';
 import { AdminLocalitiesPage } from './pages/AdminLocalitiesPage';
 import { AdminCategoriesPage } from './pages/AdminCategoriesPage';
 import { AdminCourtsPage } from './pages/AdminCourtsPage';
@@ -71,6 +72,7 @@ export default function App() {
               <Route path="inscripciones" element={<AdminRegistrationsPage />} />
               <Route path="caja" element={<AdminCashPage />} />
               <Route path="jugadoras" element={<AdminPlayersPage />} />
+              <Route path="equipos-categorias" element={<AdminTournamentRostersPage />} />
               <Route path="localidades" element={<AdminLocalitiesPage />} />
               <Route path="categorias" element={<AdminCategoriesPage />} />
               <Route path="canchas" element={<AdminCourtsPage />} />

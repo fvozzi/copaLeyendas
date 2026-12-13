@@ -629,6 +629,46 @@ export interface TournamentPlayerAssignment {
   playerId: number;
   localityId: number;
   locality: Locality;
+  categoryId: number | null;
+  category: Category | null;
+}
+
+export interface TournamentRosterSummary {
+  tournamentCategoryId: number;
+  categoryId: number;
+  categoryName: string;
+  plannedTeamCount: number;
+  teamCount: number;
+  registeredTeamCount: number;
+  confirmedTeamCount: number;
+  playerCount: number;
+}
+
+export interface TournamentRosterTeam {
+  categoryId: number | null;
+  categoryName: string;
+  localityId: number;
+  localityName: string;
+  provinceName: string;
+  players: Player[];
+  accessGrantStatus: AccessGrantStatus | null;
+  registrationStatus: RegistrationStatus | null;
+  registrationId: number | null;
+}
+
+export interface TournamentRosterOverview {
+  tournament: Pick<Tournament, 'id' | 'name' | 'status'>;
+  summaries: TournamentRosterSummary[];
+  teams: TournamentRosterTeam[];
+}
+
+export interface TournamentRosterPayload {
+  tournamentId: number;
+  categoryId: number;
+  localityId: number;
+  playerIds: number[];
+  previousCategoryId?: number;
+  previousLocalityId?: number;
 }
 
 export interface Player {
@@ -674,8 +714,6 @@ export interface PlayerPayload {
   instagram?: string;
   shirtSize?: ShirtSize | '';
   shirtModel?: ShirtModel | '' | null;
-  tournamentId?: number;
-  localityId?: number | null;
 }
 
 export interface PublicTeamCuilRoster {

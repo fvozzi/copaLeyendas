@@ -4,10 +4,11 @@ import { basename, join } from 'node:path';
 import { GoogleDrivePhotoStorageService } from '../registrations/google-drive-photo-storage.service';
 import { resolvePaymentProofDir } from '../registrations/payment-proof-storage';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, IsNull, Not, Repository } from 'typeorm';
+import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { Locality } from '../localities/locality.entity';
 import { PairRegistration } from '../registrations/pair-registration.entity';
 import { RegistrationAccessGrant } from '../registrations/registration-access-grant.entity';
+import { RegistrationAccessGrantStatus, RegistrationStatus } from '../registrations/registration.enums';
 import { CreatePlayerDto } from './dto/create-player.dto';
 import { QueryPlayersDto } from './dto/query-players.dto';
 import { UpdatePlayerDto } from './dto/update-player.dto';
@@ -22,6 +23,7 @@ import { ShirtModel } from './shirt-model';
 import { formatCuil, normalizeAndValidateCuil } from './cuil';
 import { PlayerSex } from './player-sex';
 import { TournamentPlayerAssignment } from './tournament-player-assignment.entity';
+import { SaveTournamentRosterDto } from './dto/save-tournament-roster.dto';
 
 @Injectable()
 export class PlayersService {
@@ -77,6 +79,152 @@ export class PlayersService {
     });
   }
 
+  async tournamentRosters(tournamentId: number) {
+    const tournament = await this.tournamentsRepository.findOneBy({ id: tournamentId });
+    if (!tournament) throw new NotFoundException('Torneo no encontrado');
+    const [tournamentCategories, assignments, grants] = await Promise.all([
+      this.tournamentCategoriesRepository.find({ where: { tournamentId }, relations: { category: true }, order: { id: 'ASC' } }),
+      this.assignmentsRepository.find({
+        where: { tournamentId },
+        relations: { player: true, locality: true, category: true },
+        order: { localityId: 'ASC', id: 'ASC' },
+      }),
+      this.accessGrantsRepository.find({
+        where: { tournamentId },
+        relations: { locality: true, category: true, registrations: true },
+        order: { id: 'ASC' },
+      }),
+    ]);
+    const groups = new Map<string, {
+      categoryId: number | null;
+      categoryName: string;
+      localityId: number;
+      localityName: string;
+      provinceName: string;
+      players: Player[];
+      accessGrantStatus: RegistrationAccessGrantStatus | null;
+      registrationStatus: RegistrationStatus | null;
+      registrationId: number | null;
+    }>();
+    const groupFor = (categoryId: number | null, locality: Locality, categoryName = 'Sin categoria') => {
+      const key = `${categoryId ?? 0}:${locality.id}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          categoryId, categoryName, localityId: locality.id, localityName: locality.name,
+          provinceName: locality.provinceName, players: [], accessGrantStatus: null,
+          registrationStatus: null, registrationId: null,
+        };
+        groups.set(key, group);
+      }
+      return group;
+    };
+    for (const grant of grants) {
+      const registration = [...(grant.registrations ?? [])].sort((left, right) => right.id - left.id)[0];
+      const group = groupFor(grant.categoryId, grant.locality, grant.category.name);
+      group.accessGrantStatus = grant.status;
+      group.registrationStatus = registration?.status ?? null;
+      group.registrationId = registration?.id ?? null;
+    }
+    for (const assignment of assignments) {
+      const categoryName = assignment.category?.name
+        ?? tournamentCategories.find((item) => item.categoryId === assignment.categoryId)?.category.name
+        ?? 'Sin categoria';
+      groupFor(assignment.categoryId, assignment.locality, categoryName).players.push(assignment.player);
+    }
+    const teams = [...groups.values()]
+      .map((group) => ({ ...group, players: group.players.sort((left, right) => left.fullName.localeCompare(right.fullName, 'es')) }))
+      .sort((left, right) => left.categoryName.localeCompare(right.categoryName, 'es') || left.localityName.localeCompare(right.localityName, 'es'));
+    const summaries = tournamentCategories.map((item) => {
+      const categoryTeams = teams.filter((team) => team.categoryId === item.categoryId);
+      return {
+        tournamentCategoryId: item.id,
+        categoryId: item.categoryId,
+        categoryName: item.category.name,
+        plannedTeamCount: item.plannedTeamCount,
+        teamCount: categoryTeams.length,
+        registeredTeamCount: categoryTeams.filter((team) => team.registrationStatus !== null).length,
+        confirmedTeamCount: categoryTeams.filter((team) => team.registrationStatus === RegistrationStatus.CONFIRMED).length,
+        playerCount: categoryTeams.reduce((total, team) => total + team.players.length, 0),
+      };
+    });
+    return { tournament: { id: tournament.id, name: tournament.name, status: tournament.status }, summaries, teams };
+  }
+
+  async saveTournamentRoster(dto: SaveTournamentRosterDto) {
+    const affected = new Set<string>();
+    await this.assignmentsRepository.manager.transaction(async (manager) => {
+      const tournamentCategory = await manager.getRepository(TournamentCategory).findOne({
+        where: { tournamentId: dto.tournamentId, categoryId: dto.categoryId }, relations: { category: true },
+      });
+      if (!tournamentCategory) throw new BadRequestException('La categoria no pertenece a esta edicion del torneo');
+      const locality = await manager.getRepository(Locality).findOneBy({ id: dto.localityId });
+      if (!locality?.active) throw new BadRequestException('Selecciona un equipo o localidad activo');
+      const playersRepository = manager.getRepository(Player);
+      const assignmentsRepository = manager.getRepository(TournamentPlayerAssignment);
+      const players = dto.playerIds.length ? await playersRepository.find({ where: { id: In(dto.playerIds) } }) : [];
+      if (players.length !== dto.playerIds.length) throw new BadRequestException('Uno o mas jugadores/as ya no existen');
+      const previousCategoryId = dto.previousCategoryId ?? dto.categoryId;
+      const previousLocalityId = dto.previousLocalityId ?? dto.localityId;
+      const previousAssignments = await assignmentsRepository.find({
+        where: { tournamentId: dto.tournamentId, categoryId: previousCategoryId, localityId: previousLocalityId },
+        relations: { player: true },
+      });
+      if (previousCategoryId !== dto.categoryId || previousLocalityId !== dto.localityId) {
+        const grantsRepository = manager.getRepository(RegistrationAccessGrant);
+        const registrationsRepository = manager.getRepository(PairRegistration);
+        const [previousGrants, targetGrant] = await Promise.all([
+          grantsRepository.find({
+            where: { tournamentId: dto.tournamentId, categoryId: previousCategoryId, localityId: previousLocalityId },
+            relations: { registrations: true },
+          }),
+          grantsRepository.findOneBy({ tournamentId: dto.tournamentId, categoryId: dto.categoryId, localityId: dto.localityId }),
+        ]);
+        if (targetGrant && previousGrants.every((grant) => grant.id !== targetGrant.id)) {
+          throw new BadRequestException('El equipo de destino ya tiene una invitacion o inscripcion en esta categoria');
+        }
+        for (const grant of previousGrants) {
+          grant.categoryId = dto.categoryId;
+          grant.localityId = dto.localityId;
+          await grantsRepository.save(grant);
+          for (const registration of grant.registrations ?? []) {
+            registration.categoryId = dto.categoryId;
+            registration.localityId = dto.localityId;
+            await registrationsRepository.save(registration);
+          }
+        }
+      }
+      const selected = new Set(dto.playerIds);
+      const movingPreviousGroup = previousCategoryId !== dto.categoryId || previousLocalityId !== dto.localityId;
+      for (const player of players) {
+        const current = await assignmentsRepository.findOne({ where: { tournamentId: dto.tournamentId, playerId: player.id } });
+        if (current && (current.localityId !== dto.localityId || current.categoryId !== dto.categoryId)) {
+          const movesWithEditedGroup = movingPreviousGroup
+            && current.localityId === previousLocalityId
+            && current.categoryId === previousCategoryId;
+          if (!movesWithEditedGroup) {
+            await this.assertCanLeaveRegisteredRoster(player, dto.tournamentId, current.localityId, current.categoryId);
+          }
+          affected.add(`${current.categoryId ?? 0}:${current.localityId}`);
+        }
+        await assignmentsRepository.save(assignmentsRepository.create({
+          ...current, tournamentId: dto.tournamentId, playerId: player.id,
+          localityId: dto.localityId, categoryId: dto.categoryId,
+        }));
+      }
+      for (const assignment of previousAssignments.filter((item) => !selected.has(item.playerId))) {
+        await assignmentsRepository.remove(assignment);
+      }
+      affected.add(`${previousCategoryId}:${previousLocalityId}`);
+      affected.add(`${dto.categoryId}:${dto.localityId}`);
+    });
+    for (const value of affected) {
+      const [categoryId, localityId] = value.split(':').map(Number);
+      if (categoryId) await this.synchronizeLocalityRoster(dto.tournamentId, localityId, categoryId);
+    }
+    return this.tournamentRosters(dto.tournamentId);
+  }
+
   async getPhoto(id: number) {
     const player = await this.getById(id);
     const registrations = await this.registrationsRepository.find({
@@ -118,11 +266,6 @@ export class PlayersService {
       sex: dto.sex ?? PlayerSex.FEMALE,
       country: normalizeOptional(dto.country) ?? 'Argentina',
     }));
-    if (dto.tournamentId !== undefined && dto.localityId !== undefined) {
-      await this.setTournamentAssignment(player, dto.tournamentId, dto.localityId);
-    } else if (dto.localityId) {
-      throw new BadRequestException('Selecciona la edicion del torneo para asignar el equipo');
-    }
     return this.getById(player.id);
   }
 
@@ -142,18 +285,13 @@ export class PlayersService {
     if (dto.shirtModel !== undefined) player.shirtModel = dto.shirtModel;
     const saved = await this.playersRepository.save(player);
     await this.synchronizePlayerSnapshots(saved, previousDni);
-    if (dto.tournamentId !== undefined && dto.localityId !== undefined) {
-      await this.setTournamentAssignment(saved, dto.tournamentId, dto.localityId);
-    } else if (dto.localityId !== undefined) {
-      throw new BadRequestException('Selecciona la edicion del torneo para asignar el equipo');
-    }
     return this.getById(saved.id);
   }
 
   async remove(id: number) {
     const player = await this.getById(id);
     for (const assignment of player.assignments ?? []) {
-      await this.assertCanLeaveRegisteredRoster(player, assignment.tournamentId, assignment.localityId);
+      await this.assertCanLeaveRegisteredRoster(player, assignment.tournamentId, assignment.localityId, assignment.categoryId);
     }
     await this.playersRepository.remove(player);
     return { success: true };
@@ -196,42 +334,6 @@ export class PlayersService {
       if (updated.affected !== 0) player.shirtModel = shirtModel;
     }
     return distribution;
-  }
-
-  private async resolveLocality(localityId?: number | null) {
-    if (!localityId) return null;
-    const locality = await this.localitiesRepository.findOne({ where: { id: localityId } });
-    if (!locality) throw new NotFoundException('Localidad no encontrada');
-    return locality;
-  }
-
-  private async setTournamentAssignment(player: Player, tournamentId: number, localityId: number | null) {
-    const current = await this.assignmentsRepository.findOne({ where: { tournamentId, playerId: player.id } });
-    if (current && current.localityId !== localityId) {
-      await this.assertCanLeaveRegisteredRoster(player, tournamentId, current.localityId);
-    }
-    if (!localityId) {
-      if (current) await this.assignmentsRepository.remove(current);
-      await this.synchronizeLocalityRoster(tournamentId, current?.localityId ?? null);
-      return;
-    }
-    const [tournament, locality] = await Promise.all([
-      this.tournamentsRepository.findOneBy({ id: tournamentId }),
-      this.resolveLocality(localityId),
-    ]);
-    if (!tournament) throw new NotFoundException('Torneo no encontrado');
-    if (locality?.categoryId) {
-      const categoryExists = await this.tournamentCategoriesRepository.existsBy({ tournamentId, categoryId: locality.categoryId });
-      if (!categoryExists) throw new BadRequestException('El equipo no pertenece a una categoria de esta edicion');
-    }
-    await this.assignmentsRepository.save(this.assignmentsRepository.create({
-      ...current,
-      tournamentId,
-      playerId: player.id,
-      localityId,
-    }));
-    if (current?.localityId && current.localityId !== localityId) await this.synchronizeLocalityRoster(tournamentId, current.localityId);
-    await this.synchronizeLocalityRoster(tournamentId, localityId);
   }
 
   private async getShirtZoneEntries(): Promise<ShirtZoneEntry[]> {
@@ -316,7 +418,7 @@ export class PlayersService {
         exists.shirtSize = candidate.shirtSize;
         await this.playersRepository.save(exists);
         if (tournamentId && (!authoritativeDnis || authoritativeDnis.has(dni))) {
-          await this.assignmentsRepository.upsert({ tournamentId, playerId: exists.id, localityId: registration.localityId }, ['tournamentId', 'playerId']);
+          await this.assignmentsRepository.upsert({ tournamentId, playerId: exists.id, localityId: registration.localityId, categoryId: registration.categoryId }, ['tournamentId', 'playerId']);
         }
         continue;
       }
@@ -334,9 +436,9 @@ export class PlayersService {
           shirtSize: candidate.shirtSize,
         }),
       );
-      if (tournamentId) await this.assignmentsRepository.save(this.assignmentsRepository.create({ tournamentId, playerId: created.id, localityId: registration.localityId }));
+      if (tournamentId) await this.assignmentsRepository.save(this.assignmentsRepository.create({ tournamentId, playerId: created.id, localityId: registration.localityId, categoryId: registration.categoryId }));
     }
-    if (tournamentId) await this.synchronizeLocalityRoster(tournamentId, registration.localityId);
+    if (tournamentId) await this.synchronizeLocalityRoster(tournamentId, registration.localityId, registration.categoryId);
   }
 
   private async correctRegistrationPlayers(registration: PairRegistration, previous: PairRegistration, manager: EntityManager) {
@@ -358,7 +460,7 @@ export class PlayersService {
         instagram: registration[`${prefix}Instagram`], shirtSize: registration[`${prefix}ShirtSize`],
       }));
       if (accessGrant?.tournamentId) {
-        await assignments.upsert({ tournamentId: accessGrant.tournamentId, playerId: saved.id, localityId: registration.localityId }, ['tournamentId', 'playerId']);
+        await assignments.upsert({ tournamentId: accessGrant.tournamentId, playerId: saved.id, localityId: registration.localityId, categoryId: registration.categoryId }, ['tournamentId', 'playerId']);
       }
     }
     if (accessGrant?.tournamentId) {
@@ -367,7 +469,7 @@ export class PlayersService {
         const removedPlayer = await players.findOne({ where: { dni: removedDni } });
         if (!removedPlayer) continue;
         const assignment = await assignments.findOne({
-          where: { tournamentId: accessGrant.tournamentId, playerId: removedPlayer.id, localityId: previous.localityId },
+          where: { tournamentId: accessGrant.tournamentId, playerId: removedPlayer.id, localityId: previous.localityId, categoryId: previous.categoryId },
         });
         if (assignment) await assignments.remove(assignment);
       }
@@ -404,11 +506,11 @@ export class PlayersService {
    * its current 2/3-player roster is also the pair roster. Existing positions are
    * preserved and a replacement fills the vacated position.
    */
-  private async synchronizeLocalityRoster(tournamentId: number, localityId: number | null) {
+  private async synchronizeLocalityRoster(tournamentId: number, localityId: number | null, categoryId: number) {
     if (!localityId) return;
     const [assignments, registrations] = await Promise.all([
-      this.assignmentsRepository.find({ where: { tournamentId, localityId }, relations: { player: true }, order: { id: 'ASC' } }),
-      this.registrationsRepository.find({ where: { localityId, accessGrant: { tournamentId } }, relations: { accessGrant: true }, order: { id: 'ASC' } }),
+      this.assignmentsRepository.find({ where: { tournamentId, localityId, categoryId }, relations: { player: true }, order: { id: 'ASC' } }),
+      this.registrationsRepository.find({ where: { localityId, categoryId, accessGrant: { tournamentId } }, relations: { accessGrant: true }, order: { id: 'ASC' } }),
     ]);
     const players = assignments.map((assignment) => assignment.player);
     if (registrations.length !== 1 || players.length < 2 || players.length > 3) return;
@@ -440,7 +542,7 @@ export class PlayersService {
     await this.registrationsRepository.save(registration);
   }
 
-  private async assertCanLeaveRegisteredRoster(player: Player, tournamentId: number, localityId: number | null) {
+  private async assertCanLeaveRegisteredRoster(player: Player, tournamentId: number, localityId: number | null, categoryId: number | null) {
     if (!localityId) return;
     const referenced = await this.registrationsRepository.createQueryBuilder('registration')
       .innerJoin('registration.accessGrant', 'accessGrant')
@@ -449,8 +551,8 @@ export class PlayersService {
       .getCount();
     if (!referenced) return;
     const [remainingPlayers, registrations] = await Promise.all([
-      this.assignmentsRepository.count({ where: { tournamentId, localityId, playerId: Not(player.id) } }),
-      this.registrationsRepository.count({ where: { localityId, accessGrant: { tournamentId } }, relations: { accessGrant: true } }),
+      this.assignmentsRepository.count({ where: { tournamentId, localityId, ...(categoryId ? { categoryId } : {}), playerId: Not(player.id) } }),
+      this.registrationsRepository.count({ where: { localityId, ...(categoryId ? { categoryId } : {}), accessGrant: { tournamentId } }, relations: { accessGrant: true } }),
     ]);
     if (registrations === 1 && (remainingPlayers === 2 || remainingPlayers === 3)) return;
     throw new BadRequestException('El/la jugador/a integra una pareja inscripta. Agrega primero su reemplazo al mismo equipo; luego podras quitarlo/a sin dejar el programa inconsistente.');

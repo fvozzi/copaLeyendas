@@ -2,6 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGenerat
 import { Locality } from '../localities/locality.entity';
 import { Tournament } from '../tournaments/tournament.entity';
 import { Player } from './player.entity';
+import { Category } from '../categories/category.entity';
 
 @Entity('tournament_player_assignments')
 @Unique('UQ_tournament_player_assignment', ['tournamentId', 'playerId'])
@@ -29,6 +30,13 @@ export class TournamentPlayerAssignment {
   @ManyToOne(() => Locality, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'localityId' })
   locality: Locality;
+
+  @Column({ type: 'integer', nullable: true })
+  categoryId: number | null;
+
+  @ManyToOne(() => Category, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'categoryId' })
+  category: Category | null;
 
   @CreateDateColumn()
   createdAt: Date;
