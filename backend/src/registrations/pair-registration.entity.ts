@@ -17,6 +17,7 @@ import {
   RegistrationStatus,
   ShirtSize,
 } from './registration.enums';
+import { PlayerSex } from '../players/player-sex';
 
 @Entity('pair_registrations')
 export class PairRegistration {
@@ -80,6 +81,9 @@ export class PairRegistration {
   @Column()
   playerOneName: string;
 
+  @Column({ type: 'enum', enum: PlayerSex, enumName: 'player_sex', default: PlayerSex.FEMALE })
+  playerOneSex: PlayerSex;
+
   @Column()
   playerOneDni: string;
 
@@ -126,6 +130,9 @@ export class PairRegistration {
   @Column()
   playerTwoName: string;
 
+  @Column({ type: 'enum', enum: PlayerSex, enumName: 'player_sex', default: PlayerSex.FEMALE })
+  playerTwoSex: PlayerSex;
+
   @Column()
   playerTwoDni: string;
 
@@ -171,6 +178,9 @@ export class PairRegistration {
 
   @Column({ type: 'varchar', nullable: true })
   playerThreeName: string | null;
+
+  @Column({ type: 'enum', enum: PlayerSex, enumName: 'player_sex', nullable: true })
+  playerThreeSex: PlayerSex | null;
 
   @Column({ type: 'varchar', nullable: true })
   playerThreeDni: string | null;

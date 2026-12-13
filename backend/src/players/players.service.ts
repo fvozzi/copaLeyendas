@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { GoogleDrivePhotoStorageService } from '../registrations/google-drive-photo-storage.service';
 import { resolvePaymentProofDir } from '../registrations/payment-proof-storage';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import { Brackets, EntityManager, In, IsNull, Not, Raw, Repository } from 'typeorm';
 import { Locality } from '../localities/locality.entity';
 import { PairRegistration } from '../registrations/pair-registration.entity';
 import { RegistrationAccessGrant } from '../registrations/registration-access-grant.entity';
@@ -367,6 +367,7 @@ export class PlayersService {
       {
         prefix: 'playerOne' as const,
         fullName: registration.playerOneName,
+        sex: registration.playerOneSex,
         dni: registration.playerOneDni,
         country: registration.playerOneCountry,
         cuil: registration.playerOneCuil,
@@ -378,6 +379,7 @@ export class PlayersService {
       {
         prefix: 'playerTwo' as const,
         fullName: registration.playerTwoName,
+        sex: registration.playerTwoSex,
         dni: registration.playerTwoDni,
         country: registration.playerTwoCountry,
         cuil: registration.playerTwoCuil,
@@ -390,6 +392,7 @@ export class PlayersService {
         ? {
             prefix: 'playerThree' as const,
             fullName: registration.playerThreeName,
+            sex: registration.playerThreeSex,
             dni: registration.playerThreeDni,
             country: registration.playerThreeCountry,
             cuil: registration.playerThreeCuil,
@@ -403,13 +406,14 @@ export class PlayersService {
 
     for (const candidate of candidates) {
       if (!candidate) continue;
-      const dni = candidate.dni.trim();
-      const exists = await this.playersRepository.findOne({ where: { dni } });
+      const dni = normalizeDocumentNumber(candidate.dni);
+      const exists = await this.playersRepository.findOne({ where: { dni: normalizedDocumentWhere(dni) } });
       if (exists) {
         if (exists.cuil && candidate.cuil && exists.cuil !== candidate.cuil) {
           throw new BadRequestException(`El CUIL de ${exists.fullName} no se puede modificar`);
         }
         exists.fullName = candidate.fullName.trim();
+        exists.sex = candidate.sex ?? exists.sex;
         exists.country = candidate.country?.trim() || exists.country || 'Argentina';
         exists.cuil ??= candidate.cuil ?? null;
         exists.birthDate = candidate.birthDate;
@@ -427,7 +431,7 @@ export class PlayersService {
         this.playersRepository.create({
           fullName: candidate.fullName.trim(),
           dni,
-          sex: PlayerSex.FEMALE,
+          sex: candidate.sex ?? PlayerSex.FEMALE,
           country: candidate.country?.trim() || 'Argentina',
           cuil: candidate.cuil ?? null,
           birthDate: candidate.birthDate,
@@ -448,12 +452,13 @@ export class PlayersService {
     const prefixes = ['playerOne', 'playerTwo', 'playerThree'] as const;
     const currentDnis = prefixes.map((prefix) => registration[`${prefix}Dni`]?.trim()).filter(Boolean);
     for (const prefix of prefixes) {
-      const dni = registration[`${prefix}Dni`]?.trim();
+      const dni = registration[`${prefix}Dni`] ? normalizeDocumentNumber(registration[`${prefix}Dni`]!) : '';
       const name = registration[`${prefix}Name`]?.trim();
       if (!dni || !name) continue;
-      let player = await players.findOne({ where: { dni } });
+      const registrationSex = registration[`${prefix}Sex`] ?? PlayerSex.FEMALE;
+      let player = await players.findOne({ where: { dni: normalizedDocumentWhere(dni) } });
       const saved = await players.save(players.create({
-        ...player, dni, fullName: name, sex: player?.sex ?? PlayerSex.FEMALE,
+        ...player, dni: player?.dni ?? dni, fullName: name, sex: registrationSex,
         country: registration[`${prefix}Country`] || player?.country || 'Argentina',
         cuil: player?.cuil ?? registration[`${prefix}Cuil`] ?? null,
         birthDate: registration[`${prefix}BirthDate`], phone: registration[`${prefix}Phone`],
@@ -718,4 +723,14 @@ function insuranceCuil(cuil: string | null, country?: string | null) {
 
 function normalizeCountry(value?: string | null) {
   return (value ?? 'Argentina').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function normalizeDocumentNumber(value: string) {
+  return value.trim().replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+}
+
+function normalizedDocumentWhere(value: string) {
+  return Raw((alias) => `UPPER(REGEXP_REPLACE(COALESCE(${alias}, ''), '[^A-Za-z0-9]', '', 'g')) = :normalizedDocument`, {
+    normalizedDocument: normalizeDocumentNumber(value),
+  });
 }

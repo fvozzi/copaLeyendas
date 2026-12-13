@@ -325,6 +325,7 @@ export function createPublicRegistration(payload: PublicRegistrationPayload) {
     formData.set('contactEmail', payload.contactEmail);
   }
   formData.set('playerOneName', payload.playerOneName);
+  formData.set('playerOneSex', payload.playerOneSex);
   if (payload.playerOneId) formData.set('playerOneId', String(payload.playerOneId));
   formData.set('playerOneDni', payload.playerOneDni);
   formData.set('playerOneCountry', payload.playerOneCountry);
@@ -338,6 +339,7 @@ export function createPublicRegistration(payload: PublicRegistrationPayload) {
   formData.set('playerOneHasCommercialAgreement', String(payload.playerOneHasCommercialAgreement));
   if (payload.playerOneCommercialAgreementDetails) formData.set('playerOneCommercialAgreementDetails', payload.playerOneCommercialAgreementDetails);
   formData.set('playerTwoName', payload.playerTwoName);
+  formData.set('playerTwoSex', payload.playerTwoSex);
   if (payload.playerTwoId) formData.set('playerTwoId', String(payload.playerTwoId));
   formData.set('playerTwoDni', payload.playerTwoDni);
   formData.set('playerTwoCountry', payload.playerTwoCountry);
@@ -352,6 +354,7 @@ export function createPublicRegistration(payload: PublicRegistrationPayload) {
   if (payload.playerTwoCommercialAgreementDetails) formData.set('playerTwoCommercialAgreementDetails', payload.playerTwoCommercialAgreementDetails);
   if (payload.playerThreeName) {
     formData.set('playerThreeName', payload.playerThreeName);
+    if (payload.playerThreeSex) formData.set('playerThreeSex', payload.playerThreeSex);
   }
   if (payload.playerThreeId) formData.set('playerThreeId', String(payload.playerThreeId));
   if (payload.playerThreeDni) {

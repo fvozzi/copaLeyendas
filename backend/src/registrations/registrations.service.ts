@@ -10,7 +10,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, In, Not, Repository } from 'typeorm';
+import { Brackets, EntityManager, In, Not, Raw, Repository } from 'typeorm';
 import { CreatePublicRegistrationDto } from './dto/create-public-registration.dto';
 import { CreateAccessGrantDto } from './dto/create-access-grant.dto';
 import { ensurePaymentProofDir } from './payment-proof-storage';
@@ -526,9 +526,9 @@ export class RegistrationsService {
     if (grant.status !== RegistrationAccessGrantStatus.ACTIVE) {
       throw new BadRequestException('Este token no esta habilitado para cargar una inscripcion');
     }
-    const normalizedDni = dni.trim();
+    const normalizedDni = normalizeDocumentNumber(dni);
     if (normalizedDni.length < 6) throw new BadRequestException('Ingresa un numero de documento valido');
-    const player = await this.registrationsRepository.manager.findOne(Player, { where: { dni: normalizedDni } });
+    const player = await this.registrationsRepository.manager.findOne(Player, { where: { dni: normalizedDocumentWhere(normalizedDni) } });
     if (!player) return { found: false, dni: normalizedDni };
     return {
       found: true,
@@ -536,6 +536,7 @@ export class RegistrationsService {
         id: player.id,
         fullName: player.fullName,
         dni: player.dni,
+        sex: player.sex,
         country: player.country || 'Argentina',
         cuil: player.cuil,
         birthDate: player.birthDate,
@@ -652,7 +653,8 @@ export class RegistrationsService {
           throw new BadRequestException('Debe adjuntar el comprobante de pago');
         }
 
-        const submittedDnis = [dto.playerOneDni.trim(), dto.playerTwoDni.trim(), dto.playerThreeName?.trim() ? dto.playerThreeDni?.trim() : null].filter(Boolean);
+        const submittedDnis = [dto.playerOneDni, dto.playerTwoDni, dto.playerThreeName?.trim() ? dto.playerThreeDni : null]
+          .map((value) => value ? normalizeDocumentNumber(value) : null).filter(Boolean);
         if (new Set(submittedDnis).size !== submittedDnis.length) throw new BadRequestException('Los/as jugadores/as deben tener DNI diferentes');
         const identities = await this.validateSubmittedPlayerIdentities(manager, dto);
         if (playerThreePhoto && !dto.playerThreeName?.trim()) throw new BadRequestException('Debe completar los datos de la suplente antes de adjuntar su foto');
@@ -673,7 +675,8 @@ export class RegistrationsService {
           feePerPlayer: existing?.feePerPlayer ?? grantTournament?.feePerPlayer ?? 15000,
           paymentDeferredUntilConfirmed: existing?.paymentDeferredUntilConfirmed ?? grant.paymentDeferredUntilConfirmed,
           playerOneName: dto.playerOneName.trim(),
-          playerOneDni: dto.playerOneDni.trim(),
+          playerOneSex: dto.playerOneSex,
+          playerOneDni: identities.playerOne.dni,
           playerOneCountry: identities.playerOne.country,
           playerOneCuil: identities.playerOne.cuil,
           playerOneBirthDate: dto.playerOneBirthDate,
@@ -687,7 +690,8 @@ export class RegistrationsService {
           playerOnePhotoMimeType: playerOnePhoto?.mimetype ?? existing?.playerOnePhotoMimeType ?? null,
           playerOnePhotoSizeBytes: playerOnePhoto?.size ?? existing?.playerOnePhotoSizeBytes ?? null,
           playerTwoName: dto.playerTwoName.trim(),
-          playerTwoDni: dto.playerTwoDni.trim(),
+          playerTwoSex: dto.playerTwoSex,
+          playerTwoDni: identities.playerTwo.dni,
           playerTwoCountry: identities.playerTwo.country,
           playerTwoCuil: identities.playerTwo.cuil,
           playerTwoBirthDate: dto.playerTwoBirthDate,
@@ -701,7 +705,8 @@ export class RegistrationsService {
           playerTwoPhotoMimeType: playerTwoPhoto?.mimetype ?? existing?.playerTwoPhotoMimeType ?? null,
           playerTwoPhotoSizeBytes: playerTwoPhoto?.size ?? existing?.playerTwoPhotoSizeBytes ?? null,
           playerThreeName: normalizeOptional(dto.playerThreeName),
-          playerThreeDni: normalizeOptional(dto.playerThreeDni),
+          playerThreeSex: dto.playerThreeName?.trim() ? dto.playerThreeSex ?? null : null,
+          playerThreeDni: identities.playerThree?.dni ?? null,
           playerThreeCountry: identities.playerThree?.country ?? null,
           playerThreeCuil: identities.playerThree?.cuil ?? null,
           playerThreeBirthDate: normalizeOptional(dto.playerThreeBirthDate),
@@ -724,6 +729,7 @@ export class RegistrationsService {
 
         if (!registration.playerThreeName) {
           registration.playerThreeDni = null;
+          registration.playerThreeSex = null;
           registration.playerThreeCountry = null;
           registration.playerThreeCuil = null;
           registration.playerThreeBirthDate = null;
@@ -782,17 +788,17 @@ export class RegistrationsService {
         ? { prefix: 'playerThree' as const, id: dto.playerThreeId, dni: dto.playerThreeDni, country: dto.playerThreeCountry ?? '', cuil: dto.playerThreeCuil }
         : null,
     ];
-    const result: Partial<Record<'playerOne' | 'playerTwo' | 'playerThree', { country: string; cuil: string | null }>> = {};
+    const result: Partial<Record<'playerOne' | 'playerTwo' | 'playerThree', { dni: string; country: string; cuil: string | null }>> = {};
     for (const item of submitted) {
       if (!item) continue;
-      const dni = item.dni.trim();
+      const dni = normalizeDocumentNumber(item.dni);
       const country = item.country.trim();
       if (!country) throw new BadRequestException(`Falta indicar el pais de ${item.prefix}`);
       let player = item.id ? await manager.findOneBy(Player, { id: item.id }) : null;
-      if (item.id && (!player || player.dni.trim() !== dni)) {
+      if (item.id && (!player || normalizeDocumentNumber(player.dni) !== dni)) {
         throw new BadRequestException('El DNI de un jugador/a reconocido/a no se puede modificar');
       }
-      player ??= await manager.findOne(Player, { where: { dni } });
+      player ??= await manager.findOne(Player, { where: { dni: normalizedDocumentWhere(dni) } });
       if (isArgentina(country) && !item.cuil?.trim()) {
         throw new BadRequestException(`El CUIL es obligatorio para ${player?.fullName ?? dni}`);
       }
@@ -805,10 +811,10 @@ export class RegistrationsService {
         const assigned = await manager.findOne(Player, { where: { cuil } });
         if (assigned && assigned.id !== player?.id) throw new BadRequestException('Ese CUIL ya esta asignado a otro/a jugador/a');
       }
-      result[item.prefix] = { country, cuil };
+      result[item.prefix] = { dni, country, cuil };
     }
-    return result as Record<'playerOne' | 'playerTwo', { country: string; cuil: string | null }>
-      & { playerThree?: { country: string; cuil: string | null } };
+    return result as Record<'playerOne' | 'playerTwo', { dni: string; country: string; cuil: string | null }>
+      & { playerThree?: { dni: string; country: string; cuil: string | null } };
   }
 
   async list(query: QueryRegistrationsDto) {
@@ -1137,8 +1143,8 @@ function publicRegistrationDraft(registration: PairRegistration) {
   }
   const photos: Record<string, string | null> = {};
   for (const prefix of ['playerOne', 'playerTwo', 'playerThree'] as const) {
-    for (const suffix of ['Name', 'Dni', 'Country', 'Cuil', 'BirthDate', 'Phone', 'Instagram', 'ShirtSize', 'HasCommercialAgreement', 'CommercialAgreementDetails'] as const) {
-      fields[`${prefix}${suffix}`] = registration[`${prefix}${suffix}`] ?? (suffix === 'Country' ? 'Argentina' : suffix === 'ShirtSize' ? 'M' : suffix === 'HasCommercialAgreement' ? false : '');
+    for (const suffix of ['Name', 'Sex', 'Dni', 'Country', 'Cuil', 'BirthDate', 'Phone', 'Instagram', 'ShirtSize', 'HasCommercialAgreement', 'CommercialAgreementDetails'] as const) {
+      fields[`${prefix}${suffix}`] = registration[`${prefix}${suffix}`] ?? (suffix === 'Country' ? 'Argentina' : suffix === 'Sex' ? 'FEMALE' : suffix === 'ShirtSize' ? 'M' : suffix === 'HasCommercialAgreement' ? false : '');
     }
     photos[prefix] = registration[`${prefix}PhotoStoredName`] ? registration[`${prefix}PhotoOriginalName`] || 'Foto cargada' : null;
   }
@@ -1150,6 +1156,16 @@ function publicRegistrationDraft(registration: PairRegistration) {
 function normalizeOptional(value?: string | null) {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
+}
+
+function normalizeDocumentNumber(value: string) {
+  return value.trim().replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+}
+
+function normalizedDocumentWhere(value: string) {
+  return Raw((alias) => `UPPER(REGEXP_REPLACE(COALESCE(${alias}, ''), '[^A-Za-z0-9]', '', 'g')) = :normalizedDocument`, {
+    normalizedDocument: normalizeDocumentNumber(value),
+  });
 }
 
 function normalizeCountry(value?: string | null) {

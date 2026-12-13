@@ -16,6 +16,7 @@ import { WhatsAppDelivery } from '../whatsapp/whatsapp-delivery.entity';
 import { removeMatchResultPhoto } from '../tournaments/match-result-photo-storage';
 import { Tournament } from '../tournaments/tournament.entity';
 import { TournamentCategory } from '../tournaments/tournament-category.entity';
+import { PlayerSex } from '../players/player-sex';
 
 vi.mock('./pair-registration.entity', () => ({ PairRegistration: class PairRegistration {} }));
 vi.mock('./registration-payment.entity', () => ({ RegistrationPayment: class RegistrationPayment {} }));
@@ -76,8 +77,10 @@ const registrationDto = {
   accessToken: 'COPA-EXAMPLE1', tournamentAvailabilityConfirmed: true,
   representingText: 'Junin', playerOneName: 'Uno', playerOneDni: '10000001', playerOnePhone: '1112345678',
   playerOneCountry: 'Argentina', playerOneCuil: '27100000011',
+  playerOneSex: PlayerSex.FEMALE,
   playerTwoName: 'Dos', playerTwoDni: '10000002', playerTwoPhone: '1112345679',
   playerTwoCountry: 'Argentina', playerTwoCuil: '27100000029',
+  playerTwoSex: PlayerSex.FEMALE,
 } as CreatePublicRegistrationDto;
 
 describe('registration tracking', () => {
@@ -101,13 +104,14 @@ describe('registration tracking', () => {
     registrations.manager.find.mockResolvedValue([]);
     registrations.manager.findOne.mockResolvedValue({
       id: 21, fullName: 'Ana Existente', dni: '12345678', country: 'Argentina',
+      sex: PlayerSex.FEMALE,
       cuil: '27123456780', birthDate: '1980-04-03', phone: '1112345678',
       instagram: '@ana', shirtSize: 'L',
     });
 
-    await expect(service.getPublicPlayerByDni(grant.token, '12345678')).resolves.toEqual({
+    await expect(service.getPublicPlayerByDni(grant.token, '12.345.678')).resolves.toEqual({
       found: true,
-      player: expect.objectContaining({ id: 21, fullName: 'Ana Existente', cuil: '27123456780' }),
+      player: expect.objectContaining({ id: 21, fullName: 'Ana Existente', sex: PlayerSex.FEMALE, cuil: '27123456780' }),
     });
     grant.status = RegistrationAccessGrantStatus.USED;
     await expect(service.getPublicPlayerByDni(grant.token, '12345678')).rejects.toThrow('no esta habilitado');

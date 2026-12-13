@@ -7,6 +7,7 @@ import type {
   HeardAboutSource,
   PublicAccessGrant,
   PublicRegistrationPayload,
+  PlayerSex,
   ShirtSize,
 } from '../types';
 
@@ -18,6 +19,7 @@ const initialForm: PublicRegistrationPayload = {
   representingText: '',
   contactEmail: '',
   playerOneName: '',
+  playerOneSex: 'FEMALE',
   playerOneDni: '',
   playerOneCountry: 'Argentina',
   playerOneCuil: '',
@@ -28,6 +30,7 @@ const initialForm: PublicRegistrationPayload = {
   playerOneHasCommercialAgreement: false,
   playerOneCommercialAgreementDetails: '',
   playerTwoName: '',
+  playerTwoSex: 'FEMALE',
   playerTwoDni: '',
   playerTwoCountry: 'Argentina',
   playerTwoCuil: '',
@@ -38,6 +41,7 @@ const initialForm: PublicRegistrationPayload = {
   playerTwoHasCommercialAgreement: false,
   playerTwoCommercialAgreementDetails: '',
   playerThreeName: '',
+  playerThreeSex: 'FEMALE',
   playerThreeDni: '',
   playerThreeCountry: 'Argentina',
   playerThreeCuil: '',
@@ -119,6 +123,7 @@ export function RegistrationPage() {
         ...current,
         [`${prefix}Id`]: player.id,
         [`${prefix}Name`]: player.fullName,
+        [`${prefix}Sex`]: player.sex,
         [`${prefix}Dni`]: player.dni,
         [`${prefix}Country`]: player.country || 'Argentina',
         [`${prefix}Cuil`]: player.cuil ?? '',
@@ -139,6 +144,7 @@ export function RegistrationPage() {
       ...current,
       [`${prefix}Id`]: undefined,
       [`${prefix}Name`]: '',
+      [`${prefix}Sex`]: 'FEMALE',
       [`${prefix}Dni`]: '',
       [`${prefix}Country`]: 'Argentina',
       [`${prefix}Cuil`]: '',
@@ -391,9 +397,10 @@ export function RegistrationPage() {
             </div>
 
             <PlayerFields
-              title="Delantera"
+              title="Delantero/a"
               fieldPrefix="playerOne"
               name={form.playerOneName}
+              sex={form.playerOneSex}
               dni={form.playerOneDni}
               country={form.playerOneCountry}
               cuil={form.playerOneCuil ?? ''}
@@ -417,9 +424,10 @@ export function RegistrationPage() {
             />
 
             <PlayerFields
-              title="Zaguera"
+              title="Zaguero/a"
               fieldPrefix="playerTwo"
               name={form.playerTwoName}
+              sex={form.playerTwoSex}
               dni={form.playerTwoDni}
               country={form.playerTwoCountry}
               cuil={form.playerTwoCuil ?? ''}
@@ -447,6 +455,7 @@ export function RegistrationPage() {
               optionalCaption="Si la hubiera"
               fieldPrefix="playerThree"
               name={form.playerThreeName ?? ''}
+              sex={form.playerThreeSex ?? 'FEMALE'}
               dni={form.playerThreeDni ?? ''}
               country={form.playerThreeCountry ?? 'Argentina'}
               cuil={form.playerThreeCuil ?? ''}
@@ -531,6 +540,7 @@ function PlayerFields(props: {
   title: string;
   optionalCaption?: string;
   name: string;
+  sex: PlayerSex;
   dni: string;
   country: string;
   cuil: string;
@@ -587,6 +597,21 @@ function PlayerFields(props: {
             }
           />
           <FieldError message={fieldError('Name')} />
+        </label>
+        <label>
+          Sexo
+          <select
+            value={props.sex}
+            onChange={(event) => props.onChange(
+              `${props.fieldPrefix}Sex` as keyof PublicRegistrationPayload,
+              event.target.value,
+            )}
+          >
+            <option value="FEMALE">Femenino</option>
+            <option value="MALE">Masculino</option>
+            <option value="OTHER">Otro / no binario</option>
+          </select>
+          <FieldError message={fieldError('Sex')} />
         </label>
         <label>
           DNI

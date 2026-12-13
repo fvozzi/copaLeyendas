@@ -12,6 +12,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { HeardAboutSource, ShirtSize } from '../registration.enums';
+import { PlayerSex } from '../../players/player-sex';
 
 function toBoolean(value: unknown) {
   return value === true || value === 'true' || value === 'on';
@@ -49,6 +50,9 @@ export class CreatePublicRegistrationDto {
   @MinLength(4)
   @MaxLength(140)
   playerOneName: string;
+
+  @IsEnum(PlayerSex)
+  playerOneSex: PlayerSex;
 
   @IsString()
   @MinLength(6)
@@ -101,6 +105,9 @@ export class CreatePublicRegistrationDto {
   @MaxLength(140)
   playerTwoName: string;
 
+  @IsEnum(PlayerSex)
+  playerTwoSex: PlayerSex;
+
   @IsString()
   @MinLength(6)
   @MaxLength(32)
@@ -151,6 +158,10 @@ export class CreatePublicRegistrationDto {
   @IsString()
   @MaxLength(140)
   playerThreeName?: string;
+
+  @ValidateIf((dto) => Boolean(dto.playerThreeName?.trim()))
+  @IsEnum(PlayerSex)
+  playerThreeSex?: PlayerSex;
 
   @ValidateIf((dto) => Boolean(dto.playerThreeName?.trim()))
   @IsString()

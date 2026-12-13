@@ -380,6 +380,7 @@ export type PublicPlayerLookup = { found: false; dni: string } | {
     id: number;
     fullName: string;
     dni: string;
+    sex: PlayerSex;
     country: string;
     cuil: string | null;
     birthDate: string | null;
@@ -405,6 +406,7 @@ export interface PairRegistration {
   feeWaived: boolean;
   paymentDeferredUntilConfirmed: boolean;
   playerOneName: string;
+  playerOneSex: PlayerSex;
   playerOneDni: string;
   playerOneCountry: string;
   playerOneCuil: string | null;
@@ -415,6 +417,7 @@ export interface PairRegistration {
   playerOneHasCommercialAgreement: boolean;
   playerOneCommercialAgreementDetails: string | null;
   playerTwoName: string;
+  playerTwoSex: PlayerSex;
   playerTwoDni: string;
   playerTwoCountry: string;
   playerTwoCuil: string | null;
@@ -425,6 +428,7 @@ export interface PairRegistration {
   playerTwoHasCommercialAgreement: boolean;
   playerTwoCommercialAgreementDetails: string | null;
   playerThreeName: string | null;
+  playerThreeSex: PlayerSex | null;
   playerThreeDni: string | null;
   playerThreeCountry: string | null;
   playerThreeCuil: string | null;
@@ -452,6 +456,7 @@ export interface PublicRegistrationPayload {
   representingText: string;
   contactEmail?: string;
   playerOneName: string;
+  playerOneSex: PlayerSex;
   playerOneId?: number;
   playerOneDni: string;
   playerOneCountry: string;
@@ -463,6 +468,7 @@ export interface PublicRegistrationPayload {
   playerOneHasCommercialAgreement: boolean;
   playerOneCommercialAgreementDetails?: string;
   playerTwoName: string;
+  playerTwoSex: PlayerSex;
   playerTwoId?: number;
   playerTwoDni: string;
   playerTwoCountry: string;
@@ -474,6 +480,7 @@ export interface PublicRegistrationPayload {
   playerTwoHasCommercialAgreement: boolean;
   playerTwoCommercialAgreementDetails?: string;
   playerThreeName?: string;
+  playerThreeSex?: PlayerSex;
   playerThreeId?: number;
   playerThreeDni?: string;
   playerThreeCountry?: string;

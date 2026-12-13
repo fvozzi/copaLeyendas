@@ -59,7 +59,7 @@ describe('registration form', () => {
     const playerSections = sections.length ? sections : Array.from(container.querySelectorAll('.form-section')).filter((section) => section.querySelector('.player-photo-field'));
     const firstInputs = playerSections[0].querySelectorAll('input');
     expect(firstInputs[0].value).toBe('Jugadora Uno');
-    expect(playerSections[0].querySelector('select')?.value).toBe('L');
+    expect(playerSections[0].querySelectorAll('select')[1]?.value).toBe('L');
     expect(playerSections[0].querySelectorAll<HTMLInputElement>('.player-agreement-options input')[1].checked).toBe(true);
     const inputs = playerSections[2].querySelectorAll('input');
     for (const [index, value] of ['Suplente Nueva', '33333333', 'Argentina', '27333333339', '1982-01-01', '3333333333'].entries()) {
@@ -79,7 +79,7 @@ describe('registration form', () => {
       await act(async () => { Object.defineProperty(input, 'files', { value: [proof] }); input.dispatchEvent(new Event('change', { bubbles: true })); });
       await act(async () => container.querySelector('.registration-form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
     }
-    expect(createPublicRegistration).toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'COPA-TEST', playerOneName: 'Jugadora Uno', playerOneShirtSize: 'L', playerThreeName: 'Suplente Nueva', playerThreeDni: '33333333', paymentProof: proof, playerOnePhoto: undefined }));
+    expect(createPublicRegistration).toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'COPA-TEST', playerOneName: 'Jugadora Uno', playerOneSex: 'FEMALE', playerOneShirtSize: 'L', playerThreeName: 'Suplente Nueva', playerThreeDni: '33333333', paymentProof: proof, playerOnePhoto: undefined }));
     expect(container.textContent).toContain('Inscripción actualizada con éxito.');
   });
 
@@ -96,11 +96,12 @@ describe('registration form', () => {
   it('recognizes a DNI, preloads the player and locks only DNI and an existing CUIL', async () => {
     vi.mocked(getPublicRegistrationPlayer).mockResolvedValue({ found: true, player: {
       id: 21, fullName: 'Ana Existente', dni: '12345678', country: 'Argentina',
+      sex: 'MALE',
       cuil: '27123456780', birthDate: '1980-04-03', phone: '1112345678',
       instagram: '@ana', shirtSize: 'L',
     } });
     await renderPage();
-    const player = Array.from(container.querySelectorAll('.form-section')).find((section) => section.querySelector('h3')?.textContent?.includes('Delantera'))!;
+    const player = Array.from(container.querySelectorAll('.form-section')).find((section) => section.querySelector('h3')?.textContent?.includes('Delantero/a'))!;
     const inputs = player.querySelectorAll<HTMLInputElement>('input');
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(inputs[1], '12345678');
@@ -115,7 +116,21 @@ describe('registration form', () => {
     expect(inputs[3].value).toBe('27123456780');
     expect(inputs[3].readOnly).toBe(true);
     expect(inputs[5].value).toBe('1112345678');
+    expect(player.querySelector('select')?.value).toBe('MALE');
     expect(player.textContent).toContain('Jugador/a reconocido/a');
+  });
+
+  it('uses inclusive position labels and offers sex for every player', async () => {
+    await renderPage();
+    const headings = Array.from(container.querySelectorAll('.form-section h3')).map((heading) => heading.textContent);
+    expect(headings).toContain('Delantero/a');
+    expect(headings).toContain('Zaguero/a');
+    const playerSections = Array.from(container.querySelectorAll('.form-section')).filter((section) => section.querySelector('.player-photo-field'));
+    expect(playerSections).toHaveLength(3);
+    for (const section of playerSections) {
+      const sex = section.querySelector<HTMLSelectElement>('select');
+      expect(Array.from(sex!.options).map((option) => option.textContent)).toEqual(['Femenino', 'Masculino', 'Otro / no binario']);
+    }
   });
 
   it('keeps manual validation available when the link is rejected', async () => {
