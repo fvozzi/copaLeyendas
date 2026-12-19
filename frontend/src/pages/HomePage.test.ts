@@ -40,5 +40,5 @@ it('announces the tentative 2027 edition without exposing registration', async (
   expect(container.querySelector('a[href="/secciones/canchas"]')).toBeNull();
   expect(container.querySelector('.section-grid a[href="/canchas"]')?.textContent).toContain('Abrir mapa');
   expect(container.querySelectorAll('.section-grid .section-card')).toHaveLength(3);
-  expect(container.querySelector('a[href="/agenda"]')?.textContent).toContain('Ver agenda completa');
+  expect(container.querySelector('a[href="/agenda"]')?.textContent).toContain('Ver calendario completo');
 });

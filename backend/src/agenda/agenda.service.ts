@@ -68,7 +68,7 @@ export class AgendaService {
 
   async updateEntry(id: number, dto: UpdateAgendaEntryDto, files: AgendaFiles) {
     const entry = await this.entries.findOne({ where: { id }, relations: { friendlyTournament: { photos: true } } });
-    if (!entry) throw new NotFoundException('Entrada de agenda no encontrada.');
+    if (!entry) throw new NotFoundException('Entrada de calendario no encontrada.');
     const startsAt = dto.startsAt ?? entry.startsAt; const endsAt = dto.endsAt ?? entry.endsAt;
     this.validateDates(startsAt, endsAt);
     const previousFlyer = entry.flyerStoredName;
@@ -111,7 +111,7 @@ export class AgendaService {
 
   async removeEntry(id: number) {
     const entry = await this.entries.findOne({ where: { id }, relations: { friendlyTournament: { photos: true } } });
-    if (!entry) throw new NotFoundException('Entrada de agenda no encontrada.');
+    if (!entry) throw new NotFoundException('Entrada de calendario no encontrada.');
     await this.entries.remove(entry);
     await Promise.all([entry.flyerStoredName, ...(entry.friendlyTournament?.photos ?? []).map((photo) => photo.storedName)].filter((name): name is string => Boolean(name)).map(removeAgendaImage));
     return { id };
@@ -138,7 +138,7 @@ export class AgendaService {
 
   private async getAdminEntry(id: number) {
     const entry = await this.entries.findOne({ where: { id }, relations: { friendlyTournament: { photos: true }, tournament: true } });
-    if (!entry) throw new NotFoundException('Entrada de agenda no encontrada.');
+    if (!entry) throw new NotFoundException('Entrada de calendario no encontrada.');
     return adminEntry(entry);
   }
   private validateDates(start: string, end: string) { if (Date.parse(end) < Date.parse(start)) throw new BadRequestException('La fecha de fin no puede ser anterior al inicio.'); }

@@ -82,7 +82,7 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
   const root = createRoot(container);
 
   await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtsDirectoryPage))));
-  expect(container.textContent).toContain('Canchas de pelota a paleta');
+  expect(container.textContent).toContain('Canchas de Pelota a Paleta');
   expect(container.textContent).not.toContain('Sudamérica');
   const toggle = container.querySelector('.court-directory-filter-toggle') as HTMLButtonElement;
   expect(toggle.getAttribute('aria-expanded')).toBe('false');

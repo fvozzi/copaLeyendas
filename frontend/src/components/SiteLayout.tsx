@@ -40,13 +40,13 @@ function SiteLayoutContent() {
               {sectionMeta[key].label}
             </NavLink>
           ))}
-          <NavLink to="/agenda" className="site-nav-link">Agenda</NavLink>
           <NavLink to="/preguntas-frecuentes" className="site-nav-link">
             Preguntas frecuentes
           </NavLink>
           <NavLink to="/canchas" className="site-nav-link">
             {sectionMeta.canchas.label}
           </NavLink>
+          <NavLink to="/agenda" className="site-nav-link">Calendario</NavLink>
           <NavLink to="/mi-copa" className="site-nav-link site-nav-link-accent">
             Mi Copa
           </NavLink>

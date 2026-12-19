@@ -1,6 +1,6 @@
 # Copa Leyendas
 
-Web publica y app de gestion para la Copa Leyendas de Pelota Paleta, usando el mismo stack tecnico de Propia:
+Web publica y app de gestion para la Copa Leyendas de Pelota a Paleta, usando el mismo stack tecnico de Propia:
 
 - Backend: NestJS + TypeScript
 - Base de datos: PostgreSQL

@@ -16,11 +16,11 @@ export const sectionMeta: Record<
 > = {
   leyendas: {
     label: 'Leyendas',
-    intro: 'Jugadoras, referentes y nombres que hicieron historia en la pelota a paleta.',
+    intro: 'Jugadoras, referentes y nombres que hicieron historia en la Pelota a Paleta.',
   },
   canchas: {
     label: 'Mapa de Canchas',
-    intro: 'Mapa comunitario de canchas de pelota a paleta en Sudamérica.',
+    intro: 'Mapa comunitario de canchas de Pelota a Paleta en Sudamérica.',
   },
   torneos: {
     label: 'Torneos',
