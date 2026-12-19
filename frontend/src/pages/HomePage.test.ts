@@ -30,6 +30,8 @@ it('announces the tentative 2027 edition without exposing registration', async (
   expect(link?.getAttribute('href')).toBe('/secciones/torneos');
   expect(container.textContent).toContain('26, 27 y 28 de febrero de 2027');
   expect(container.textContent).toContain('fecha por confirmar');
+  expect(container.textContent).toContain('Pelota a Paleta federal');
+  expect(container.textContent).toContain('Ediciones de Copa Leyendas y torneos amigos');
   expect(container.textContent).not.toContain('Cimadamore');
   expect(container.querySelector('a[href="/inscripcion"]')).toBeNull();
   expect(container.querySelector('a[href="/preguntas-frecuentes"]')).not.toBeNull();

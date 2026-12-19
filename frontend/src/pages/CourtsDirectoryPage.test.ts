@@ -75,12 +75,14 @@ it('orders filtered results by name, players, age and distance without mutating 
 it('starts with collapsed filters on mobile and lets the user expand them', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.mocked(getPublicCourtCatalog).mockClear();
+  const originalLanguage = Object.getOwnPropertyDescriptor(window.navigator, 'language');
+  Object.defineProperty(window.navigator, 'language', { configurable: true, value: 'es-AR' });
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
   const container = document.createElement('div'); document.body.append(container);
   const root = createRoot(container);
 
   await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(CourtsDirectoryPage))));
-  expect(container.textContent).toContain('Canchas de pelota paleta');
+  expect(container.textContent).toContain('Canchas de pelota a paleta');
   expect(container.textContent).not.toContain('Sudamérica');
   const toggle = container.querySelector('.court-directory-filter-toggle') as HTMLButtonElement;
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -110,6 +112,8 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
 
   await act(async () => root.unmount());
   container.remove();
+  if (originalLanguage) Object.defineProperty(window.navigator, 'language', originalLanguage);
+  else Reflect.deleteProperty(window.navigator, 'language');
 });
 
 it('uses the institution as the main card title and the court name as secondary information', async () => {

@@ -160,7 +160,7 @@ export function CourtsDirectoryPage() {
 
   return <section className="content-band court-directory-page">
     <header className="court-directory-hero">
-      <div><p className="eyebrow">Mapa comunitario</p><h1>Canchas de pelota paleta</h1><p>Encontrá dónde jugar, conocé su comunidad y ayudanos a construir el mapa más completo de canchas.</p></div>
+      <div><p className="eyebrow">Mapa comunitario</p><h1>Canchas de pelota a paleta</h1><p>Encontrá dónde jugar, conocé su comunidad y ayudanos a construir el mapa más completo de canchas.</p></div>
     </header>
 
     <section className="court-directory-search-panel" aria-label="Buscar una cancha">

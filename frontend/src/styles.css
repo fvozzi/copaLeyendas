@@ -1899,6 +1899,33 @@ img {
   gap: 1.5rem;
 }
 
+.tournament-type-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0 0 1.5rem;
+}
+
+.tournament-type-nav span,
+.tournament-type-nav a {
+  padding: 0.8rem 1.1rem;
+  border: 1px solid var(--forest);
+  border-radius: 999px;
+  color: var(--forest);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.tournament-type-nav span {
+  background: var(--forest);
+  color: var(--white);
+}
+
+.tournament-type-nav a:hover,
+.tournament-type-nav a:focus-visible {
+  background: rgba(23, 63, 57, 0.08);
+}
+
 .history-feature {
   display: grid;
   gap: clamp(2.5rem, 6vw, 5.5rem);

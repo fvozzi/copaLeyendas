@@ -24,7 +24,7 @@ function CalendarEvent({ entry }: { entry: AgendaEntry }) {
   const date = entry.startsAt === entry.endsAt ? `${start.day}` : start.month === end.month ? `${start.day}–${end.day}` : `${start.day}/${start.month + 1}–${end.day}/${end.month + 1}`;
   return <article className={`calendar-event is-${entry.type.toLowerCase().replace('_', '-')}`}>
     {entry.flyerUrl && <img src={resolveApiAssetUrl(entry.flyerUrl) ?? undefined} alt={`Flyer de ${entry.title}`} loading="lazy" />}
-    <div><span className="calendar-event-date">{date}</span><span className="calendar-event-type">{entry.type === 'FRIENDLY' ? 'Torneo amigo' : 'Copa Leyendas'}</span></div>
+    <div><span className="calendar-event-date">{date}</span><span className="calendar-event-type">{entry.type === 'FRIENDLY' ? 'Torneo amigo' : 'Edición Copa Leyendas'}</span></div>
     <h4>{entry.title}</h4><p>{entry.placeName} · {entry.locality}, {entry.province}</p>
     {entry.friendlyTournament && <Link className="inline-link" to={`/torneos-amigos/${entry.friendlyTournament.slug}`}>Abrir torneo y bitácora</Link>}
   </article>;

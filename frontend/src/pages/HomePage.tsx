@@ -24,7 +24,7 @@ export function HomePage() {
       <section className="hero-band">
         <div className="hero-shell">
           <div className="hero-content">
-            <p className="eyebrow">Pelota paleta federal</p>
+            <p className="eyebrow">Pelota a Paleta federal</p>
             <h1>{tournamentStory.title}</h1>
             <p className="hero-copy">{tournamentStory.description}</p>
             <div className="hero-meta">
@@ -61,7 +61,7 @@ export function HomePage() {
       </section>
 
       <section className="content-band home-agenda-band">
-        <div className="section-heading agenda-heading"><div><p className="eyebrow">Agenda federal</p><h2>{calendar ? `Calendario ${calendar.year}` : 'Calendario anual'}</h2><p>Torneos de Copa Leyendas y encuentros amigos, con sus fechas y lugares.</p></div><Link to="/agenda" className="secondary-button">Ver agenda completa</Link></div>
+        <div className="section-heading agenda-heading"><div><p className="eyebrow">Agenda federal</p><h2>{calendar ? `Calendario ${calendar.year}` : 'Calendario anual'}</h2><p>Ediciones de Copa Leyendas y torneos amigos, con sus fechas y lugares.</p></div><Link to="/agenda" className="secondary-button">Ver agenda completa</Link></div>
         {calendar ? <AnnualCalendar calendar={calendar} compact /> : <div className="inline-state">Próximamente publicaremos las fechas del año.</div>}
       </section>
 

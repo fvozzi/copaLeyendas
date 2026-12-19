@@ -49,9 +49,9 @@ async function run() {
       title: 'Legado federal de la paleta',
       slug: 'legado-federal-de-la-paleta',
       excerpt:
-        'Historias de jugadoras y referentes que hicieron crecer la pelota paleta en todo el pais.',
+        'Historias de jugadoras y referentes que hicieron crecer la pelota a paleta en todo el pais.',
       body:
-        'Copa Leyendas nace para reconocer a quienes empujaron la pelota paleta durante anos en clubes, trinquetes y canchas abiertas. Esta seccion queda preparada para publicar perfiles, homenajes y material historico.',
+        'Copa Leyendas nace para reconocer a quienes empujaron la pelota a paleta durante anos en clubes, trinquetes y canchas abiertas. Esta seccion queda preparada para publicar perfiles, homenajes y material historico.',
       featured: true,
     },
     {
@@ -69,7 +69,7 @@ async function run() {
       title: 'Circuito anual y fechas aliadas',
       slug: 'circuito-anual-y-fechas-aliadas',
       excerpt:
-        'La web tambien queda lista para difundir otros torneos del calendario de pelota paleta.',
+        'La web tambien queda lista para difundir otros torneos del calendario de pelota a paleta.',
       body:
         'Ademas de la Copa Leyendas, la plataforma puede publicar torneos invitados, convocatorias y fechas previas o posteriores a noviembre para sostener la comunidad activa durante todo el ano.',
       featured: false,

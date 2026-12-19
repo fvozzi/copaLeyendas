@@ -27,6 +27,7 @@ export function SectionPage() {
         <p className="eyebrow">{sectionMeta[validSection].label}</p>
         <h1>{sectionMeta[validSection].intro}</h1>
       </div>
+      {validSection === 'torneos' && <nav className="tournament-type-nav" aria-label="Tipos de torneo"><span aria-current="page">Ediciones de Copa Leyendas</span><Link to="/agenda">Torneos amigos</Link></nav>}
       {validSection === 'torneos' && <TournamentArchive />}
       {validSection === 'historias' && <HistoryFeature />}
       {validSection === 'torneos' && posts.length > 0 && <div className="section-subheading"><p className="eyebrow">Actualidad</p><h2>Noticias y convocatorias</h2></div>}
@@ -67,8 +68,8 @@ function TournamentArchive() {
     </section>
     <div className="tournament-archive-note"><p className="eyebrow">El camino continúa</p><p>La Copa Leyendas Femme 2026 es una edición especial y única. Desde 2027, mujeres y varones compartirán una sola edición.</p></div>
     <div className="edition-card-grid">
-      <article className="edition-card edition-card-upcoming"><div className="edition-card-top"><span className="edition-status upcoming">Próximamente</span><span>Fecha tentativa</span></div><div><p className="eyebrow">Próxima Copa Leyendas</p><h2>{nextTournamentAnnouncement.name}</h2><p><strong>{nextTournamentAnnouncement.dateLabel}</strong></p><p>{nextTournamentAnnouncement.description}</p></div><div className="edition-card-legend"><span>Preinscripción</span><strong>{nextTournamentAnnouncement.preregistration}</strong></div><Link to="/preguntas-frecuentes" className="primary-button">Ver información</Link></article>
-      {tournamentEditions.map((edition) => <article key={edition.slug} className={`edition-card ${edition.specialEdition ? 'is-femme' : ''}`}><div className="edition-card-top"><span className={`edition-status ${edition.status}`}>{edition.status === 'finished' ? 'Finalizada' : 'Próximamente'}</span><span>{edition.dateLabel}</span></div><div><p className="eyebrow">{edition.specialEdition ? 'Edición especial' : `Copa Leyendas ${edition.year}`}</p><h2>{edition.name}</h2><p>{edition.summary}</p></div><div className="edition-card-legend"><span>Leyenda</span><strong>{edition.legendName}</strong></div><Link to={`/torneos/${edition.slug}`} className="primary-button">Ver edición</Link></article>)}
+      <article className="edition-card edition-card-upcoming"><div className="edition-card-top"><span className="edition-status upcoming">Próximamente</span><span>Fecha tentativa</span></div><div><p className="eyebrow">Próxima edición</p><h2>{nextTournamentAnnouncement.name}</h2><p><strong>{nextTournamentAnnouncement.dateLabel}</strong></p><p>{nextTournamentAnnouncement.description}</p></div><div className="edition-card-legend"><span>Preinscripción</span><strong>{nextTournamentAnnouncement.preregistration}</strong></div><Link to="/preguntas-frecuentes" className="primary-button">Ver información</Link></article>
+      {tournamentEditions.map((edition) => <article key={edition.slug} className={`edition-card ${edition.specialEdition ? 'is-femme' : ''}`}><div className="edition-card-top"><span className={`edition-status ${edition.status}`}>{edition.status === 'finished' ? 'Finalizada' : 'Próximamente'}</span><span>{edition.dateLabel}</span></div><div><p className="eyebrow">{edition.specialEdition ? 'Edición especial' : `Edición ${edition.year}`}</p><h2>{edition.name}</h2><p>{edition.summary}</p></div><div className="edition-card-legend"><span>Leyenda</span><strong>{edition.legendName}</strong></div><Link to={`/torneos/${edition.slug}`} className="primary-button">Ver edición</Link></article>)}
     </div>
   </div>;
 }
