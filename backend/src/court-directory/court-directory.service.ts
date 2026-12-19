@@ -12,6 +12,7 @@ export class CourtDirectoryService {
   private readonly geocodeCache = new Map<string, { latitude: number; longitude: number; displayName: string }>();
   private geocodeQueue = Promise.resolve();
   private nextGeocodeAt = 0;
+  private globalStatsCache: { expiresAt: number; value: ReturnType<typeof directoryStatsFromSummaries> } | null = null;
 
   constructor(
     @InjectRepository(CommunityCourt) private readonly courts: Repository<CommunityCourt>,
@@ -33,15 +34,16 @@ export class CourtDirectoryService {
     }).map(publicCourt);
   }
 
-  async catalog() {
+  async catalog(country?: string) {
+    const selectedCountry = country?.trim() || undefined;
     const courts = await this.courts.find({
-      where: { active: true },
+      where: selectedCountry ? { active: true, country: selectedCountry } : { active: true },
       select: {
-        id: true, name: true, organizationType: true, institutionName: true, crestStoredName: true,
+        id: true, name: true, organizationType: true, institutionName: true,
         country: true, province: true, locality: true, address: true, courtType: true,
         inaugurationDate: true, hasSchool: true, hasCourtKeeper: true, currentlyInUse: true, needsReview: true,
         latitude: true, longitude: true, locationConfirmed: true, createdAt: true,
-        history: true, contactName: true, contactPhone: true, contactEmail: true, contactUrl: true, contactInstagram: true,
+        contactName: true, contactPhone: true, contactEmail: true, contactUrl: true, contactInstagram: true,
         sourceName: true, sourceUrl: true,
       },
       order: { country: 'ASC', province: 'ASC', locality: 'ASC', name: 'ASC' },
@@ -64,7 +66,23 @@ export class CourtDirectoryService {
       for (const row of photoRows) photoCounts.set(Number(row.courtId), Number(row.count));
     }
     const items = courts.map((court) => publicCatalogCourt(court, groupsByCourt.get(court.id) ?? [], photoCounts.get(court.id) ?? 0));
-    return { items, stats: directoryStats(items) };
+    return { items, stats: selectedCountry ? await this.globalDirectoryStats() : directoryStats(items) };
+  }
+
+  private async globalDirectoryStats() {
+    if (this.globalStatsCache && this.globalStatsCache.expiresAt > Date.now()) return this.globalStatsCache.value;
+    const courtSummaries = await this.courts.find({
+      where: { active: true },
+      select: { id: true, country: true, province: true, locality: true },
+    });
+    const courtIds = courtSummaries.map((court) => court.id);
+    const groups = courtIds.length ? await this.courts.manager.getRepository(CommunityCourtPlayerGroup).find({
+      where: { courtId: In(courtIds) },
+      select: { courtId: true, playerCount: true },
+    }) : [];
+    const value = directoryStatsFromSummaries(courtSummaries, groups.reduce((total, group) => total + group.playerCount, 0));
+    this.globalStatsCache = { expiresAt: Date.now() + 5 * 60_000, value };
+    return value;
   }
 
   async details(ids: string) {
@@ -450,46 +468,40 @@ function publicCatalogCourt(court: CommunityCourt, groups: CommunityCourtPlayerG
     name: court.name,
     organizationType: court.organizationType,
     institutionName: court.institutionName,
-    crestUrl: court.crestStoredName ? `/api/public/court-directory/${court.id}/crest?v=${encodeURIComponent(court.crestStoredName)}` : null,
     country: court.country,
     province: court.province,
     locality: court.locality,
     address: court.address,
     courtType: court.courtType,
-    frontisFinish: null,
-    courtColor: null,
-    history: null,
     inaugurationDate: court.inaugurationDate,
-    contactName: null,
-    contactPhone: null,
-    contactEmail: null,
-    contactUrl: null,
-    contactInstagram: null,
     hasContact: Boolean(court.contactName || court.contactPhone || court.contactEmail || court.contactUrl || court.contactInstagram),
     hasPhotos: photoCount > 0,
     hasSchool: court.hasSchool,
-    hasCourtKeeper: court.hasCourtKeeper,
     currentlyInUse: court.currentlyInUse,
     needsReview: court.needsReview,
-    trinquetShareMaterial: null,
-    trinquetShareMaterialOther: null,
-    frontonWallOrientation: null,
-    frontonTambur: null,
-    frontonHasCacerola: null,
-    frontonBackType: null,
-    frontonReboundMaterial: null,
     latitude: Number(court.latitude),
     longitude: Number(court.longitude),
     locationConfirmed: court.locationConfirmed,
-    sourceName: court.sourceName,
-    sourceUrl: court.sourceUrl,
-    lengthMeters: null,
-    widthMeters: null,
+    sourceName: isFrontonsNetSource(court.sourceName, court.sourceUrl) ? 'Frontons.net' : court.sourceName,
     playerGroups: playerGroups.map(({ id, gender, minAge, maxAge, playerCount }) => ({ id, gender, minAge, maxAge, playerCount })),
-    photos: [],
     totalPlayers: playerGroups.reduce((total, group) => total + group.playerCount, 0),
     createdAt: court.createdAt,
-    searchText: normalize([court.name, court.institutionName, court.organizationType, court.locality, court.province, court.country, court.address, court.history, court.inaugurationDate, court.contactName, court.contactUrl, court.contactInstagram].filter(Boolean).join(' ')),
+    searchText: normalize([court.name, court.institutionName, court.organizationType, court.courtType, court.locality, court.province, court.country, court.address].filter(Boolean).join(' ')),
+  };
+}
+
+function directoryStatsFromSummaries(courts: Array<Pick<CommunityCourt, 'country' | 'province' | 'locality'>>, players: number) {
+  const countries = new Map<string, { country: string; count: number }>();
+  for (const court of courts) {
+    const key = normalize(court.country);
+    const current = countries.get(key);
+    countries.set(key, { country: current?.country ?? court.country.trim(), count: (current?.count ?? 0) + 1 });
+  }
+  return {
+    courts: courts.length,
+    localities: new Set(courts.map((court) => `${normalize(court.country)}|${normalize(court.province)}|${normalize(court.locality)}`)).size,
+    players,
+    byCountry: [...countries.values()].sort((left, right) => right.count - left.count || left.country.localeCompare(right.country, 'es', { sensitivity: 'base' })),
   };
 }
 

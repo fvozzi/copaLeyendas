@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CourtMap } from '../components/CourtMap';
 import { buildCourtPhotoSlides, CourtPhotoCarousel } from '../components/CourtPhotoCarousel';
 import { getPublicCourtCatalog, getPublicCourtDetails, resolveApiAssetUrl } from '../lib/api';
 import { ageRangeLabel, communityCourtOrganizationLabels, communityCourtTypeLabels, communityGenderLabels, courtFeatureLabels, frontonsNetHomepage, frontonsNetRecordUrl, isFrontonsNetCourt, pelotaCountries } from '../lib/court-directory';
@@ -10,6 +9,7 @@ export type CommunityCourtSort = 'DEFAULT' | 'NAME' | 'LOCALITY' | 'DISTANCE' | 
 type RecentCourtWindow = 'WEEK' | 'MONTH';
 const resultsPerPage = 24;
 const emptyStats: CommunityCourtDirectoryStats = { courts: 0, localities: 0, players: 0, byCountry: [] };
+const LazyCourtMap = lazy(() => import('../components/CourtMap').then((module) => ({ default: module.CourtMap })));
 
 export function CourtsDirectoryPage() {
   const [courts, setCourts] = useState<CommunityCourtCatalogItem[]>([]);
@@ -36,10 +36,39 @@ export function CourtsDirectoryPage() {
   const [carouselIndex, setCarouselIndex] = useState<number | null>(null);
   const [resultPage, setResultPage] = useState(1);
   const [recentWindow, setRecentWindow] = useState<RecentCourtWindow>('MONTH');
+  const initialCatalogCountry = useRef(country === 'Argentina' ? 'Argentina' : undefined);
+  const [worldCatalogLoaded, setWorldCatalogLoaded] = useState(initialCatalogCountry.current === undefined);
+  const catalogRequestId = useRef(0);
+  const mapViewportRef = useRef<HTMLDivElement>(null);
+  const [mapReady, setMapReady] = useState(() => typeof IntersectionObserver === 'undefined');
 
   useEffect(() => {
-    getPublicCourtCatalog().then((catalog) => { setCourts(catalog.items); setStats(catalog.stats); }).catch((reason: Error) => setError(reason.message)).finally(() => setLoading(false));
+    const requestId = ++catalogRequestId.current;
+    getPublicCourtCatalog(initialCatalogCountry.current).then((catalog) => {
+      if (requestId !== catalogRequestId.current) return;
+      setCourts(catalog.items); setStats(catalog.stats);
+    }).catch((reason: Error) => setError(reason.message)).finally(() => { if (requestId === catalogRequestId.current) setLoading(false); });
   }, []);
+
+  useEffect(() => {
+    if (country === 'Argentina' || worldCatalogLoaded) return;
+    const requestId = ++catalogRequestId.current;
+    setLoading(true); setError(null);
+    getPublicCourtCatalog().then((catalog) => {
+      if (requestId !== catalogRequestId.current) return;
+      setCourts(catalog.items); setStats(catalog.stats); setWorldCatalogLoaded(true);
+    }).catch((reason: Error) => {
+      if (requestId !== catalogRequestId.current) return;
+      setError(reason.message); setCountry('Argentina');
+    }).finally(() => { if (requestId === catalogRequestId.current) setLoading(false); });
+  }, [country, worldCatalogLoaded]);
+
+  useEffect(() => {
+    if (mapReady || !mapViewportRef.current || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setMapReady(true); observer.disconnect(); } }, { rootMargin: '500px 0px' });
+    observer.observe(mapViewportRef.current);
+    return () => observer.disconnect();
+  }, [mapReady, loading]);
 
   useEffect(() => {
     if (!window.matchMedia) return undefined;
@@ -197,7 +226,7 @@ export function CourtsDirectoryPage() {
     {error && <div className="inline-state" role="alert">{error}</div>}
     <div className="court-directory-view-toggle" aria-label="Vista de resultados"><button type="button" aria-pressed={mobileView === 'map'} className={mobileView === 'map' ? 'is-active' : ''} onClick={() => setMobileView('map')}>Mapa</button><button type="button" aria-pressed={mobileView === 'list'} className={mobileView === 'list' ? 'is-active' : ''} onClick={() => setMobileView('list')}>Listado</button></div>
     {loading ? <div className="inline-state">Cargando mapa de canchas...</div> : !visible.length ? <div className="edition-empty"><p className="eyebrow">Sin coincidencias</p><h2>No encontramos canchas con esos filtros</h2><p>Probá otra búsqueda o sumá una cancha que todavía no figure.</p><button type="button" className="secondary-button" onClick={clearFilters}>Limpiar filtros</button><Link to="/canchas/nueva" className="primary-button">Agregar cancha</Link></div> : <>
-      <div id="court-directory-map" className={`court-directory-map-view${mobileView === 'map' ? ' is-mobile-active' : ''}`}><CourtMap courts={visible} selectedCourtId={selectedCourtId} onCourtSelect={(court) => setSelectedCourtId(court.id)} onCourtDetails={showCourtDetails} className="court-directory-map" /></div>
+      <div ref={mapViewportRef} id="court-directory-map" className={`court-directory-map-view${mobileView === 'map' ? ' is-mobile-active' : ''}`}>{mapReady ? <Suspense fallback={<div className="court-map court-map-loading">Preparando el mapa...</div>}><LazyCourtMap courts={visible} selectedCourtId={selectedCourtId} onCourtSelect={(court) => setSelectedCourtId(court.id)} onCourtDetails={showCourtDetails} className="court-directory-map" /></Suspense> : <div className="court-map court-map-loading">El mapa se cargará al acercarte.</div>}</div>
       <div className={`court-directory-list-view${mobileView === 'list' ? ' is-mobile-active' : ''}`}><div className="community-court-grid">{pageCourts.map((court) => <article id={`cancha-${court.id}`} className={`community-court-card${court.id === selectedCourtId ? ' is-selected' : ''}`} key={court.id}>
       {(court.photos ?? []).length > 0 && <div className={`community-court-gallery${court.photos.length === 1 ? ' is-single' : ''}`}>{court.photos.map((photo, index) => <button type="button" key={photo.id} onClick={() => openCarousel(court.id, photo.id)} aria-label={`Abrir foto ${index + 1} de ${court.name}`}><img src={resolveApiAssetUrl(photo.url) ?? undefined} alt={`${court.name}, foto ${index + 1}`} loading="lazy" decoding="async" /></button>)}</div>}
       <div className="community-court-identity">

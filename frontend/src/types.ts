@@ -146,6 +146,21 @@ export interface CommunityCourtCatalog {
   stats: CommunityCourtDirectoryStats;
 }
 
+export type AgendaEntryType = 'FRIENDLY' | 'COPA_LEYENDAS';
+export interface AgendaPhoto { id: number; url: string; originalName?: string; caption: string | null; takenAt: string | null; }
+export interface AgendaEntry {
+  id: number; calendarId?: number; type: AgendaEntryType; title: string; description: string | null; startsAt: string; endsAt: string;
+  placeName: string; address: string | null; locality: string; province: string; country: string; latitude: number | null; longitude: number | null;
+  flyerUrl: string | null; flyerOriginalName?: string | null; published?: boolean; tournamentId: number | null;
+  friendlyTournament: { id?: number; slug: string; summary: string | null; photos?: AgendaPhoto[] } | null;
+}
+export interface AnnualAgenda { id: number; year: number; title: string; published?: boolean; entries: AgendaEntry[]; }
+export interface FriendlyTournamentDetail { id: number; slug: string; summary: string | null; entry: AgendaEntry; photos: AgendaPhoto[]; }
+export interface AgendaEntryPayload {
+  calendarId: number; type: AgendaEntryType; title: string; description?: string; startsAt: string; endsAt: string; placeName: string; address?: string;
+  locality: string; province: string; country: string; latitude?: number; longitude?: number; tournamentId?: number; published?: boolean; friendlySummary?: string; friendlySlug?: string;
+}
+
 export interface CommunityCourtPayload extends Omit<CommunityCourt, 'id' | 'totalPlayers' | 'createdAt' | 'playerGroups' | 'photos' | 'crestUrl' | 'courtType' | 'frontisFinish' | 'courtColor' | 'history'> {
   courtType: CommunityCourtType;
   frontisFinish: CommunityFrontisFinish;

@@ -33,6 +33,7 @@ import type {
   AnalyticsSummary,
   AdminCommunityCourt, AdminCommunityCourtDuplicatePage, AdminCommunityCourtPage, CommunityCourt, CommunityCourtCatalog, CommunityCourtPayload, CommunityCourtType, CommunityPlayerGender,
   CommunityCourtImportPreview, CommunityCourtImportResult,
+  AgendaEntry, AgendaEntryPayload, AnnualAgenda, FriendlyTournamentDetail,
 } from '../types';
 
 const configuredApiUrl = import.meta.env.VITE_API_URL;
@@ -58,8 +59,20 @@ export async function recordPageView(payload: { path: string; visitorId: string;
 export function getPublicCourts(filters: { search?: string; country?: string; courtType?: CommunityCourtType; gender?: CommunityPlayerGender; age?: number } = {}) {
   return request<CommunityCourt[]>(`/public/court-directory${buildQuery(filters)}`);
 }
-export function getPublicCourtCatalog() { return request<CommunityCourtCatalog>('/public/court-directory/catalog'); }
+export function getPublicCourtCatalog(country?: string) { return request<CommunityCourtCatalog>(`/public/court-directory/catalog${buildQuery({ country })}`); }
 export function getPublicCourtDetails(ids: number[]) { return request<CommunityCourt[]>(`/public/court-directory/details${buildQuery({ ids: ids.join(',') })}`); }
+export function getPublicAgenda(year?: number) { return request<AnnualAgenda[]>(`/public/agenda${buildQuery({ year })}`); }
+export function getPublicFriendlyTournament(slug: string) { return request<FriendlyTournamentDetail>(`/public/agenda/friendly/${encodeURIComponent(slug)}`); }
+export function getAdminAgenda() { return request<AnnualAgenda[]>('/agenda', {}, true); }
+export function createAgendaCalendar(payload: { year: number; title: string; published?: boolean }) { return request<AnnualAgenda>('/agenda/calendars', { method: 'POST', body: JSON.stringify(payload) }, true); }
+export function saveAgendaEntry(payload: AgendaEntryPayload, flyer?: File | null, photos: File[] = [], id?: number) {
+  const body = new FormData();
+  for (const [key, value] of Object.entries(payload)) if (value !== undefined && value !== null) body.append(key, String(value));
+  if (flyer) body.append('flyer', flyer, flyer.name);
+  for (const photo of photos) body.append('photos', photo, photo.name);
+  return request<AgendaEntry>(id ? `/agenda/entries/${id}` : '/agenda/entries', { method: id ? 'PATCH' : 'POST', body }, true);
+}
+export function deleteAgendaEntry(id: number) { return request<{ id: number }>(`/agenda/entries/${id}`, { method: 'DELETE' }, true); }
 export function searchCommunityCourtLocation(params: { query: string; countryCode?: string }) {
   return request<{ latitude: number; longitude: number; displayName: string }>(`/public/court-directory/geocode${buildQuery(params)}`);
 }

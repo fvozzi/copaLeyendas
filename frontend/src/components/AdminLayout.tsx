@@ -30,6 +30,7 @@ export function AdminLayout() {
           {isDirector && <NavLink to="/app/contenidos" className="admin-nav-link">
             Contenidos
           </NavLink>}
+          {isDirector && <NavLink to="/app/agenda" className="admin-nav-link">Agenda anual</NavLink>}
           {isDirector && <NavLink to="/app/inscripciones" className="admin-nav-link">
             Inscripciones
           </NavLink>}

@@ -15,9 +15,9 @@ export class CourtDirectoryController {
   }
 
   @Get('catalog')
-  catalog(@Res({ passthrough: true }) response: Response) {
-    response.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
-    return this.directory.catalog();
+  catalog(@Query('country') country: string | undefined, @Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+    return this.directory.catalog(country);
   }
 
   @Get('details')

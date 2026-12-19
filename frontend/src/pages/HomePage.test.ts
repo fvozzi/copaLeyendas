@@ -2,10 +2,10 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
-import { getPublicPosts } from '../lib/api';
+import { getPublicAgenda, getPublicPosts } from '../lib/api';
 import { HomePage } from './HomePage';
 
-vi.mock('../lib/api', () => ({ getPublicPosts: vi.fn() }));
+vi.mock('../lib/api', () => ({ getPublicPosts: vi.fn(), getPublicAgenda: vi.fn() }));
 
 let root: Root;
 let container: HTMLDivElement;
@@ -19,6 +19,7 @@ afterEach(async () => {
 it('announces the tentative 2027 edition without exposing registration', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.mocked(getPublicPosts).mockResolvedValue([]);
+  vi.mocked(getPublicAgenda).mockResolvedValue([]);
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -37,4 +38,5 @@ it('announces the tentative 2027 edition without exposing registration', async (
   expect(container.querySelector('a[href="/secciones/canchas"]')).toBeNull();
   expect(container.querySelector('.section-grid a[href="/canchas"]')?.textContent).toContain('Abrir mapa');
   expect(container.querySelectorAll('.section-grid .section-card')).toHaveLength(3);
+  expect(container.querySelector('a[href="/agenda"]')?.textContent).toContain('Ver agenda completa');
 });

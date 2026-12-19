@@ -74,6 +74,7 @@ it('orders filtered results by name, players, age and distance without mutating 
 
 it('starts with collapsed filters on mobile and lets the user expand them', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.mocked(getPublicCourtCatalog).mockClear();
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
   const container = document.createElement('div'); document.body.append(container);
   const root = createRoot(container);
@@ -97,6 +98,11 @@ it('starts with collapsed filters on mobile and lets the user expand them', asyn
   expect(sortSelect.options).toHaveLength(7);
   expect([...sortSelect.options].map((option) => option.textContent)).toContain('Distancia a mi ubicación');
   expect(container.querySelector('.court-directory-view-toggle button[aria-pressed="true"]')?.textContent).toBe('Mapa');
+  expect(getPublicCourtCatalog).toHaveBeenCalledWith('Argentina');
+
+  const worldButton = [...container.querySelectorAll<HTMLButtonElement>('.court-directory-argentina-actions button')].find((button) => button.textContent === 'Ver el mapa mundial')!;
+  await act(async () => worldButton.click());
+  expect(getPublicCourtCatalog).toHaveBeenLastCalledWith();
 
   await act(async () => toggle.click());
   expect(toggle.getAttribute('aria-expanded')).toBe('true');

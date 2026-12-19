@@ -44,12 +44,17 @@ describe('community court directory', () => {
     const photos = { createQueryBuilder: vi.fn(() => photoQuery) };
     const service = new CourtDirectoryService(repository as never, photos as never);
 
-    await expect(service.catalog()).resolves.toMatchObject({
+    const result = await service.catalog('Argentina');
+    expect(result).toMatchObject({
       stats: { courts: 1, localities: 1, players: 24, byCountry: [{ country: 'Argentina', count: 1 }] },
-      items: [{ id: 1, photos: [], hasPhotos: true, hasContact: true, totalPlayers: 24, history: null, sourceName: 'Frontons.net', sourceUrl: 'https://www.frontons.net/fronton/1' }],
+      items: [{ id: 1, hasPhotos: true, hasContact: true, totalPlayers: 24, sourceName: 'Frontons.net' }],
     });
+    expect(result.items[0]).not.toHaveProperty('photos');
+    expect(result.items[0]).not.toHaveProperty('history');
+    expect(result.items[0]).not.toHaveProperty('sourceUrl');
+    expect(repository.find).toHaveBeenCalledWith(expect.objectContaining({ where: { active: true, country: 'Argentina' } }));
     expect(repository.find).toHaveBeenCalledWith(expect.not.objectContaining({ relations: expect.anything() }));
-    expect(groupRepository.find).toHaveBeenCalledTimes(1);
+    expect(groupRepository.find).toHaveBeenCalledTimes(2);
   });
 
   it('rejects an inverted age range before saving', async () => {

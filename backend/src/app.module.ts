@@ -18,6 +18,7 @@ import { BackupsModule } from './backups/backups.module';
 import { ActivityModule } from './activity/activity.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { CourtDirectoryModule } from './court-directory/court-directory.module';
+import { AgendaModule } from './agenda/agenda.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { CourtDirectoryModule } from './court-directory/court-directory.module';
     ActivityModule,
     AnalyticsModule,
     CourtDirectoryModule,
+    AgendaModule,
   ],
   controllers: [AppController],
 })

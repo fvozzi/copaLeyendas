@@ -1,19 +1,22 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getPublicPosts } from '../lib/api';
+import { getPublicAgenda, getPublicPosts } from '../lib/api';
 import { publicSectionKeys, sectionMeta, tournamentHighlights, tournamentStory } from '../lib/content';
-import type { ContentPost } from '../types';
+import type { AnnualAgenda, ContentPost } from '../types';
 import copaLeyendasLogos from '../assets/copa-leyendas-logos.png';
+import { AnnualCalendar } from '../components/AnnualCalendar';
 
 export function HomePage() {
   const [posts, setPosts] = useState<ContentPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [calendar, setCalendar] = useState<AnnualAgenda | null>(null);
 
   useEffect(() => {
     getPublicPosts()
       .then(setPosts)
       .finally(() => setLoading(false));
   }, []);
+  useEffect(() => { getPublicAgenda().then((items) => setCalendar(items[0] ?? null)).catch(() => undefined); }, []);
 
   const featuredPosts = posts.filter((post) => post.featured && publicSectionKeys.includes(post.section)).slice(0, 3);
   return (
@@ -55,6 +58,11 @@ export function HomePage() {
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="content-band home-agenda-band">
+        <div className="section-heading agenda-heading"><div><p className="eyebrow">Agenda federal</p><h2>{calendar ? `Calendario ${calendar.year}` : 'Calendario anual'}</h2><p>Torneos de Copa Leyendas y encuentros amigos, con sus fechas y lugares.</p></div><Link to="/agenda" className="secondary-button">Ver agenda completa</Link></div>
+        {calendar ? <AnnualCalendar calendar={calendar} compact /> : <div className="inline-state">Próximamente publicaremos las fechas del año.</div>}
       </section>
 
       <section className="content-band">
