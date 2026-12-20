@@ -37,6 +37,7 @@ export function HomePage() {
               </Link>
               <Link to="/preguntas-frecuentes" className="secondary-button">Preguntas frecuentes</Link>
               <Link to="/canchas" className="secondary-button">{sectionMeta.canchas.label}</Link>
+              <Link to="/agenda" className="secondary-button">Calendario</Link>
             </div>
           </div>
 

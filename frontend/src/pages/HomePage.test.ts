@@ -36,9 +36,10 @@ it('announces the tentative 2027 edition without exposing registration', async (
   expect(container.querySelector('a[href="/inscripcion"]')).toBeNull();
   expect(container.querySelector('a[href="/preguntas-frecuentes"]')).not.toBeNull();
   expect([...container.querySelectorAll('.hero-actions a')].find((item) => item.textContent?.trim() === 'Mapa de Canchas')?.getAttribute('href')).toBe('/canchas');
+  expect([...container.querySelectorAll('.hero-actions a')].find((item) => item.textContent?.trim() === 'Calendario')?.getAttribute('href')).toBe('/agenda');
   expect(container.querySelector('a[href="/secciones/leyendas"]')).toBeNull();
   expect(container.querySelector('a[href="/secciones/canchas"]')).toBeNull();
   expect(container.querySelector('.section-grid a[href="/canchas"]')?.textContent).toContain('Abrir mapa');
   expect(container.querySelectorAll('.section-grid .section-card')).toHaveLength(3);
-  expect(container.querySelector('a[href="/agenda"]')?.textContent).toContain('Ver calendario completo');
+  expect(container.querySelector('.home-agenda-band a[href="/agenda"]')?.textContent).toContain('Ver calendario completo');
 });
