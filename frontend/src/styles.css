@@ -4063,10 +4063,9 @@ textarea {
 
 .analytics-chart-column {
   display: grid;
-  grid-template-rows: 1.2rem minmax(120px, 1fr) 1.4rem;
+  grid-template-rows: 1.2rem 160px 1.4rem;
   flex: 1 0 28px;
   min-width: 28px;
-  height: 205px;
   align-items: end;
   text-align: center;
 }
@@ -4077,10 +4076,18 @@ textarea {
   font-size: 0.68rem;
 }
 
-.analytics-chart-column > div {
+.analytics-chart-track {
+  display: flex;
+  width: 100%;
+  height: 160px;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.analytics-chart-bar {
+  display: block;
   width: min(100%, 38px);
   min-height: 4px;
-  margin: 0 auto;
   border-radius: 5px 5px 0 0;
   background: linear-gradient(180deg, var(--coral), var(--clay));
 }

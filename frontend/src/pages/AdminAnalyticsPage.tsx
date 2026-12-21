@@ -30,7 +30,31 @@ export function AdminAnalyticsPage() {
         <article className="stat-card"><p className="stat-label">Páginas por visitante</p><strong>{summary.visitors ? (summary.views / summary.visitors).toFixed(1) : '0'}</strong><span>Promedio del período</span></article>
       </div>
 
-      <section className="data-card analytics-daily-card"><h2>Evolución diaria</h2>{summary.daily.length ? <div className="analytics-chart" aria-label="Visitas diarias">{summary.daily.map((item) => <div className="analytics-chart-column" key={item.date} title={`${item.date}: ${item.views} visitas, ${item.visitors} visitantes`}><span>{item.views}</span><div style={{ height: `${Math.max(4, (item.views / maxDailyViews) * 100)}%` }} /><small>{shortDate(item.date)}</small></div>)}</div> : <p className="field-hint">Todavía no hay visitas registradas en este período.</p>}</section>
+      <section className="data-card analytics-daily-card">
+        <h2>Evolución diaria</h2>
+        {summary.daily.length ? (
+          <div className="analytics-chart" aria-label="Visitas diarias">
+            {summary.daily.map((item) => {
+              const barHeight = Math.max(4, (item.views / maxDailyViews) * 100);
+              return (
+                <div
+                  className="analytics-chart-column"
+                  key={item.date}
+                  title={`${item.date}: ${item.views} visitas, ${item.visitors} visitantes`}
+                >
+                  <span>{item.views}</span>
+                  <div className="analytics-chart-track" aria-hidden="true">
+                    <i className="analytics-chart-bar" style={{ height: `${barHeight}%` }} />
+                  </div>
+                  <small>{shortDate(item.date)}</small>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="field-hint">Todavía no hay visitas registradas en este período.</p>
+        )}
+      </section>
 
       <div className="analytics-grid">
         <Ranking title="Secciones más usadas" items={summary.sections} />

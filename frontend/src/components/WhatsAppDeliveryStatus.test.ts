@@ -7,7 +7,9 @@ import { WhatsAppDeliveryStatus } from './WhatsAppDeliveryStatus';
 const render = (values: Partial<RegistrationAccessGrant>) => renderToStaticMarkup(createElement(WhatsAppDeliveryStatus, { grant: values as RegistrationAccessGrant }));
 it('distinguishes accepted sends without confirmation from delivered and read messages', () => {
   expect(render({})).toContain('Sin envío registrado');
-  expect(render({ whatsappSentAt: '2026-09-16T19:50:00Z' })).toContain('Sin confirmación de entrega');
+  const accepted = render({ whatsappSentAt: '2026-09-16T19:50:00Z' });
+  expect(accepted).toContain('Aceptado por Meta');
+  expect(accepted).toContain('todavía no confirmó el envío ni la entrega');
   for (const [status, label] of [['delivered', 'Entregado'], ['read', 'Leído']] as const) {
     const html = render({ whatsappDelivery: { messageId: 'one', status, statusAt: '2026-09-16T19:51:00Z', errorCode: null, errorMessage: null } });
     expect(html).toContain(label);

@@ -133,6 +133,23 @@ it('filters active access grants that have not been used', async () => {
   expect(grid.textContent).not.toContain('Equipo revocado');
 });
 
+it('opens and copies the complete registration link without depending on WhatsApp delivery', async () => {
+  await render();
+  const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  const expected = `${window.location.origin}/inscripcion?token=PENDIENTE`;
+  const openButton = [...container.querySelectorAll<HTMLButtonElement>('button')]
+    .find((button) => button.textContent === 'Abrir inscripción' && !button.disabled)!;
+  const copyButton = [...container.querySelectorAll<HTMLButtonElement>('button')]
+    .find((button) => button.textContent === 'Copiar enlace' && !button.disabled)!;
+  await act(async () => openButton.click());
+  await act(async () => copyButton.click());
+  expect(open).toHaveBeenCalledWith(expected, '_blank', 'noopener,noreferrer');
+  expect(writeText).toHaveBeenCalledWith(expected);
+  expect(container.textContent).toContain('Enlace de inscripción copiado para Equipo pendiente');
+});
+
 it('confirms and sends a bulk CUIL request from the enabled teams heading', async () => {
   await render();
   vi.mocked(getCuilWhatsAppPreview).mockResolvedValue({ pending: 2, withoutPhone: 1, complete: 4 });

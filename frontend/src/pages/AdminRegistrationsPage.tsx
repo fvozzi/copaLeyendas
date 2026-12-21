@@ -65,6 +65,12 @@ const money = new Intl.NumberFormat("es-AR", {
   maximumFractionDigits: 0,
 });
 
+export function registrationAccessUrl(token: string, origin = window.location.origin) {
+  const url = new URL("/inscripcion", origin);
+  url.searchParams.set("token", token);
+  return url.toString();
+}
+
 export function AdminRegistrationsPage() {
   const creatingGrant = useRef(false);
   const loadSequence = useRef(0);
@@ -623,14 +629,27 @@ export function AdminRegistrationsPage() {
                 {sendingCuilGrantId === item.id ? "Enviando CUIL..." : "Pedir CUIL"}
               </button>
               <button
+                type="button"
                 className="inline-link"
+                disabled={item.status !== "ACTIVE"}
+                title={item.status === "ACTIVE" ? "Abrir el formulario de esta inscripción" : "El token ya no está activo"}
+                onClick={() => window.open(registrationAccessUrl(item.token), "_blank", "noopener,noreferrer")}
+              >
+                Abrir inscripción
+              </button>
+              <button
+                type="button"
+                className="inline-link"
+                disabled={item.status !== "ACTIVE"}
+                title={item.status === "ACTIVE" ? "Copiar el enlace completo del formulario" : "El token ya no está activo"}
                 onClick={() =>
                   navigator.clipboard
-                    .writeText(item.token)
-                    .then(() => setSuccess(`Token copiado: ${item.token}`))
+                    .writeText(registrationAccessUrl(item.token))
+                    .then(() => setSuccess(`Enlace de inscripción copiado para ${item.locality.name}.`))
+                    .catch(() => setError("No se pudo copiar el enlace. Abrí la inscripción y copiá la dirección del navegador."))
                 }
               >
-                Copiar
+                Copiar enlace
               </button>
               {item.status === "USED" ||
               (item.status === "REVOKED" && item.consumedAt) ? (

@@ -62,7 +62,9 @@ La plantilla debe conservar cuatro parámetros de cuerpo, en el orden contacto, 
 1. Confirmar **Aprobada** en Meta y desplegar el backend.
 2. Seleccionar un equipo activo cuyo contacto haya aceptado recibir la comunicación de inscripción.
 3. Pulsar **Enviar WhatsApp** y comprobar la recepción y el enlace desde ese celular.
-4. **Último WhatsApp** registra aceptación, no entrega. La columna **Entrega WhatsApp** muestra Aceptado, Enviado, Entregado, Leído o Fallido, con la fecha informada por Meta y el código/motivo cuando falla. Aceptado y Enviado muestran «Sin confirmación de entrega» hasta recibir el evento correspondiente. La tabla se actualiza automáticamente cada 30 segundos mientras está visible, y al volver a la pestaña.
+4. **Último WhatsApp** registra aceptación, no entrega. La columna **Entrega WhatsApp** muestra Aceptado por Meta, Enviado, Entregado, Leído o Fallido, con la fecha informada por Meta y el código/motivo cuando falla. Aceptado por Meta y Enviado aclaran que todavía no existe confirmación de entrega. La tabla se actualiza automáticamente cada 30 segundos mientras está visible, y al volver a la pestaña.
+
+Para probar varias inscripciones con un mismo teléfono, usar **Abrir inscripción** o **Copiar enlace** desde el ABM. Enviar muchas plantillas consecutivas al mismo destinatario no representa el uso real y puede activar los límites de frecuencia de Meta. No se debe interpretar una respuesta HTTP aceptada como entrega.
 
 ## Seguimiento de entrega
 
