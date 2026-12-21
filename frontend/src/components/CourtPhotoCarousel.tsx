@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { resolveApiAssetUrl } from '../lib/api';
 import type { CommunityCourt } from '../types';
 
+type CourtPhotoSource = Pick<CommunityCourt, 'id' | 'name' | 'institutionName'> & {
+  photos?: CommunityCourt['photos'];
+};
+
 export interface CourtPhotoSlide {
   courtId: number;
   courtName: string;
@@ -13,8 +17,8 @@ export interface CourtPhotoSlide {
   courtPhotoCount: number;
 }
 
-export function buildCourtPhotoSlides(courts: CommunityCourt[]): CourtPhotoSlide[] {
-  return courts.flatMap((court) => court.photos.map((photo, index) => ({
+export function buildCourtPhotoSlides(courts: CourtPhotoSource[]): CourtPhotoSlide[] {
+  return courts.flatMap((court) => (court.photos ?? []).map((photo, index) => ({
     courtId: court.id,
     courtName: court.name,
     institutionName: court.institutionName,
@@ -22,7 +26,7 @@ export function buildCourtPhotoSlides(courts: CommunityCourt[]): CourtPhotoSlide
     url: photo.url,
     originalName: photo.originalName,
     courtPhotoIndex: index + 1,
-    courtPhotoCount: court.photos.length,
+    courtPhotoCount: court.photos?.length ?? 0,
   })));
 }
 

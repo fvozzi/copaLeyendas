@@ -18,6 +18,10 @@ const minimalCourt = (id: number, name: string, photos: CommunityCourt['photos']
   lengthMeters: null, widthMeters: null, totalPlayers: 1, createdAt: '', playerGroups: [{ gender: 'MALE', minAge: 20, maxAge: 60, playerCount: 1 }],
 });
 
+it('accepts optimized catalog entries before their photos are loaded', () => {
+  expect(buildCourtPhotoSlides([{ id: 1, name: 'Cancha resumida', institutionName: 'Club' }])).toEqual([]);
+});
+
 it('flattens the photos in visible court order and advances to the next court', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const slides = buildCourtPhotoSlides([
