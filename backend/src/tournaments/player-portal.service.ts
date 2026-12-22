@@ -1,8 +1,10 @@
 import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Raw, Repository } from 'typeorm';
 import webPush from 'web-push';
+import { Player } from '../players/player.entity';
+import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
 import { PairRegistration } from '../registrations/pair-registration.entity';
 import { RegistrationStatus } from '../registrations/registration.enums';
 import { MatchStatus, TournamentStatus } from './tournament.enums';
@@ -25,6 +27,8 @@ export class PlayerPortalService {
     @InjectRepository(Tournament) private readonly tournaments: Repository<Tournament>,
     @InjectRepository(TournamentCategory) private readonly categories: Repository<TournamentCategory>,
     @InjectRepository(PairRegistration) private readonly registrations: Repository<PairRegistration>,
+    @InjectRepository(Player) private readonly players: Repository<Player>,
+    @InjectRepository(TournamentPlayerAssignment) private readonly assignments: Repository<TournamentPlayerAssignment>,
     @InjectRepository(TournamentScheduleSlot) private readonly slots: Repository<TournamentScheduleSlot>,
     @InjectRepository(PlayerPushSubscription) private readonly subscriptions: Repository<PlayerPushSubscription>,
     config: ConfigService,
@@ -61,7 +65,16 @@ export class PlayerPortalService {
       relations: { locality: true, category: true, accessGrant: true },
       order: { id: 'ASC' },
     }) : [];
-    const ownRegistrations = registrations.filter((registration) => registrationDocuments(registration).some((value) => value === documentNumber));
+    const canonicalPlayer = await this.players.findOne({ where: { dni: normalizedDocumentWhere(documentNumber) } });
+    const playerAssignments = canonicalPlayer ? await this.assignments.find({
+      where: { tournamentId: tournament.id, playerId: canonicalPlayer.id },
+    }) : [];
+    const belongsByEditionRoster = (registration: PairRegistration) => playerAssignments.some((assignment) =>
+      assignment.localityId === registration.localityId
+      && (assignment.categoryId === null || assignment.categoryId === registration.categoryId));
+    const ownRegistrations = registrations.filter((registration) =>
+      registrationDocuments(registration).some((value) => value === documentNumber)
+      || belongsByEditionRoster(registration));
     if (!ownRegistrations.length) throw new NotFoundException('No encontramos una inscripción confirmada para ese número de documento en el torneo activo.');
 
     const allSlots = await this.slots.find({
@@ -78,7 +91,7 @@ export class PlayerPortalService {
     const nextMatch = matches
       .filter((match) => !finalStatuses.has(match.status as MatchStatus))
       .sort((left, right) => timeValue(left.estimatedAt ?? left.scheduledAt) - timeValue(right.estimatedAt ?? right.scheduledAt) || left.sequence - right.sequence)[0] ?? null;
-    const player = playerForDocument(ownRegistrations, documentNumber);
+    const player = canonicalPlayer ? { name: canonicalPlayer.fullName } : playerForDocument(ownRegistrations, documentNumber);
 
     return {
       tournament: { id: tournament.id, name: tournament.name, startsAt: tournament.startsAt, endsAt: tournament.endsAt, city: tournament.city },
@@ -252,6 +265,12 @@ export class PlayerPortalService {
 
 export function normalizeDocument(value: string) {
   return value.normalize('NFKC').toUpperCase().replace(/[^0-9A-Z]/g, '');
+}
+
+function normalizedDocumentWhere(value: string) {
+  return Raw((alias) => `UPPER(REGEXP_REPLACE(COALESCE(${alias}, ''), '[^A-Za-z0-9]', '', 'g')) = :normalizedDocument`, {
+    normalizedDocument: normalizeDocument(value),
+  });
 }
 
 function registrationDocuments(registration: PairRegistration) {

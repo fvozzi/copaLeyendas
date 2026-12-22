@@ -52,6 +52,7 @@ export function MyCopaPage() {
 
   const completedMatches = useMemo(() => dashboard?.matches.filter((match) => match.status === 'PLAYED') ?? [], [dashboard]);
   const upcomingMatches = useMemo(() => dashboard?.matches.filter((match) => !['PLAYED', 'CANCELLED'].includes(match.status)) ?? [], [dashboard]);
+  const followingMatches = useMemo(() => upcomingMatches.filter((match) => match.id !== dashboard?.nextMatch?.id), [dashboard, upcomingMatches]);
 
   async function lookup(event?: FormEvent) {
     event?.preventDefault();
@@ -175,6 +176,8 @@ export function MyCopaPage() {
 
     {dashboard.nextMatch ? <NextMatchCard match={dashboard.nextMatch} updatedAt={dashboard.estimateUpdatedAt} /> : <article className="my-copa-next is-empty"><p className="eyebrow">Próximo partido</p><h2>No hay otro partido confirmado</h2><p>Si avanzás a otra instancia, aparecerá acá cuando quede definido el cruce.</p></article>}
 
+    {followingMatches.length > 0 && <section className="my-copa-list my-copa-following"><div><p className="eyebrow">Después</p><h2>Tus siguientes partidos</h2><p className="my-copa-help">Estos horarios son tentativos y pueden desplazarse según la duración de los partidos anteriores.</p></div><div className="my-copa-match-grid">{followingMatches.map((match) => <MatchCard match={match} key={match.id} tentative />)}</div></section>}
+
     <section className="my-copa-actions" aria-label="Aplicación y avisos">
       <article><p className="eyebrow">Acceso rápido</p><h2>Instalá Mi Copa</h2><p>Queda como una app en la pantalla de tu teléfono y se actualiza sola.</p>
         {installed ? <span className="my-copa-ok">Instalada en este dispositivo</span> : installPrompt ? <button type="button" className="secondary-button" onClick={install}>Instalar Mi Copa</button> : <p className="my-copa-help">En iPhone: Compartir → Agregar a inicio. En Android: menú del navegador → Instalar aplicación.</p>}
@@ -187,9 +190,9 @@ export function MyCopaPage() {
 
     <section className="my-copa-team"><div><p className="eyebrow">Tu equipo</p><h2>{dashboard.teams.map((team) => team.name).join(' · ')}</h2></div>{dashboard.teams.map((team) => <article key={team.id}><strong>{team.category}</strong><span>{team.players.join(' · ')}</span></article>)}</section>
 
-    <section className="my-copa-list"><div><p className="eyebrow">Programa personal</p><h2>Tus partidos</h2></div>
-      {upcomingMatches.length > 0 && <div className="my-copa-match-grid">{upcomingMatches.map((match) => <MatchCard match={match} key={match.id} />)}</div>}
+    <section className="my-copa-list"><div><p className="eyebrow">Programa personal</p><h2>Historial</h2></div>
       {completedMatches.length > 0 && <><h3>Jugados</h3><div className="my-copa-match-grid is-completed">{completedMatches.map((match) => <MatchCard match={match} key={match.id} />)}</div></>}
+      {completedMatches.length === 0 && <p className="my-copa-help">Todavía no tenés partidos jugados en esta edición.</p>}
     </section>
   </section>;
 }
@@ -202,8 +205,8 @@ function NextMatchCard({ match, updatedAt }: { match: PlayerPortalMatch; updated
   </article>;
 }
 
-function MatchCard({ match }: { match: PlayerPortalMatch }) {
-  return <article className="my-copa-match"><div><span className="my-copa-match-sequence">P{match.sequence}</span><p>{match.category} · {stageLabel(match.stage, match.zoneName)}</p></div><h3>{match.opponent?.name ?? 'Rival a definir'}</h3><p>{match.status === 'PLAYED' && match.score ? `${match.score.own} – ${match.score.opponent}` : formatDateTime(match.estimatedAt ?? match.scheduledAt)}</p><small>{match.court?.venue?.name ?? 'Sede a confirmar'}{match.court ? ` · ${match.court.name}` : ''}</small></article>;
+function MatchCard({ match, tentative = false }: { match: PlayerPortalMatch; tentative?: boolean }) {
+  return <article className="my-copa-match"><div><span className="my-copa-match-sequence">P{match.sequence}</span><p>{match.category} · {stageLabel(match.stage, match.zoneName)}</p></div><h3>{match.opponent?.name ?? 'Rival a definir'}</h3><p>{match.status === 'PLAYED' && match.score ? `${match.score.own} – ${match.score.opponent}` : formatDateTime(match.estimatedAt ?? match.scheduledAt)}</p><small>{match.court?.venue?.name ?? 'Sede a confirmar'}{match.court ? ` · ${match.court.name}` : ''}</small>{tentative && <span className="my-copa-match-note">Horario tentativo</span>}</article>;
 }
 
 function firstName(value?: string) { return value?.trim().split(/\s+/)[0] || 'jugador/a'; }

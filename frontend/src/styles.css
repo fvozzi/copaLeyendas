@@ -129,6 +129,8 @@
 .my-copa-match small { color: var(--ink-soft); }
 .my-copa-match-sequence { display: inline-grid; min-width: 2.4rem; min-height: 2rem; place-items: center; border-radius: 7px; color: white; background: var(--clay); font-weight: 900; }
 .my-copa-match-grid.is-completed { opacity: 0.72; }
+.my-copa-following { border-color: rgba(211, 99, 69, 0.32); }
+.my-copa-match-note { justify-self: start; padding: 0.25rem 0.45rem; border-radius: 999px; background: rgba(211, 99, 69, 0.13); color: #9b3f27; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; }
 
 @media (max-width: 760px) {
   .my-copa-page { padding: 1.25rem 0.8rem 2.5rem; }
