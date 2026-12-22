@@ -43,6 +43,19 @@ async function renderPage(path = '/inscripcion?token=COPA-TEST') {
 }
 
 describe('registration form', () => {
+  it('shows the registration contacts separated for Damas and Masculino', async () => {
+    await renderPage();
+    const contacts = container.querySelector('.registration-contacts')!;
+    expect(contacts.textContent).toContain('Damas');
+    expect(contacts.textContent).toContain('Sonia: (011) 69338065');
+    expect(contacts.textContent).toContain('Mel: (011) 37768403');
+    expect(contacts.textContent).toContain('Masculino');
+    expect(contacts.textContent).toContain('Renato: +54 9 11 2258-3837');
+    expect(contacts.textContent).toContain('Facundo: +54 9 11 3027-6632');
+    expect(contacts.querySelector('a[href="https://wa.me/5491122583837"]')).not.toBeNull();
+    expect(contacts.querySelector('a[href="https://wa.me/5491130276632"]')).not.toBeNull();
+  });
+
   it.each([false, true])('requires a new proof for a substitute unless fee waived (%s), keeping previous files', async (feeWaived) => {
     vi.mocked(getPublicRegistrationAccess).mockResolvedValue({ ...grant, feeWaived, registration: {
       fields: { representingText: 'Junín', heardAboutSource: 'CLUB', contactEmail: 'team@example.com',

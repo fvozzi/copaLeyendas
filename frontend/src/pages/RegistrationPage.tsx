@@ -297,7 +297,11 @@ export function RegistrationPage() {
             Primero ingresas el token entregado por la organizacion. Si el token esta activo, se
             abre el formulario para cargar hasta 3 jugadores/as y completar la inscripcion.
           </p> : <p>Completá los datos de tu equipo para finalizar la inscripción.</p>}
-          <p><strong>Consultas y asesoramiento con respecto al formulario</strong><br />Mel: (011) 37768403 / Sonia: (011) 69338065</p>
+          <div className="registration-contacts">
+            <strong>Consultas y asesoramiento con respecto al formulario</strong>
+            <p><span>Damas</span><a href="https://wa.me/5491169338065" target="_blank" rel="noreferrer">Sonia: (011) 69338065</a><a href="https://wa.me/5491137768403" target="_blank" rel="noreferrer">Mel: (011) 37768403</a></p>
+            <p><span>Masculino</span><a href="https://wa.me/5491122583837" target="_blank" rel="noreferrer">Renato: +54 9 11 2258-3837</a><a href="https://wa.me/5491130276632" target="_blank" rel="noreferrer">Facundo: +54 9 11 3027-6632</a></p>
+          </div>
       </div>
 
       {!access && !successMessage ? <form className="token-card" onSubmit={handleTokenSubmit}>

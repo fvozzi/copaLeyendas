@@ -163,6 +163,11 @@
 .my-copa-zone-match.is-possible { border-color: rgba(211, 99, 69, 0.3); background: #fff8f5; }
 .my-copa-possibilities { padding-top: 1.25rem; border-top: 1px solid rgba(18, 63, 57, 0.12); }
 .my-copa-possibilities h3 { margin: 0.15rem 0; color: var(--forest); }
+.registration-contacts { display: grid; gap: 0.45rem; margin-top: 1rem; }
+.registration-contacts > strong { color: var(--forest); }
+.registration-contacts p { display: flex; flex-wrap: wrap; gap: 0.35rem 0.8rem; margin: 0; }
+.registration-contacts p > span { min-width: 6.5rem; color: var(--forest); font-weight: 800; }
+.registration-contacts a { color: inherit; font-weight: 650; text-decoration: underline; text-decoration-color: rgba(211, 99, 69, 0.55); text-underline-offset: 0.16rem; }
 
 @media (max-width: 760px) {
   .my-copa-page { padding: 1rem 0.65rem 2.5rem; }
