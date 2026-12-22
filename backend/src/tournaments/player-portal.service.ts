@@ -14,6 +14,8 @@ import { TournamentScheduleSlot } from './tournament-schedule-slot.entity';
 import { programRelations } from './program-view';
 import { PlayerPushSubscription } from './player-push-subscription.entity';
 import type { PlayerPushSubscriptionDto } from './player-portal.dto';
+import { ZoneEntry } from './zone-entry.entity';
+import { standings } from './zone-standings';
 
 const finalStatuses = new Set([MatchStatus.PLAYED, MatchStatus.CANCELLED]);
 
@@ -29,6 +31,7 @@ export class PlayerPortalService {
     @InjectRepository(PairRegistration) private readonly registrations: Repository<PairRegistration>,
     @InjectRepository(Player) private readonly players: Repository<Player>,
     @InjectRepository(TournamentPlayerAssignment) private readonly assignments: Repository<TournamentPlayerAssignment>,
+    @InjectRepository(ZoneEntry) private readonly zoneEntries: Repository<ZoneEntry>,
     @InjectRepository(TournamentScheduleSlot) private readonly slots: Repository<TournamentScheduleSlot>,
     @InjectRepository(PlayerPushSubscription) private readonly subscriptions: Repository<PlayerPushSubscription>,
     config: ConfigService,
@@ -56,7 +59,7 @@ export class PlayerPortalService {
         where: { status: TournamentStatus.ACTIVE },
         order: { startsAt: 'ASC', id: 'ASC' },
       });
-    if (!tournament) return { tournament: null, player: null, teams: [], matches: [], nextMatch: null, estimateUpdatedAt: new Date().toISOString() };
+    if (!tournament) return { tournament: null, player: null, teams: [], matches: [], zones: [], nextMatch: null, estimateUpdatedAt: new Date().toISOString() };
 
     const tournamentCategories = await this.categories.find({ where: { tournamentId: tournament.id }, relations: { category: true } });
     const categoryIds = [...new Set(tournamentCategories.map((category) => category.categoryId))];
@@ -88,6 +91,7 @@ export class PlayerPortalService {
     ));
     const now = new Date();
     const matches = ownSlots.map((slot) => this.playerMatch(slot, allSlots, ownRegistrationIds, now));
+    const zones = await this.playerZones(allSlots, ownSlots, ownRegistrationIds);
     const nextMatch = matches
       .filter((match) => !finalStatuses.has(match.status as MatchStatus))
       .sort((left, right) => timeValue(left.estimatedAt ?? left.scheduledAt) - timeValue(right.estimatedAt ?? right.scheduledAt) || left.sequence - right.sequence)[0] ?? null;
@@ -103,6 +107,7 @@ export class PlayerPortalService {
         players: registrationPlayers(registration),
       })),
       matches: matches.sort((left, right) => timeValue(left.scheduledAt) - timeValue(right.scheduledAt) || left.sequence - right.sequence),
+      zones,
       nextMatch,
       estimateUpdatedAt: now.toISOString(),
     };
@@ -228,6 +233,74 @@ export class PlayerPortalService {
     };
   }
 
+  private async playerZones(allSlots: TournamentScheduleSlot[], ownSlots: TournamentScheduleSlot[], ownIds: Set<number>) {
+    const zoneIds = [...new Set(ownSlots.flatMap((slot) => slot.stage === 'ZONE' && slot.match?.zoneId ? [slot.match.zoneId] : []))];
+    if (!zoneIds.length) return [];
+    const entries = await this.zoneEntries.find({
+      where: { zoneId: In(zoneIds) },
+      relations: { registration: { locality: true } },
+      order: { seed: 'ASC', id: 'ASC' },
+    });
+    const zoneNames = new Map<number, string>();
+    for (const slot of allSlots) if (slot.match?.zoneId) zoneNames.set(slot.match.zoneId, slot.match.zone?.name ?? slot.zoneName);
+    return zoneIds.map((zoneId) => {
+      const zoneSlots = allSlots.filter((slot) => slot.stage === 'ZONE' && slot.match?.zoneId === zoneId);
+      const zoneEntries = entries.filter((entry) => entry.zoneId === zoneId);
+      const rows = standings(zoneEntries, zoneSlots.flatMap((slot) => slot.match ? [slot.match] : []));
+      const qualifiersPerZone = zoneSlots[0]?.tournamentCategory.qualifiersPerZone ?? 2;
+      const possibleNextMatches = allSlots.filter((slot) => slot.stage !== 'ZONE' && slot.match && (
+        slot.match.homeQualifierZoneId === zoneId || slot.match.awayQualifierZoneId === zoneId
+      )).map((slot) => {
+        const ownIsHome = slot.match!.homeQualifierZoneId === zoneId;
+        const rank = ownIsHome ? slot.match!.homeQualifierRank : slot.match!.awayQualifierRank;
+        const opponent = ownIsHome ? slot.match!.awayRegistration : slot.match!.homeRegistration;
+        const opponentZoneId = ownIsHome ? slot.match!.awayQualifierZoneId : slot.match!.homeQualifierZoneId;
+        const opponentRank = ownIsHome ? slot.match!.awayQualifierRank : slot.match!.homeQualifierRank;
+        return {
+          id: slot.match!.id,
+          sequence: slot.sequence,
+          stage: slot.stage,
+          condition: rank ? `Si terminás ${ordinal(rank)} en ${zoneNames.get(zoneId) ?? slot.zoneName}` : 'Si clasificás',
+          opponent: opponent ? portalTeam(opponent) : opponentZoneId
+            ? { name: `${ordinal(opponentRank ?? 1)} de ${zoneNames.get(opponentZoneId) ?? 'otra zona'}`, players: [] }
+            : null,
+          scheduledAt: slot.scheduledAt?.toISOString() ?? null,
+          court: portalCourt(slot),
+        };
+      });
+      return {
+        id: zoneId,
+        name: zoneNames.get(zoneId) ?? zoneSlots[0]?.zoneName ?? 'Zona',
+        category: zoneSlots[0]?.tournamentCategory.category.name ?? '',
+        qualifiersPerZone,
+        standings: rows.map((row, index) => ({
+          position: index + 1,
+          registrationId: row.registrationId,
+          team: portalTeam(row.registration),
+          own: ownIds.has(row.registrationId),
+          played: row.played,
+          wins: row.wins,
+          losses: row.losses,
+          pointsFor: row.pointsFor,
+          pointsAgainst: row.pointsAgainst,
+          tablePoints: row.tablePoints,
+        })),
+        matches: zoneSlots.map((slot) => ({
+          id: slot.match!.id,
+          sequence: slot.sequence,
+          status: slot.match!.status,
+          home: slot.match!.homeRegistration ? portalTeam(slot.match!.homeRegistration) : null,
+          away: slot.match!.awayRegistration ? portalTeam(slot.match!.awayRegistration) : null,
+          homeScore: slot.match!.homeScore,
+          awayScore: slot.match!.awayScore,
+          scheduledAt: slot.scheduledAt?.toISOString() ?? null,
+          court: portalCourt(slot),
+        })),
+        possibleNextMatches,
+      };
+    });
+  }
+
   private async sendToDocuments(documents: string[], payload: { title: string; body: string; url: string; key: string }) {
     const normalized = [...new Set(documents.map(normalizeDocument).filter(Boolean))];
     if (!normalized.length) return;
@@ -295,6 +368,32 @@ function playerForDocument(registrations: PairRegistration[], documentNumber: st
 
 function registrationPlayers(registration: PairRegistration) {
   return [registration.playerOneName, registration.playerTwoName, registration.playerThreeName, registration.substituteName].filter((value): value is string => Boolean(value));
+}
+
+function portalTeam(registration: PairRegistration) {
+  return {
+    id: registration.id,
+    name: registration.locality?.name || registration.representingText,
+    players: registrationPlayers(registration),
+  };
+}
+
+function portalCourt(slot: TournamentScheduleSlot) {
+  return slot.court ? {
+    id: slot.court.id,
+    name: slot.court.name,
+    venue: slot.court.venue ? {
+      id: slot.court.venue.id,
+      name: slot.court.venue.name,
+      address: slot.court.venue.address,
+      city: slot.court.venue.city,
+      provinceName: slot.court.venue.provinceName,
+    } : null,
+  } : null;
+}
+
+function ordinal(rank: number) {
+  return `${rank}.º`;
 }
 
 function matchDocuments(slot: TournamentScheduleSlot) {

@@ -632,11 +632,31 @@ export interface PlayerPortalMatch {
   opponent: { id: number; name: string; players: string[] } | null;
   score: { own: number; opponent: number } | null;
 }
+export interface PlayerPortalTeam {
+  id?: number;
+  name: string;
+  players: string[];
+}
+export interface PlayerPortalCourt {
+  id: number;
+  name: string;
+  venue: { id: number; name: string; address: string | null; city: string | null; provinceName: string | null } | null;
+}
+export interface PlayerPortalZone {
+  id: number;
+  name: string;
+  category: string;
+  qualifiersPerZone: number;
+  standings: { position: number; registrationId: number; team: PlayerPortalTeam; own: boolean; played: number; wins: number; losses: number; pointsFor: number; pointsAgainst: number; tablePoints: number }[];
+  matches: { id: number; sequence: number; status: string; home: PlayerPortalTeam | null; away: PlayerPortalTeam | null; homeScore: number | null; awayScore: number | null; scheduledAt: string | null; court: PlayerPortalCourt | null }[];
+  possibleNextMatches: { id: number; sequence: number; stage: string; condition: string; opponent: PlayerPortalTeam | null; scheduledAt: string | null; court: PlayerPortalCourt | null }[];
+}
 export interface PlayerPortalDashboard {
   tournament: Pick<Tournament, 'id' | 'name' | 'startsAt' | 'endsAt' | 'city'> | null;
   player: { fullName: string; documentNumber: string } | null;
   teams: { id: number; name: string; category: string; players: string[] }[];
   matches: PlayerPortalMatch[];
+  zones: PlayerPortalZone[];
   nextMatch: PlayerPortalMatch | null;
   estimateUpdatedAt: string;
 }

@@ -9,6 +9,7 @@ vi.mock('./tournament.entity', () => ({ Tournament: class Tournament {} }));
 vi.mock('./tournament-category.entity', () => ({ TournamentCategory: class TournamentCategory {} }));
 vi.mock('./tournament-schedule-slot.entity', () => ({ TournamentScheduleSlot: class TournamentScheduleSlot {} }));
 vi.mock('./player-push-subscription.entity', () => ({ PlayerPushSubscription: class PlayerPushSubscription {} }));
+vi.mock('./zone-entry.entity', () => ({ ZoneEntry: class ZoneEntry {} }));
 
 afterEach(() => vi.useRealTimers());
 
@@ -40,8 +41,8 @@ describe('PlayerPortalService', () => {
     };
     const own = {
       id: 2, tournamentId: 1, sequence: 2, courtId: 8, court, scheduledAt: new Date('2027-02-26T13:40:00Z'),
-      match: { id: 11, status: MatchStatus.READY, homeRegistrationId: 20, awayRegistrationId: 30, homeRegistration: ownRegistration, awayRegistration: rival, homeScore: null, awayScore: null, startedAt: null },
-      tournamentCategory: { category: { name: 'Damas A' } }, stage: 'ZONE', zoneName: 'Zona A',
+      match: { id: 11, status: MatchStatus.READY, zoneId: 5, zone: { id: 5, name: 'Zona A' }, homeRegistrationId: 20, awayRegistrationId: 30, homeRegistration: ownRegistration, awayRegistration: rival, homeScore: null, awayScore: null, startedAt: null },
+      tournamentCategory: { category: { name: 'Damas A' }, qualifiersPerZone: 2 }, stage: 'ZONE', zoneName: 'Zona A',
     };
     const tournament = { id: 1, name: 'Copa 2027', status: TournamentStatus.DRAFT, startsAt: '2027-02-26', endsAt: '2027-02-28', city: 'Buenos Aires' };
     const tournamentRepository = { findOne: vi.fn(async () => null), findOneBy: vi.fn(async () => tournament) };
@@ -51,6 +52,7 @@ describe('PlayerPortalService', () => {
       { find: vi.fn(async () => [ownRegistration]) } as never,
       { findOne: vi.fn(async () => null) } as never,
       { find: vi.fn(async () => []) } as never,
+      { find: vi.fn(async () => [{ id: 1, zoneId: 5, registrationId: 20, registration: ownRegistration }, { id: 2, zoneId: 5, registrationId: 30, registration: rival }]) } as never,
       { find: vi.fn(async () => [earlier, own]) } as never,
       { find: vi.fn(async () => []) } as never,
       { get: vi.fn(() => undefined) } as never,
@@ -63,6 +65,13 @@ describe('PlayerPortalService', () => {
     expect(dashboard.player).toMatchObject({ fullName: 'Ana Pérez', documentNumber: '••••345X' });
     expect(dashboard.nextMatch).toMatchObject({ id: 11, matchesAhead: 1, estimatedAt: '2027-02-26T14:40:00.000Z' });
     expect(dashboard.nextMatch?.opponent).toMatchObject({ name: 'Rosario' });
+    expect(dashboard.zones).toMatchObject([{
+      id: 5,
+      name: 'Zona A',
+      qualifiersPerZone: 2,
+      standings: [{ own: true }, { own: false }],
+      matches: [{ id: 11 }],
+    }]);
   });
 
   it('uses the edition roster when an old registration snapshot has a different document', async () => {
@@ -85,6 +94,7 @@ describe('PlayerPortalService', () => {
       { find: vi.fn(async () => [ownRegistration]) } as never,
       { findOne: vi.fn(async () => ({ id: 99, dni: '27634975', fullName: 'Facundo Vozzi' })) } as never,
       { find: vi.fn(async () => [{ tournamentId: 1, playerId: 99, localityId: 6, categoryId: 2 }]) } as never,
+      { find: vi.fn(async () => []) } as never,
       { find: vi.fn(async () => [ownSlot]) } as never,
       { find: vi.fn(async () => []) } as never,
       { get: vi.fn(() => undefined) } as never,

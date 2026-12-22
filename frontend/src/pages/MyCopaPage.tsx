@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getPlayerPortal, getPlayerPortalPreview, getPlayerPushConfig, sendPlayerPreviewTestNotification, subscribePlayerPreviewPush, subscribePlayerPush, unsubscribePlayerPush } from '../lib/api';
-import type { PlayerPortalDashboard, PlayerPortalMatch } from '../types';
+import type { PlayerPortalDashboard, PlayerPortalMatch, PlayerPortalZone } from '../types';
 
 const DOCUMENT_KEY = 'copa_leyendas_player_document';
 const PREVIEW_KEY = 'copa_leyendas_player_preview_tournament';
@@ -190,6 +190,8 @@ export function MyCopaPage() {
 
     <section className="my-copa-team"><div><p className="eyebrow">Tu equipo</p><h2>{dashboard.teams.map((team) => team.name).join(' · ')}</h2></div>{dashboard.teams.map((team) => <article key={team.id}><strong>{team.category}</strong><span>{team.players.join(' · ')}</span></article>)}</section>
 
+    {dashboard.zones.map((zone) => <ZoneCard zone={zone} key={zone.id} />)}
+
     <section className="my-copa-list"><div><p className="eyebrow">Programa personal</p><h2>Historial</h2></div>
       {completedMatches.length > 0 && <><h3>Jugados</h3><div className="my-copa-match-grid is-completed">{completedMatches.map((match) => <MatchCard match={match} key={match.id} />)}</div></>}
       {completedMatches.length === 0 && <p className="my-copa-help">Todavía no tenés partidos jugados en esta edición.</p>}
@@ -200,7 +202,7 @@ export function MyCopaPage() {
 function NextMatchCard({ match, updatedAt }: { match: PlayerPortalMatch; updatedAt: string }) {
   const location = match.court?.venue;
   return <article className="my-copa-next">
-    <div className="my-copa-next-copy"><p className="eyebrow">Tu próximo partido</p><h2>{match.status === 'IN_PROGRESS' ? 'Estás jugando ahora' : approximateTime(match.estimatedAt)}</h2><p className="my-copa-queue">{match.status === 'IN_PROGRESS' ? 'Partido en juego' : match.matchesAhead === 0 ? 'Sos el próximo partido en esta cancha' : `Quedan ${match.matchesAhead} ${match.matchesAhead === 1 ? 'partido' : 'partidos'} antes del tuyo`}</p><small>Estimación actualizada {formatTime(updatedAt)}. El horario puede variar según la duración de los partidos.</small></div>
+    <div className="my-copa-next-copy"><p className="eyebrow">Tu próximo partido</p><h2>{match.status === 'IN_PROGRESS' ? 'Estás jugando ahora' : match.estimatedAt ? formatTime(match.estimatedAt) : 'Horario a confirmar'}</h2><p className="my-copa-queue">{match.status === 'IN_PROGRESS' ? 'Partido en juego' : match.matchesAhead === 0 ? 'Sos el próximo partido en esta cancha' : `Quedan ${match.matchesAhead} ${match.matchesAhead === 1 ? 'partido' : 'partidos'} antes del tuyo`}</p><small>Hora aproximada. Estimación actualizada {formatTime(updatedAt)}; puede variar según la duración de los partidos.</small></div>
     <div className="my-copa-next-details"><p><span>Rival</span><strong>{match.opponent?.name ?? 'A definir'}</strong>{match.opponent?.players.length ? <small>{match.opponent.players.join(' · ')}</small> : null}</p><p><span>Sede y cancha</span><strong>{location?.name ?? 'Sede a confirmar'}{match.court ? ` · ${match.court.name}` : ''}</strong></p><p><span>Horario programado</span><strong>{formatDateTime(match.scheduledAt)}</strong></p>{location && <a href={mapsLink(location)} target="_blank" rel="noreferrer">Cómo llegar</a>}</div>
   </article>;
 }
@@ -209,10 +211,34 @@ function MatchCard({ match, tentative = false }: { match: PlayerPortalMatch; ten
   return <article className="my-copa-match"><div><span className="my-copa-match-sequence">P{match.sequence}</span><p>{match.category} · {stageLabel(match.stage, match.zoneName)}</p></div><h3>{match.opponent?.name ?? 'Rival a definir'}</h3><p>{match.status === 'PLAYED' && match.score ? `${match.score.own} – ${match.score.opponent}` : formatDateTime(match.estimatedAt ?? match.scheduledAt)}</p><small>{match.court?.venue?.name ?? 'Sede a confirmar'}{match.court ? ` · ${match.court.name}` : ''}</small>{tentative && <span className="my-copa-match-note">Horario tentativo</span>}</article>;
 }
 
+function ZoneCard({ zone }: { zone: PlayerPortalZone }) {
+  return <section className="my-copa-zone">
+    <header className="my-copa-zone-heading"><div><p className="eyebrow">Tu zona</p><h2>{zone.category} · {zone.name}</h2></div><span>Clasifican {zone.qualifiersPerZone}</span></header>
+    <div className="my-copa-zone-block">
+      <h3>Posiciones</h3>
+      <div className="my-copa-zone-table-scroll">
+        <table className="my-copa-zone-table">
+          <thead><tr><th>Pos.</th><th>Equipo</th><th>PJ</th><th>G</th><th>P</th><th>Dif.</th><th>Pts.</th></tr></thead>
+          <tbody>{zone.standings.map((row) => <tr key={row.registrationId} className={row.own ? 'is-own' : undefined}><td><strong>{row.position}</strong></td><td><strong>{row.team.name}</strong>{row.own && <span>Tu equipo</span>}</td><td>{row.played}</td><td>{row.wins}</td><td>{row.losses}</td><td>{signed(row.pointsFor - row.pointsAgainst)}</td><td><strong>{row.tablePoints}</strong></td></tr>)}</tbody>
+        </table>
+      </div>
+    </div>
+    <div className="my-copa-zone-block">
+      <h3>Partidos y resultados</h3>
+      <div className="my-copa-zone-match-grid">{zone.matches.map((match) => <article className="my-copa-zone-match" key={match.id}><div><span>P{match.sequence}</span><strong>{zoneMatchResult(match.status, match.homeScore, match.awayScore)}</strong></div><p><b>{match.home?.name ?? 'A definir'}</b><span>vs.</span><b>{match.away?.name ?? 'A definir'}</b></p><small>{formatDateTime(match.scheduledAt)} · {match.court?.venue?.name ?? 'Sede a confirmar'}{match.court ? ` · ${match.court.name}` : ''}</small></article>)}</div>
+    </div>
+    {zone.possibleNextMatches.length > 0 && <div className="my-copa-zone-block my-copa-possibilities">
+      <div><p className="eyebrow">Si clasificás</p><h3>Posibles siguientes partidos</h3><p>El cruce definitivo depende de tu posición final en la zona.</p></div>
+      <div className="my-copa-zone-match-grid">{zone.possibleNextMatches.map((match) => <article className="my-copa-zone-match is-possible" key={`${match.id}-${match.condition}`}><div><span>P{match.sequence}</span><strong>{stageLabel(match.stage, '')}</strong></div><h4>{match.condition}</h4><p><b>Rival: {match.opponent?.name ?? 'A definir'}</b></p><small>Horario tentativo · {formatDateTime(match.scheduledAt)} · {match.court?.venue?.name ?? 'Sede a confirmar'}{match.court ? ` · ${match.court.name}` : ''}</small></article>)}</div>
+    </div>}
+  </section>;
+}
+
 function firstName(value?: string) { return value?.trim().split(/\s+/)[0] || 'jugador/a'; }
-function approximateTime(value: string | null) { return value ? `Aproximadamente ${formatTime(value)}` : 'Horario a confirmar'; }
 function formatTime(value: string) { return new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
 function formatDateTime(value: string | null) { return value ? new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : 'A confirmar'; }
 function stageLabel(stage: string, zoneName: string) { if (stage === 'QUARTERFINAL') return 'Cuartos de final'; if (stage === 'SEMIFINAL') return 'Semifinal'; if (stage === 'FINAL') return 'Final'; return zoneName; }
+function zoneMatchResult(status: string, homeScore: number | null, awayScore: number | null) { if (homeScore !== null && awayScore !== null) return `${homeScore} – ${awayScore}`; if (status === 'IN_PROGRESS') return 'En juego'; if (status === 'READY') return 'Programado'; return 'Pendiente'; }
+function signed(value: number) { return value > 0 ? `+${value}` : String(value); }
 function mapsLink(venue: { name: string; address: string | null; city: string | null; provinceName: string | null }) { return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([venue.name, venue.address, venue.city, venue.provinceName].filter(Boolean).join(', '))}`; }
 function vapidKey(value: string) { const padding = '='.repeat((4 - value.length % 4) % 4); const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/'); const raw = window.atob(base64); return Uint8Array.from([...raw].map((character) => character.charCodeAt(0))); }
