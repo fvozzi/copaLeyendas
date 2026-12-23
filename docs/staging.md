@@ -31,8 +31,9 @@ Esperar a que resuelva antes de solicitar el certificado.
 Usar una contraseña nueva y exclusiva para la base de prueba:
 
 ```bash
+cd /root
+git clone --branch staging git@github.com:fvozzi/copaLeyendas.git copa-leyendas-bootstrap
 cd /root/copa-leyendas-bootstrap
-git pull origin staging
 
 APP_NAME=copa-leyendas-test \
 APP_USER=copa-leyendas-test \

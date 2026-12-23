@@ -66,7 +66,11 @@ if [[ ! -d "$APP_DIR/app/.git" ]]; then
     exit 1
   fi
 
-  sudo -u "$APP_USER" git clone --branch "$BRANCH" --single-branch "$REPO_SSH" "$APP_DIR/app"
+  # The initial clone runs as root because a newly created service account has
+  # no GitHub deploy key yet. Ownership is transferred immediately afterwards;
+  # normal releases arrive through GitHub Actions and do not require Git access.
+  git clone --branch "$BRANCH" --single-branch "$REPO_SSH" "$APP_DIR/app"
+  chown -R "$APP_USER:$APP_GROUP" "$APP_DIR/app"
 fi
 
 sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname = '$DB_USER'" | grep -q 1 ||
