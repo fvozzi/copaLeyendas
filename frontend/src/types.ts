@@ -287,6 +287,7 @@ export interface ContentPost {
 }
 
 export interface DashboardSummary {
+  activeTournament: { id: number; name: string } | null;
   players: { total: number; withCuil: number };
   posts: {
     total: number;

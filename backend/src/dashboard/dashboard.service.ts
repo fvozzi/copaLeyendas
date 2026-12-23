@@ -12,6 +12,7 @@ import { Category } from '../categories/category.entity';
 import { RegistrationStatus } from '../registrations/registration.enums';
 import { PlayersService } from '../players/players.service';
 import { buildShirtProjectionWorkbook } from './shirt-projection';
+import { TournamentCategory } from '../tournaments/tournament-category.entity';
 
 @Injectable()
 export class DashboardService {
@@ -24,27 +25,43 @@ export class DashboardService {
     private readonly accessGrantsRepository: Repository<RegistrationAccessGrant>,
     @InjectRepository(Tournament)
     private readonly tournamentsRepository: Repository<Tournament>,
+    @InjectRepository(TournamentCategory)
+    private readonly tournamentCategoriesRepository: Repository<TournamentCategory>,
     @InjectRepository(Zone)
     private readonly zonesRepository: Repository<Zone>,
     @InjectRepository(ZoneEntry)
     private readonly zoneEntriesRepository: Repository<ZoneEntry>,
-    @InjectRepository(Category)
-    private readonly categoriesRepository: Repository<Category>,
     private readonly playersService: PlayersService,
   ) {}
 
   async getSummary() {
-    const [posts, registrations, accessGrants, tournament, categories, players] = await Promise.all([
+    const [posts, tournament] = await Promise.all([
       this.postsRepository.find(),
-      this.registrationsRepository.find({ relations: { category: true, locality: true, accessGrant: true } }),
-      this.accessGrantsRepository.find({ relations: { category: true, locality: true } }),
       this.tournamentsRepository.findOne({ where: { status: TournamentStatus.ACTIVE }, order: { startsAt: 'ASC', id: 'ASC' } }),
-      this.categoriesRepository.find({ order: { sortOrder: 'ASC', name: 'ASC' } }),
-      this.playersService.getCuilProgress(),
     ]);
-    const tournamentRegistrations = tournament ? registrations.filter((registration) => registration.accessGrant?.tournamentId == null || registration.accessGrant.tournamentId === tournament.id) : registrations;
-    const tournamentAccessGrants = tournament ? accessGrants.filter((grant) => grant.tournamentId == null || grant.tournamentId === tournament.id) : accessGrants;
-    const zones = tournament ? await this.zonesRepository.find({ where: { tournamentCategory: { tournamentId: tournament.id } }, relations: { venue: true, tournamentCategory: { category: true } } }) : [];
+    const [tournamentRegistrations, tournamentAccessGrants, tournamentCategories, zones] = tournament
+      ? await Promise.all([
+        this.registrationsRepository.find({
+          where: { accessGrant: { tournamentId: tournament.id } },
+          relations: { category: true, locality: true, accessGrant: true },
+        }),
+        this.accessGrantsRepository.find({
+          where: { tournamentId: tournament.id },
+          relations: { category: true, locality: true },
+        }),
+        this.tournamentCategoriesRepository.find({
+          where: { tournamentId: tournament.id },
+          relations: { category: true },
+          order: { id: 'ASC' },
+        }),
+        this.zonesRepository.find({
+          where: { tournamentCategory: { tournamentId: tournament.id } },
+          relations: { venue: true, tournamentCategory: { category: true } },
+        }),
+      ])
+      : [[], [], [], []] as [PairRegistration[], RegistrationAccessGrant[], TournamentCategory[], Zone[]];
+    const categories = tournamentCategories.map((item) => item.category);
+    const players = summarizeCuilProgress(tournamentRegistrations);
     const zoneEntries = zones.length ? await this.zoneEntriesRepository.find({ where: zones.map(zone => ({ zoneId: zone.id })) }) : [];
     const zonesById = new Map(zones.map(zone => [zone.id, zone]));
     const shirtDistribution = await this.playersService.getShirtDistribution(tournamentRegistrations, zoneEntries.flatMap(entry => {
@@ -53,6 +70,7 @@ export class DashboardService {
     }));
 
     return {
+      activeTournament: tournament ? { id: tournament.id, name: tournament.name } : null,
       posts: {
         total: posts.length,
         published: posts.filter((post) => post.published).length,
@@ -88,6 +106,26 @@ export class DashboardService {
       content: await buildShirtProjectionWorkbook(distribution, 50),
     };
   }
+}
+
+function summarizeCuilProgress(registrations: PairRegistration[]) {
+  const players = new Map<string, boolean>();
+  const add = (dni: string | null | undefined, cuil: string | null | undefined, country: string | null | undefined) => {
+    if (normalizeCountry(country) !== 'argentina') return;
+    const document = String(dni ?? '').trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (!document) return;
+    players.set(document, (players.get(document) ?? false) || Boolean(cuil?.trim()));
+  };
+  for (const registration of registrations) {
+    add(registration.playerOneDni, registration.playerOneCuil, registration.playerOneCountry);
+    add(registration.playerTwoDni, registration.playerTwoCuil, registration.playerTwoCountry);
+    if (registration.playerThreeDni) add(registration.playerThreeDni, registration.playerThreeCuil, registration.playerThreeCountry);
+  }
+  return { total: players.size, withCuil: [...players.values()].filter(Boolean).length };
+}
+
+function normalizeCountry(country: string | null | undefined) {
+  return (country?.trim() || 'Argentina').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
 function summarizeMatchesByVenue(tournamentName: string | null, zones: Zone[]) {

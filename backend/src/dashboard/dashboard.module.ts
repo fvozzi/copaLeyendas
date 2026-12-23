@@ -10,9 +10,10 @@ import { DashboardService } from './dashboard.service';
 import { Category } from '../categories/category.entity';
 import { ZoneEntry } from '../tournaments/zone-entry.entity';
 import { PlayersModule } from '../players/players.module';
+import { TournamentCategory } from '../tournaments/tournament-category.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ContentPost, PairRegistration, RegistrationAccessGrant, Tournament, Zone, ZoneEntry, Category]), PlayersModule],
+  imports: [TypeOrmModule.forFeature([ContentPost, PairRegistration, RegistrationAccessGrant, Tournament, TournamentCategory, Zone, ZoneEntry, Category]), PlayersModule],
   controllers: [DashboardController],
   providers: [DashboardService],
 })

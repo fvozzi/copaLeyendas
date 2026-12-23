@@ -62,6 +62,7 @@ export function AdminDashboardPage() {
         <div>
           <p className="eyebrow">Resumen operativo</p>
           <h1>Estado del sitio y la convocatoria</h1>
+          <p>{summary.activeTournament ? <>Edición activa: <strong>{summary.activeTournament.name}</strong></> : 'No hay un torneo activo. Los indicadores de convocatoria quedan en cero hasta activar una edición.'}</p>
         </div>
       </div>
 
@@ -72,11 +73,11 @@ export function AdminDashboardPage() {
           <span>{summary.posts.published} publicadas</span>
         </article>
         <article className="stat-card player-cuil-stat">
-          <p className="stat-label">CUIL de jugadoras</p>
+          <p className="stat-label">CUIL de jugadores/as argentinos/as</p>
           <div className="player-cuil-values">
             <div className="player-cuil-value">
               <strong>{summary.players.total}</strong>
-              <span>Jugadoras</span>
+              <span>Jugadores/as</span>
             </div>
             <div className="player-cuil-value player-cuil-value-complete">
               <strong>{summary.players.withCuil}</strong>
