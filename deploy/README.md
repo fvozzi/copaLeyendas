@@ -239,4 +239,4 @@ Ver [configuración, alcance y restauración de prueba](../docs/backups.md). Est
 
 ## 11. Ambiente de prueba
 
-El staging aislado en `test.copaleyendas.com.ar`, su base independiente y el workflow de la rama `staging` se describen en [docs/staging.md](../docs/staging.md).
+El staging aislado en `test.copaleyendas.com.ar`, su base independiente y el flujo de promoción manual a producción se describen en [docs/staging.md](../docs/staging.md).

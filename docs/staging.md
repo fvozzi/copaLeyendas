@@ -12,7 +12,7 @@ El staging vive en `https://test.copaleyendas.com.ar` y no comparte base de dato
 | Puerto backend | `3000` | `3001` |
 | Base | `copa_leyendas` | `copa_leyendas_test` |
 | Usuario PostgreSQL | `copa_leyendas` | `copa_leyendas_test` |
-| Rama automática | `main` | `staging` |
+| Rama | `main` (despliegue manual) | `main` (despliegue automático) |
 
 WhatsApp, Resend, Google Drive y Web Push deben quedar vacíos inicialmente. Sólo se habilitan con credenciales exclusivas de prueba.
 
@@ -32,7 +32,7 @@ Usar una contraseña nueva y exclusiva para la base de prueba:
 
 ```bash
 cd /root
-git clone --branch staging git@github.com:fvozzi/copaLeyendas.git copa-leyendas-bootstrap
+git clone --branch main git@github.com:fvozzi/copaLeyendas.git copa-leyendas-bootstrap
 cd /root/copa-leyendas-bootstrap
 
 APP_NAME=copa-leyendas-test \
@@ -40,7 +40,7 @@ APP_USER=copa-leyendas-test \
 APP_GROUP=copa-leyendas-test \
 APP_DIR=/var/www/copa-leyendas-test \
 REPO_SSH=git@github.com:fvozzi/copaLeyendas.git \
-BRANCH=staging \
+BRANCH=main \
 APP_DOMAIN=test.copaleyendas.com.ar \
 ROOT_DOMAIN=_ \
 API_PORT=3001 \
@@ -101,7 +101,7 @@ El build de GitHub ya fija estas dos variables; el archivo se conserva como docu
 
 ## 4. Primer deploy y usuario
 
-El workflow `Deploy staging` puede ejecutarse manualmente desde GitHub Actions. Después del primer deploy:
+El workflow `Deploy staging` se ejecuta con cada push a `main` y también puede iniciarse manualmente desde GitHub Actions. Después del primer deploy:
 
 ```bash
 cd /var/www/copa-leyendas-test/app
@@ -113,10 +113,10 @@ La aplicación muestra una franja permanente **Sitio de prueba** para evitar con
 
 ## 5. Flujo normal
 
-Los pushes a `staging` despliegan solamente el ambiente de prueba. Una vez validado:
+Los pushes a `main` despliegan automáticamente solamente el ambiente de prueba. Una vez validado:
 
-1. integrar el cambio a `main`;
-2. esperar el deploy de producción;
+1. abrir **GitHub > Actions > Deploy production**;
+2. elegir **Run workflow** sobre la rama `main`;
 3. conservar los datos ficticios únicamente en staging.
 
 ## Limpieza del borrador creado en producción
