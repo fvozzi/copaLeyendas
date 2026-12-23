@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Headers, Param, ParseIntPipe, Patch, Post, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Headers, Param, ParseIntPipe, Patch, Post, Query, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
@@ -31,8 +31,8 @@ class ZoneEntryLockDto { @IsBoolean() locked: boolean; }
 export class TournamentsController {
   constructor(private s: TournamentsService, private q: TournamentQueryService, private venuePdf: TournamentVenuePdfService, private venueRoster: TournamentVenueRosterService, private playerPortal: PlayerPortalService, private registrationsService: RegistrationsService) {}
   @Get() list() { return this.s.list(); }
-  @Get('operations') operations(@CurrentUser() user: AuthenticatedUser) { return this.s.operations(user); }
-  @Get('operations/players') operationPlayers(@CurrentUser() user: AuthenticatedUser) { return this.venueRoster.currentForUser(user); }
+  @Get('operations') operations(@CurrentUser() user: AuthenticatedUser, @Query('tournamentId') tournamentId?: string) { return this.s.operations(user, optionalId(tournamentId)); }
+  @Get('operations/players') operationPlayers(@CurrentUser() user: AuthenticatedUser, @Query('tournamentId') tournamentId?: string) { return this.venueRoster.currentForUser(user, optionalId(tournamentId)); }
   @Get('zones/:id') async zone(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) { await this.s.assertZoneAccess(user, id); return this.q.zone(id); }
   @Get('categories/:id/registrations') registrations(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) { this.assertDirector(user); return this.q.availableRegistrations(id); }
   @Get('categories/:id/registration-placements') registrationPlacements(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseIntPipe) id: number) { this.assertDirector(user); return this.q.registrationPlacements(id); }
@@ -127,4 +127,11 @@ export class TournamentsController {
     return file.content;
   }
   private assertDirector(user: AuthenticatedUser) { if (user.role !== UserRole.DIRECTOR) throw new ForbiddenException('Solo Direccion puede configurar el torneo.'); }
+}
+
+function optionalId(value?: string) {
+  if (!value) return undefined;
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) throw new BadRequestException('El torneo indicado no es válido.');
+  return id;
 }

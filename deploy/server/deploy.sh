@@ -29,6 +29,7 @@ cd "$APP_DIR/app"
 install -m 0640 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/backend/.env" "$APP_DIR/app/backend/.env"
 install -m 0640 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/frontend/.env" "$APP_DIR/app/frontend/.env"
 install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/payment-proofs"
+install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/match-results"
 install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/community-courts"
 install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/agenda"
 install -d -m 0700 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/backups"
@@ -66,6 +67,7 @@ chown -R "$APP_USER:$APP_GROUP" \
   "$APP_DIR/app/frontend/dist" \
   "$APP_DIR/app/deploy" \
   "$APP_DIR/shared/payment-proofs" \
+  "$APP_DIR/shared/match-results" \
   "$APP_DIR/shared/community-courts" \
   "$APP_DIR/shared/agenda"
 

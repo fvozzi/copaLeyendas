@@ -33,9 +33,13 @@ export class TournamentVenueRosterService {
     @InjectRepository(TournamentPlayerAssignment) private readonly playerAssignments: Repository<TournamentPlayerAssignment>,
   ) {}
 
-  async currentForUser(user: AuthenticatedUser) {
-    const tournament = await this.tournaments.findOne({ where: { status: TournamentStatus.ACTIVE }, order: { startsAt: 'ASC', id: 'ASC' } });
+  async currentForUser(user: AuthenticatedUser, tournamentId?: number) {
+    const tournament = tournamentId
+      ? await this.tournaments.findOneBy({ id: tournamentId })
+      : await this.tournaments.findOne({ where: { status: TournamentStatus.ACTIVE }, order: { startsAt: 'ASC', id: 'ASC' } })
+        ?? await this.tournaments.findOne({ where: { status: TournamentStatus.DRAFT }, order: { startsAt: 'DESC', id: 'DESC' } });
     if (!tournament) return [];
+    if (tournament.status === TournamentStatus.COMPLETED) return [];
     if (user.role === UserRole.DIRECTOR) return this.rows(tournament.id);
     if (user.role !== UserRole.COURT_LEADER && user.role !== UserRole.ASSISTANT) throw new ForbiddenException('Este perfil no puede consultar jugadoras de una sede.');
     const venueIds = (await this.assignments.find({ where: { userId: user.sub } })).map((assignment) => assignment.venueId);

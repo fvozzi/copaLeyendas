@@ -540,8 +540,8 @@ export function applyProgramScenario(id: number, payload: ProgramScenario) { ret
 export function updateTournamentScheduleSlot(id: number, payload: { scheduledAt?: string | null; courtId?: number | null }) { return request<TournamentScheduleSlot>(`/tournaments/schedule-slots/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, true); }
 export function getZoneMatches(id: number) { return request<TournamentMatch[]>(`/tournaments/zones/${id}/matches`, {}, true); }
 export function generateZoneFixture(id: number) { return request<TournamentMatch[]>(`/tournaments/zones/${id}/fixture`, { method: 'POST' }, true); }
-export function getTournamentOperations() { return request<TournamentOperations>('/tournaments/operations', {}, true); }
-export function getTournamentOperationPlayers() { return request<VenuePlayerRosterItem[]>('/tournaments/operations/players', {}, true); }
+export function getTournamentOperations(tournamentId?: number) { return request<TournamentOperations>(`/tournaments/operations${tournamentId ? `?tournamentId=${tournamentId}` : ''}`, {}, true); }
+export function getTournamentOperationPlayers(tournamentId?: number) { return request<VenuePlayerRosterItem[]>(`/tournaments/operations/players${tournamentId ? `?tournamentId=${tournamentId}` : ''}`, {}, true); }
 export function startMatch(id: number, photo: File) {
   const form = new FormData();
   form.set('photo', photo);

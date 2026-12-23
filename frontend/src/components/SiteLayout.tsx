@@ -12,11 +12,13 @@ function SiteLayoutContent() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { locale, setLocale } = usePublicLanguage();
   const shellRef = useRef<HTMLDivElement>(null);
+  const staging = import.meta.env.VITE_APP_ENVIRONMENT === 'staging';
 
   return (
-    <div className="site-shell" ref={shellRef}>
+    <div className={`site-shell ${staging ? 'is-staging' : ''}`} ref={shellRef}>
       <PublicDocumentTranslator rootRef={shellRef} />
       <PageViewTracker />
+      {staging && <div className="environment-banner" role="status">Sitio de prueba · Los datos no pertenecen a producción</div>}
       <header className="site-header">
         <NavLink to="/" className="brandmark" onClick={() => setMenuOpen(false)}>
           <span className="brandmark-kicker">Copa</span>

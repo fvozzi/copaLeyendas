@@ -2,3 +2,7 @@
 
 declare const __APP_VERSION__: string;
 declare const __APP_BUILD__: string;
+
+interface ImportMetaEnv {
+  readonly VITE_APP_ENVIRONMENT?: 'production' | 'staging' | 'development';
+}

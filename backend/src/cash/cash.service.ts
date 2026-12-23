@@ -43,10 +43,11 @@ export class CashService {
       this.getSettings(),
       this.expenses.find({ order: { createdAt: 'DESC' } }),
       this.manualIncomes.find({ order: { createdAt: 'DESC' } }),
-      this.registrations.find({ relations: { payments: true, locality: true }, order: { createdAt: 'DESC' } }),
+      this.registrations.find({ relations: { payments: true, locality: true, accessGrant: { tournament: true } }, order: { createdAt: 'DESC' } }),
       this.tournaments.findOne({ where: { status: TournamentStatus.ACTIVE }, order: { startsAt: 'ASC', id: 'ASC' } }),
     ]);
-    const registrationIncomes = registrations.filter((item) => !item.feeWaived).flatMap((item) => item.payments.filter((payment) => payment.amount > 0).map((payment) => ({
+    const cashRegistrations = registrations.filter((item) => item.accessGrant?.tournament?.status !== TournamentStatus.DRAFT);
+    const registrationIncomes = cashRegistrations.filter((item) => !item.feeWaived).flatMap((item) => item.payments.filter((payment) => payment.amount > 0).map((payment) => ({
       id: payment.id, source: 'REGISTRATION' as const, manualIncomeId: null, registrationId: item.id,
       team: item.locality.name, players: payment.players, amount: payment.amount,
       paidAt: payment.occurredAt ?? payment.createdAt as Date | string | null, expectedAt: null as string | null,
@@ -71,10 +72,10 @@ export class CashService {
     const pairFee = feePerPlayer * 2;
     const minimumPairsToCharge = pairFee > 0 ? Math.ceil(incomeToCover / pairFee) : null;
     const calculatedIncome = minimumPairsToCharge === null ? incomeToCover : minimumPairsToCharge * pairFee;
-    const waivedPairCount = registrations.filter((item) => item.feeWaived).length;
-    const paidPairCount = registrations.filter((item) => !item.feeWaived
+    const waivedPairCount = cashRegistrations.filter((item) => item.feeWaived).length;
+    const paidPairCount = cashRegistrations.filter((item) => !item.feeWaived
       && item.payments.reduce((sum, payment) => sum + Math.max(0, payment.amount), 0) >= item.feePerPlayer * 2).length;
-    const chargeablePairCount = registrations.length - waivedPairCount - paidPairCount;
+    const chargeablePairCount = cashRegistrations.length - waivedPairCount - paidPairCount;
     return {
       feePerPlayer, incomes, expenses,
       totalIncome, projectedIncome, forecastIncome,

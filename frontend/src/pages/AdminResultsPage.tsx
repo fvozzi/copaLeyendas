@@ -1,10 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AdminDataGrid } from '../components/AdminDataGrid';
 import { AdminDialog } from '../components/AdminDialog';
-import { cancelMatchStart, getTournamentOperationPlayers, getTournamentOperations, openMatchCleanPhoto, openMatchResultPhoto, replaceMatchPhoto, saveMatchResult, startMatch } from '../lib/api';
+import { cancelMatchStart, getTournamentOperationPlayers, getTournamentOperations, getTournaments, openMatchCleanPhoto, openMatchResultPhoto, replaceMatchPhoto, saveMatchResult, startMatch } from '../lib/api';
 import { pairPlayerNames } from '../lib/pair-display';
 import { clearMatchStartDraft, loadMatchStartDraft, saveMatchStartDraft } from '../lib/match-start-draft';
-import type { TournamentOperations, TournamentScheduleSlot, VenuePlayerRosterItem } from '../types';
+import type { Tournament, TournamentOperations, TournamentScheduleSlot, VenuePlayerRosterItem } from '../types';
 
 const pairName = (slot: TournamentScheduleSlot, side: 'home' | 'away') => {
   const pair = side === 'home' ? slot.match?.homeRegistration : slot.match?.awayRegistration;
@@ -18,6 +18,9 @@ const byScheduledTime = (left: TournamentScheduleSlot, right: TournamentSchedule
 
 export function AdminResultsPage() {
   const [data, setData] = useState<TournamentOperations | null>(null);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<number | null>(null);
+  const [tournamentsLoaded, setTournamentsLoaded] = useState(false);
   const [venuePlayers, setVenuePlayers] = useState<VenuePlayerRosterItem[]>([]);
   const [playerSearch, setPlayerSearch] = useState('');
   const [rosterError, setRosterError] = useState<string | null>(null);
@@ -38,12 +41,25 @@ export function AdminResultsPage() {
   const draftRestored = useRef(false);
   const startRequestInFlight = useRef(false);
 
-  const load = async () => {
-    const result = await getTournamentOperations();
+  const load = async (tournamentId = selectedTournamentId ?? undefined) => {
+    const result = await getTournamentOperations(tournamentId);
     setData(result);
   };
-  useEffect(() => { void load().catch((reason: Error) => setError(reason.message)); }, []);
-  useEffect(() => { void getTournamentOperationPlayers().then(setVenuePlayers).catch((reason: Error) => setRosterError(reason.message)); }, []);
+  useEffect(() => {
+    void getTournaments().then((items) => {
+      const available = items.filter((item) => item.status !== 'COMPLETED');
+      const preferred = available.find((item) => item.status === 'ACTIVE') ?? available.find((item) => item.status === 'DRAFT') ?? null;
+      setTournaments(available);
+      setSelectedTournamentId(preferred?.id ?? null);
+      setTournamentsLoaded(true);
+    }).catch((reason: Error) => { setTournamentsLoaded(true); setError(reason.message); });
+  }, []);
+  useEffect(() => {
+    if (!tournamentsLoaded) return;
+    setData(null); setError(null); setRosterError(null);
+    void load().catch((reason: Error) => setError(reason.message));
+    void getTournamentOperationPlayers(selectedTournamentId ?? undefined).then(setVenuePlayers).catch((reason: Error) => setRosterError(reason.message));
+  }, [selectedTournamentId, tournamentsLoaded]);
   useEffect(() => {
     if (!data || draftRestored.current) return;
     draftRestored.current = true;
@@ -183,10 +199,11 @@ export function AdminResultsPage() {
   if (!data) return <div className="admin-panel inline-state">{error ?? 'Cargando partidos...'}</div>;
   const venueNames = [...new Set(data.courts.flatMap((court) => court.venue?.name ? [court.venue.name] : []))];
   return <div className="admin-panel court-results-page">
-    <div className="panel-header"><div><p className="eyebrow">Operación de cancha</p><h1>Cargar resultados</h1><p>{data.tournament?.name ?? 'No hay un torneo activo.'}</p></div></div>
+    <div className="panel-header"><div><p className="eyebrow">Operación de cancha</p><h1>Cargar resultados</h1><p>{data.tournament?.name ?? 'No hay un torneo activo o en borrador.'}</p></div>{tournaments.length > 0 && <label className="result-tournament-selector">Edición<select value={selectedTournamentId ?? ''} onChange={(event) => setSelectedTournamentId(Number(event.target.value))}>{tournaments.map((item) => <option value={item.id} key={item.id}>{item.name} · {item.status === 'ACTIVE' ? 'Activo' : 'Borrador'}</option>)}</select></label>}</div>
+    {tournaments.find((item) => item.id === selectedTournamentId)?.status === 'DRAFT' && <div className="inline-state status-review" role="status"><strong>Modo de prueba:</strong> estás operando un torneo en borrador. Los resultados permiten probar el circuito sin publicarlo.</div>}
     {notice && <div className="inline-state status-success" role="status">{notice}</div>}
     {error && <div className="inline-state" role="alert">{error}</div>}
-    {!data.tournament ? <div className="inline-state">No hay un torneo activo.</div> : !data.courts.length ? <div className="inline-state">No tenés partidos en las sedes asignadas. Dirección debe asignarte desde Sedes.</div> : <>
+    {!data.tournament ? <div className="inline-state">No hay un torneo activo o en borrador.</div> : !data.courts.length ? <div className="inline-state">No tenés partidos en las sedes asignadas. Dirección debe asignarte desde Sedes.</div> : <>
       <section className="data-card result-court-selector"><div><span className="eyebrow">Sede asignada</span><h2>{venueNames.join(' / ') || 'Sede sin informar'}</h2></div><p className="field-hint">Todos los partidos de la sede · {slots.length} {slots.length === 1 ? 'partido' : 'partidos'}. La cancha programada se muestra solo como referencia.</p></section>
       <section className="data-card"><AdminDataGrid rows={slots} emptyMessage="No hay partidos programados en esta sede." columns={[
         { label: 'Horario', render: (slot) => slot.scheduledAt ? new Intl.DateTimeFormat('es-AR', { timeStyle: 'short', dateStyle: 'short' }).format(new Date(slot.scheduledAt)) : 'A definir' },

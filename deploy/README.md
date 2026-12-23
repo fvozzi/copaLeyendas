@@ -236,3 +236,7 @@ Revisar `updates`, `alreadyCorrect`, `unmatched` y `conflicts`. Si el resumen es
 El panel de Dirección incorpora **Backups**: ejecución diaria (03:00 Argentina por defecto), creación a demanda y descarga. Se conservan 30 copias completadas; horario y retención son configurables. El deploy crea `shared/backups` fuera del release y aplica la migración de configuración/historial. El servidor necesita `pg_dump` compatible con su PostgreSQL.
 
 Ver [configuración, alcance y restauración de prueba](../docs/backups.md). Estas copias contienen la base de datos; fotos y comprobantes requieren respaldo separado.
+
+## 11. Ambiente de prueba
+
+El staging aislado en `test.copaleyendas.com.ar`, su base independiente y el workflow de la rama `staging` se describen en [docs/staging.md](../docs/staging.md).

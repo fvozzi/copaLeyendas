@@ -49,6 +49,25 @@ it('separates effective and projected amounts without counting registration paym
   expect(summary.incomes.find(item => item.manualIncomeId === 1)).toMatchObject({ id: -1, team: 'Dabber', status: 'PROJECTED' });
 });
 
+it('excludes draft tournament registrations from the production cash summary', async () => {
+  const registrations = [
+    { id: 1, feeWaived: false, feePerPlayer: 15000, locality: { name: 'Edición real' }, accessGrant: { tournament: { status: 'ACTIVE' } }, payments: [{ id: 1, amount: 30000, players: 2, kind: 'INITIAL', createdAt: new Date('2026-12-01') }] },
+    { id: 2, feeWaived: false, feePerPlayer: 15000, locality: { name: 'Prueba integral' }, accessGrant: { tournament: { status: 'DRAFT' } }, payments: [{ id: 2, amount: 30000, players: 2, kind: 'INITIAL', createdAt: new Date('2026-12-02') }] },
+  ];
+  const registrationRepository = { find: vi.fn().mockResolvedValue(registrations) };
+  const service = new CashService(
+    { findOneBy: vi.fn().mockResolvedValue({ feePerPlayer: 15000 }) } as never,
+    { find: vi.fn().mockResolvedValue([]) } as never,
+    { find: vi.fn().mockResolvedValue([]) } as never,
+    registrationRepository as never,
+    { findOne: vi.fn().mockResolvedValue({ feePerPlayer: 15000 }) } as never,
+    {} as never,
+  );
+
+  await expect(service.summary()).resolves.toMatchObject({ totalIncome: 30000, paidPairCount: 1, chargeablePairCount: 0 });
+  expect(registrationRepository.find).toHaveBeenCalledWith(expect.objectContaining({ relations: { payments: true, locality: true, accessGrant: { tournament: true } } }));
+});
+
 it('calculates the minimum paid pairs needed to cover final projected expenses and excludes waived pairs', async () => {
   const registrations = [
     { id: 1, feeWaived: false, feePerPlayer: 15000, locality: { name: 'Paga' }, payments: [{ id: 1, amount: 30000, players: 2, kind: 'INITIAL', createdAt: new Date('2026-09-01') }] },

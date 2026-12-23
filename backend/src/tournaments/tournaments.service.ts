@@ -51,9 +51,13 @@ export class TournamentsService {
   ) {}
 
   list() { return this.t.find({ order: { startsAt: 'DESC', id: 'DESC' } }); }
-  async operations(user: AuthenticatedUser) {
-    const tournament = await this.t.findOne({ where: { status: TournamentStatus.ACTIVE }, order: { startsAt: 'ASC', id: 'ASC' } });
+  async operations(user: AuthenticatedUser, tournamentId?: number) {
+    const tournament = tournamentId
+      ? await this.t.findOneBy({ id: tournamentId })
+      : await this.t.findOne({ where: { status: TournamentStatus.ACTIVE }, order: { startsAt: 'ASC', id: 'ASC' } })
+        ?? await this.t.findOne({ where: { status: TournamentStatus.DRAFT }, order: { startsAt: 'DESC', id: 'DESC' } });
     if (!tournament) return { tournament: null, courts: [], slots: [] };
+    if (tournament.status === TournamentStatus.COMPLETED) throw new BadRequestException('Los resultados de un torneo finalizado no se operan desde esta pantalla.');
     const allSlots = await this.slots.find({ where: { tournamentId: tournament.id }, relations: programRelations, order: { sequence: 'ASC' } });
     const assignedVenueIds = user.role === UserRole.DIRECTOR
       ? [...new Set(allSlots.flatMap((slot) => slot.court?.venueId ? [slot.court.venueId] : []))]

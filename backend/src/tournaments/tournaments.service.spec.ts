@@ -88,6 +88,18 @@ it('gives a venue leader access to matches on every court at the assigned venue'
   expect(assignmentRepository.find).toHaveBeenCalledWith({ where: { userId: 7 } });
 });
 
+it('uses a draft tournament for result operations when there is no active tournament', async () => {
+  const draft = { id: 9, name: 'Copa de prueba', status: 'DRAFT', startsAt: null, endsAt: null };
+  const tournamentRepository = { findOne: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(draft) };
+  const slotRepository = { find: vi.fn().mockResolvedValue([]) };
+  const service = new TournamentsService(tournamentRepository as never, {} as never, {} as never, {} as never, {} as never,
+    slotRepository as never, {} as never, {} as never, {} as never, {} as never);
+
+  await expect(service.operations(director)).resolves.toMatchObject({ tournament: { id: 9, name: 'Copa de prueba' }, courts: [], slots: [] });
+  expect(tournamentRepository.findOne).toHaveBeenNthCalledWith(1, { where: { status: 'ACTIVE' }, order: { startsAt: 'ASC', id: 'ASC' } });
+  expect(tournamentRepository.findOne).toHaveBeenNthCalledWith(2, { where: { status: 'DRAFT' }, order: { startsAt: 'DESC', id: 'DESC' } });
+});
+
 async function startFixtureMatch(service: TournamentsService, id: number) {
   await service.startMatch(id, director, testPhoto);
 }

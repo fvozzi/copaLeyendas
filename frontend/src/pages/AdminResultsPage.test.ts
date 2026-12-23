@@ -2,15 +2,32 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AdminResultsPage } from './AdminResultsPage';
-import { cancelMatchStart, getTournamentOperationPlayers, getTournamentOperations, openMatchResultPhoto, replaceMatchPhoto, saveMatchResult, startMatch } from '../lib/api';
+import { cancelMatchStart, getTournamentOperationPlayers, getTournamentOperations, getTournaments, openMatchResultPhoto, replaceMatchPhoto, saveMatchResult, startMatch } from '../lib/api';
 import type { Court, TournamentOperations, TournamentScheduleSlot } from '../types';
 
-vi.mock('../lib/api', () => ({ cancelMatchStart: vi.fn(), getTournamentOperationPlayers: vi.fn(), getTournamentOperations: vi.fn(), openMatchResultPhoto: vi.fn(), replaceMatchPhoto: vi.fn(), saveMatchResult: vi.fn(), startMatch: vi.fn() }));
+vi.mock('../lib/api', () => ({ cancelMatchStart: vi.fn(), getTournamentOperationPlayers: vi.fn(), getTournamentOperations: vi.fn(), getTournaments: vi.fn(), openMatchResultPhoto: vi.fn(), replaceMatchPhoto: vi.fn(), saveMatchResult: vi.fn(), startMatch: vi.fn() }));
 
 let root: Root;
 let container: HTMLDivElement;
-beforeEach(() => { vi.mocked(getTournamentOperationPlayers).mockResolvedValue([]); });
+beforeEach(() => {
+  vi.mocked(getTournamentOperationPlayers).mockResolvedValue([]);
+  vi.mocked(getTournaments).mockResolvedValue([{ id: 1, name: 'Copa', status: 'ACTIVE', startsAt: '2026-11-20', endsAt: '2026-11-22' } as never]);
+});
 afterEach(async () => { if (root) await act(async () => root.unmount()); container?.remove(); vi.resetAllMocks(); });
+
+it('selects a draft tournament for the result workflow when there is no active edition', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.mocked(getTournaments).mockResolvedValue([{ id: 9, name: 'Copa de prueba', status: 'DRAFT', startsAt: null, endsAt: null } as never]);
+  vi.mocked(getTournamentOperations).mockResolvedValue({ tournament: { id: 9, name: 'Copa de prueba', startsAt: null, endsAt: null }, courts: [], slots: [] } as TournamentOperations);
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(createElement(AdminResultsPage)));
+
+  expect(getTournamentOperations).toHaveBeenCalledWith(9);
+  expect(getTournamentOperationPlayers).toHaveBeenCalledWith(9);
+  expect(container.querySelector('.result-tournament-selector')?.textContent).toContain('Copa de prueba · Borrador');
+  expect(container.textContent).toContain('Modo de prueba');
+  expect(container.textContent).not.toContain('No hay un torneo activo.');
+});
 
 it('lets a court leader start with a photo and then submit a 25-point result', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

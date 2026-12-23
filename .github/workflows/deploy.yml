@@ -18,6 +18,7 @@ jobs:
       NODE_VERSION: 20
       RELEASE_NAME: copa-leyendas-release.tgz
       VITE_API_URL: ${{ vars.VITE_API_URL || '/api' }}
+      VITE_APP_ENVIRONMENT: production
 
     steps:
       - name: Checkout
@@ -60,6 +61,7 @@ jobs:
         run: npm --prefix frontend run build
         env:
           VITE_API_URL: ${{ env.VITE_API_URL }}
+          VITE_APP_ENVIRONMENT: ${{ env.VITE_APP_ENVIRONMENT }}
 
       - name: Create release archive
         run: |

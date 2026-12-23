@@ -6,6 +6,7 @@ APP_USER="${APP_USER:-copa-leyendas}"
 APP_GROUP="${APP_GROUP:-$APP_USER}"
 APP_DIR="${APP_DIR:-/var/www/$APP_NAME}"
 REPO_SSH="${REPO_SSH:-}"
+BRANCH="${BRANCH:-main}"
 DOMAIN="${DOMAIN:-_}"
 APP_DOMAIN="${APP_DOMAIN:-$DOMAIN}"
 ROOT_DOMAIN="${ROOT_DOMAIN:-_}"
@@ -16,6 +17,7 @@ DB_USER="${DB_USER:-copa_leyendas}"
 DB_PASSWORD="${DB_PASSWORD:-change-me}"
 NODE_MAJOR="${NODE_MAJOR:-20}"
 ENABLE_CERTBOT="${ENABLE_CERTBOT:-false}"
+NOINDEX="${NOINDEX:-false}"
 
 if [[ "$(id -u)" -ne 0 ]]; then
   echo "Run this script as root."
@@ -53,6 +55,9 @@ install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared"
 install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/frontend"
 install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/backend"
 install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/payment-proofs"
+install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/match-results"
+install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/community-courts"
+install -d -m 0755 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/agenda"
 install -d -m 0700 -o "$APP_USER" -g "$APP_GROUP" "$APP_DIR/shared/backups"
 
 if [[ ! -d "$APP_DIR/app/.git" ]]; then
@@ -61,7 +66,7 @@ if [[ ! -d "$APP_DIR/app/.git" ]]; then
     exit 1
   fi
 
-  sudo -u "$APP_USER" git clone "$REPO_SSH" "$APP_DIR/app"
+  sudo -u "$APP_USER" git clone --branch "$BRANCH" --single-branch "$REPO_SSH" "$APP_DIR/app"
 fi
 
 sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname = '$DB_USER'" | grep -q 1 ||
@@ -100,6 +105,7 @@ DOMAIN="$DOMAIN" \
 APP_DOMAIN="$APP_DOMAIN" \
 ROOT_DOMAIN="$ROOT_DOMAIN" \
 WWW_DOMAIN="$WWW_DOMAIN" \
+NOINDEX="$NOINDEX" \
 bash "$APP_DIR/app/deploy/server/configure-nginx.sh"
 
 if [[ "$ENABLE_CERTBOT" == "true" ]]; then

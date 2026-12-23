@@ -18,6 +18,22 @@
   --line: rgba(18, 35, 40, 0.12);
 }
 
+.environment-banner {
+  position: relative;
+  z-index: 30;
+  padding: 0.45rem 1rem;
+  background: #8c3b22;
+  color: white;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.site-shell > .environment-banner { position: sticky; top: 0; }
+.site-shell.is-staging .site-header { top: 2rem; }
+
 /* Mi Copa: acceso personal y experiencia instalable */
 .my-copa-page {
   min-height: calc(100vh - 90px);
@@ -168,6 +184,8 @@
 .registration-contacts p { display: flex; flex-wrap: wrap; gap: 0.35rem 0.8rem; margin: 0; }
 .registration-contacts p > span { min-width: 6.5rem; color: var(--forest); font-weight: 800; }
 .registration-contacts a { color: inherit; font-weight: 650; text-decoration: underline; text-decoration-color: rgba(211, 99, 69, 0.55); text-underline-offset: 0.16rem; }
+.result-tournament-selector { display: grid; gap: 0.35rem; min-width: min(22rem, 100%); color: var(--ink-soft); font-size: 0.78rem; font-weight: 800; text-transform: uppercase; }
+.result-tournament-selector select { min-height: 48px; color: var(--ink); font-size: 1rem; font-weight: 600; text-transform: none; }
 
 @media (max-width: 760px) {
   .my-copa-page { padding: 1rem 0.65rem 2.5rem; }

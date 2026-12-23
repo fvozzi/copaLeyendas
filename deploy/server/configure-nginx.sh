@@ -8,6 +8,7 @@ DOMAIN="${DOMAIN:-_}"
 APP_DOMAIN="${APP_DOMAIN:-$DOMAIN}"
 ROOT_DOMAIN="${ROOT_DOMAIN:-_}"
 WWW_DOMAIN="${WWW_DOMAIN:-}"
+NOINDEX="${NOINDEX:-false}"
 
 if [[ "$(id -u)" -ne 0 ]]; then
   echo "Run this script as root."
@@ -40,6 +41,10 @@ else
     -e "s|__APP_DIR__|$APP_DIR|g" \
     -e "s|__API_PORT__|$API_PORT|g" \
     "$APP_DIR/app/deploy/nginx/copa-leyendas.conf" >"$NGINX_PATH"
+fi
+
+if [[ "$NOINDEX" == "true" ]]; then
+  sed -i '/^[[:space:]]*server_name /a\  add_header X-Robots-Tag "noindex, nofollow, noarchive" always;' "$NGINX_PATH"
 fi
 
 ln -sf "$NGINX_PATH" "/etc/nginx/sites-enabled/${APP_NAME}.conf"

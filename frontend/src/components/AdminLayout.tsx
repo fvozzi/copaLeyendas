@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 export function AdminLayout() {
   const { user, logout } = useAuth();
   const isDirector = user?.role === 'DIRECTOR';
+  const staging = import.meta.env.VITE_APP_ENVIRONMENT === 'staging';
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -12,7 +13,7 @@ export function AdminLayout() {
       <aside className={`admin-sidebar ${menuOpen ? 'is-open' : ''}`}>
         <div className="admin-sidebar-header">
           <div>
-          <p className="sidebar-kicker">{isDirector ? 'Dirección del Torneo' : 'Líder de sede'}</p>
+          <p className="sidebar-kicker">{staging ? 'Sitio de prueba' : isDirector ? 'Dirección del Torneo' : 'Líder de sede'}</p>
           <h1>Copa Leyendas</h1>
           <p className="sidebar-user">{user?.name}</p>
           </div>
@@ -66,6 +67,7 @@ export function AdminLayout() {
         </button>
       </aside>
       <div className="admin-content">
+        {staging && <div className="environment-banner" role="status">Sitio de prueba · Base y archivos aislados de producción</div>}
         <Outlet />
       </div>
     </div>
