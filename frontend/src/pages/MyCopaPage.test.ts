@@ -16,7 +16,34 @@ afterEach(async () => {
   if (root) await act(async () => root.unmount());
   container?.remove();
   localStorage.clear();
+  vi.useRealTimers();
   vi.clearAllMocks();
+});
+
+it('restores the saved player, retries after a failed refresh and stops on logout', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.useFakeTimers();
+  localStorage.setItem('copa_leyendas_player_document', '12345678');
+  const data = {
+    tournament: { id: 1, name: 'Copa', startsAt: '2027-02-26', endsAt: '2027-02-28', city: 'Azul' },
+    player: { fullName: 'Ana Pérez', documentNumber: '••••5678' },
+    teams: [], matches: [], zones: [], nextMatch: null, estimateUpdatedAt: new Date().toISOString(),
+  };
+  vi.mocked(getPlayerPortal).mockResolvedValueOnce(data).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(data);
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => root.render(createElement(MemoryRouter, { future: { v7_startTransition: true, v7_relativeSplatPath: true } }, createElement(MyCopaPage))));
+  expect(getPlayerPortal).toHaveBeenCalledWith('12345678');
+  await act(async () => vi.advanceTimersByTimeAsync(30000));
+  expect(container.textContent).toContain('Hola, Ana');
+  expect(container.textContent).toContain('No pudimos actualizar');
+  await act(async () => window.dispatchEvent(new Event('online')));
+  expect(container.textContent).not.toContain('No pudimos actualizar');
+  await act(async () => container.querySelector<HTMLButtonElement>('.my-copa-heading button')!.click());
+  await act(async () => vi.advanceTimersByTimeAsync(30000));
+  expect(getPlayerPortal).toHaveBeenCalledTimes(3);
+  expect(localStorage.getItem('copa_leyendas_player_document')).toBeNull();
 });
 
 it('finds a player by document and emphasizes the estimated next match', async () => {
@@ -45,6 +72,7 @@ it('finds a player by document and emphasizes the estimated next match', async (
   await act(async () => container.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 
   expect(getPlayerPortal).toHaveBeenCalledWith('32123456');
+  expect(localStorage.getItem('copa_leyendas_player_document')).toBe('32123456');
   expect(container.querySelector('.my-copa-next')?.textContent).toContain('Quedan 2 partidos antes del tuyo');
   expect(container.querySelector('.my-copa-next')?.textContent).toContain('Rosario');
   expect(container.querySelector('.my-copa-next h2')?.textContent).toMatch(/\d{2}:\d{2}/);

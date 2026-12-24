@@ -20,6 +20,8 @@ export function MyCopaPage() {
   });
   const previewTournamentId = Number.isInteger(requestedPreviewId) && requestedPreviewId > 0 ? requestedPreviewId : rememberedPreviewId;
   const [documentNumber, setDocumentNumber] = useState(() => window.localStorage.getItem(DOCUMENT_KEY) ?? '');
+  const [activeDocument, setActiveDocument] = useState(documentNumber);
+  const [lastUpdate, setLastUpdate] = useState('');
   const [dashboard, setDashboard] = useState<PlayerPortalDashboard | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,26 +56,61 @@ export function MyCopaPage() {
   const upcomingMatches = useMemo(() => dashboard?.matches.filter((match) => !['PLAYED', 'CANCELLED'].includes(match.status)) ?? [], [dashboard]);
   const followingMatches = useMemo(() => upcomingMatches.filter((match) => match.id !== dashboard?.nextMatch?.id), [dashboard, upcomingMatches]);
 
-  async function lookup(event?: FormEvent) {
+  useEffect(() => {
+    if (!activeDocument) return;
+    let disposed = false;
+    let pending = false;
+    let received = false;
+    async function refresh() {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const result = previewTournamentId
+          ? await getPlayerPortalPreview(previewTournamentId, activeDocument)
+          : await getPlayerPortal(activeDocument);
+        if (disposed) return;
+        received = true;
+        setDashboard(result);
+        setLastUpdate(new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }));
+        setError(null);
+        window.localStorage.setItem(DOCUMENT_KEY, activeDocument);
+      } catch (reason) {
+        if (disposed) return;
+        if (received) {
+          setError('No pudimos actualizar los partidos. Mostramos la última consulta y volveremos a intentar.');
+        } else {
+          setActiveDocument('');
+          setError(reason instanceof Error ? reason.message : 'No pudimos buscar tu información.');
+        }
+      } finally {
+        pending = false;
+        if (!disposed) setLoading(false);
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
+    };
+  }, [activeDocument, previewTournamentId]);
+
+  function lookup(event: FormEvent) {
     event?.preventDefault();
     const normalized = documentNumber.trim();
     if (normalized.length < 4) { setError('Ingresá tu número de documento.'); return; }
     setLoading(true); setError(null); setDashboard(null);
-    try {
-      const result = previewTournamentId
-        ? await getPlayerPortalPreview(previewTournamentId, normalized)
-        : await getPlayerPortal(normalized);
-      setDashboard(result);
-      window.localStorage.setItem(DOCUMENT_KEY, normalized);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No pudimos buscar tu información.');
-    } finally {
-      setLoading(false);
-    }
+    setDocumentNumber(normalized);
+    setActiveDocument(normalized);
   }
 
   function changePlayer() {
     window.localStorage.removeItem(DOCUMENT_KEY);
+    setActiveDocument('');
     setDashboard(null); setDocumentNumber(''); setError(null); setNotificationMessage(null);
   }
 
@@ -149,6 +186,7 @@ export function MyCopaPage() {
     setInstallPrompt(null);
   }
 
+  if (!dashboard && activeDocument) return <section className="my-copa-page"><p role="status">Buscando tus partidos…</p></section>;
   if (!dashboard) return <section className="my-copa-page">
     <div className="my-copa-login">
       {previewTournamentId && <div className="my-copa-preview-badge">Laboratorio de Dirección · no publicado</div>}
@@ -174,6 +212,7 @@ export function MyCopaPage() {
       <button type="button" className="secondary-button" onClick={changePlayer}>Cambiar jugador/a</button>
     </header>
 
+    <small role="status">Última actualización a las {lastUpdate} · {error ?? 'Se actualiza cada 30 segundos'}</small>
     {dashboard.nextMatch ? <NextMatchCard match={dashboard.nextMatch} updatedAt={dashboard.estimateUpdatedAt} /> : <article className="my-copa-next is-empty"><p className="eyebrow">Próximo partido</p><h2>No hay otro partido confirmado</h2><p>Si avanzás a otra instancia, aparecerá acá cuando quede definido el cruce.</p></article>}
 
     {followingMatches.length > 0 && <section className="my-copa-list my-copa-following"><div><p className="eyebrow">Después</p><h2>Tus siguientes partidos</h2><p className="my-copa-help">Estos horarios son tentativos y pueden desplazarse según la duración de los partidos anteriores.</p></div><div className="my-copa-match-grid">{followingMatches.map((match) => <MatchCard match={match} key={match.id} tentative />)}</div></section>}
