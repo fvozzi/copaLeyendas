@@ -17,8 +17,8 @@ import { standings } from './zone-standings';
 import { Locality } from '../localities/locality.entity';
 import { Player } from '../players/player.entity';
 import { TournamentPlayerAssignment } from '../players/tournament-player-assignment.entity';
-import { readMatchResultPhoto, removeMatchResultPhoto, storeMatchPhotoBuffer } from './match-result-photo-storage';
-import { renderMatchLogoWatermark } from './match-result-card';
+import { readMatchResultPhoto } from './match-result-photo-storage';
+import { generateCleanPhoto, readPublishedPhoto } from './match-photo-publication';
 
 @Injectable()
 export class TournamentQueryService {
@@ -140,10 +140,12 @@ export class TournamentQueryService {
     return publicProgramView(detail, slots);
   }
   async publicMatchPhoto(id: number) {
-    const match = await this.matches.findOne({ where: { id }, relations: { scheduleSlot: { tournament: true } } });
+    const match = await this.matches.findOne({ where: { id }, relations: {
+      scheduleSlot: { tournament: true }, homeRegistration: { locality: true }, awayRegistration: { locality: true },
+    } });
     if (!match?.resultPhotoStoredName || !match.resultPhotoMimeType || match.scheduleSlot?.tournament?.status !== TournamentStatus.ACTIVE) throw new NotFoundException('Foto no encontrada');
     try {
-      return { content: await readMatchResultPhoto(match.resultPhotoStoredName), contentType: match.resultPhotoMimeType };
+      return { content: await readPublishedPhoto(this.matches, match), contentType: match.resultPhotoMimeType };
     } catch {
       throw new NotFoundException('Foto no encontrada');
     }
@@ -159,14 +161,10 @@ export class TournamentQueryService {
       }
     }
     if (!match.resultSourcePhotoStoredName) throw new NotFoundException('Foto no encontrada');
-    let storedName: string | null = null;
     try {
-      const content = await renderMatchLogoWatermark(await readMatchResultPhoto(match.resultSourcePhotoStoredName));
-      storedName = await storeMatchPhotoBuffer(content, '.jpg');
-      await this.matches.update(id, { resultCleanPhotoStoredName: storedName });
+      const content = await generateCleanPhoto(this.matches, match);
       return { content, contentType: 'image/jpeg' };
     } catch {
-      if (storedName) await removeMatchResultPhoto(storedName);
       throw new NotFoundException('Foto no encontrada');
     }
   }

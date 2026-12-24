@@ -11,12 +11,20 @@ export async function normalizeMatchPhoto(photo: Buffer) {
   return sharp(photo, { failOn: 'none' })
     .rotate()
     .resize({ width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality: 92, mozjpeg: true })
+    .jpeg({ quality: 92 })
     .toBuffer({ resolveWithObject: true });
 }
 
+async function preparePhoto(photo: Buffer) {
+  const info = await sharp(photo).metadata();
+  if (info.format === 'jpeg' && !info.orientation && info.width && info.height && Math.max(info.width, info.height) <= 1920) {
+    return { data: photo, info: { width: info.width, height: info.height } };
+  }
+  return normalizeMatchPhoto(photo);
+}
+
 export async function renderMatchResultCard(photo: Buffer, data: MatchResultCardData) {
-  const normalized = await normalizeMatchPhoto(photo);
+  const normalized = await preparePhoto(photo);
   const width = normalized.info.width;
   const height = normalized.info.height;
   const sidePadding = Math.max(24, Math.round(width * 0.025));
@@ -66,11 +74,11 @@ export async function renderMatchResultCard(photo: Buffer, data: MatchResultCard
     const logo = await sharp(logoPath).resize({ width: logoWidth, height: logoWidth, fit: 'inside' }).png().toBuffer();
     composites.push({ input: logo, left: Math.round((width - logoWidth) / 2), top: topPadding });
   }
-  return sharp(normalized.data).composite(composites).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+  return sharp(normalized.data).composite(composites).jpeg({ quality: 92 }).toBuffer();
 }
 
 export async function renderMatchLogoWatermark(photo: Buffer) {
-  const normalized = await normalizeMatchPhoto(photo);
+  const normalized = await preparePhoto(photo);
   const width = normalized.info.width;
   const height = normalized.info.height;
   const logoPath = resolveLogoPath();
@@ -82,7 +90,7 @@ export async function renderMatchLogoWatermark(photo: Buffer) {
   const watermark = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <image href="data:image/png;base64,${logo.toString('base64')}" x="${Math.round((width - logoWidth) / 2)}" y="${logoTop}" width="${logoWidth}" height="${logoWidth}" opacity="0.78"/>
   </svg>`);
-  return sharp(normalized.data).composite([{ input: watermark, top: 0, left: 0 }]).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+  return sharp(normalized.data).composite([{ input: watermark, top: 0, left: 0 }]).jpeg({ quality: 92 }).toBuffer();
 }
 
 function resolveLogoPath() {

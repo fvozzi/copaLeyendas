@@ -542,23 +542,35 @@ export function getZoneMatches(id: number) { return request<TournamentMatch[]>(`
 export function generateZoneFixture(id: number) { return request<TournamentMatch[]>(`/tournaments/zones/${id}/fixture`, { method: 'POST' }, true); }
 export function getTournamentOperations(tournamentId?: number) { return request<TournamentOperations>(`/tournaments/operations${tournamentId ? `?tournamentId=${tournamentId}` : ''}`, {}, true); }
 export function getTournamentOperationPlayers(tournamentId?: number) { return request<VenuePlayerRosterItem[]>(`/tournaments/operations/players${tournamentId ? `?tournamentId=${tournamentId}` : ''}`, {}, true); }
-export function startMatch(id: number, photo: File) {
+async function prepareMatchPhoto(photo: File) {
+  if (photo.size < 512 * 1024) return photo;
+  try {
+    const resized = await optimizePhoto(photo, 1920, 'image/jpeg');
+    return resized.size < photo.size ? resized : photo;
+  } catch {
+    return photo;
+  }
+}
+
+export async function startMatch(id: number, photo: File) {
   const form = new FormData();
-  form.set('photo', photo);
-  return request<TournamentMatch>(`/tournaments/matches/${id}/start`, { method: 'POST', body: form }, true);
+  form.set('photo', await prepareMatchPhoto(photo));
+  return request<TournamentMatch>(`/tournaments/matches/${id}/start`, { method: 'POST', body: form, signal: AbortSignal.timeout(45000) }, true);
 }
 export function cancelMatchStart(id: number) {
   return request<TournamentMatch>(`/tournaments/matches/${id}/start`, { method: 'DELETE' }, true);
 }
-export function replaceMatchPhoto(id: number, photo: File) {
+export async function replaceMatchPhoto(id: number, photo: File) {
   const form = new FormData();
-  form.set('photo', photo);
+  form.set('photo', await prepareMatchPhoto(photo));
   return request<TournamentMatch>(`/tournaments/matches/${id}/photo`, { method: 'POST', body: form }, true);
 }
-export function saveMatchResult(id: number, homeScore: number, awayScore: number, photo?: File) {
+export async function saveMatchResult(id: number, homeScore: number, awayScore: number, photo?: File) {
   if (!photo) return request<TournamentMatch>(`/tournaments/matches/${id}/result`, { method: 'POST', body: JSON.stringify({ homeScore, awayScore }) }, true);
   const form = new FormData();
-  form.set('homeScore', String(homeScore)); form.set('awayScore', String(awayScore)); form.set('photo', photo);
+  form.set('homeScore', String(homeScore));
+  form.set('awayScore', String(awayScore));
+  form.set('photo', await prepareMatchPhoto(photo));
   return request<TournamentMatch>(`/tournaments/matches/${id}/result`, { method: 'POST', body: form }, true);
 }
 export function matchResultPhotoUrl(id: number, apiUrl = API_URL) {
@@ -769,3 +781,4 @@ export async function openRegistrationPaymentProof(id: number, paymentId?: numbe
   window.open(objectUrl, '_blank', 'noopener,noreferrer');
   window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
 }
+import { optimizePhoto } from './optimize-photo';

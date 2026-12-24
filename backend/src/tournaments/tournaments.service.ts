@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, MoreThanOrEqual, Repository } from 'typeorm';
 import { type AuthenticatedUser } from '../auth/current-user.decorator';
@@ -25,13 +25,14 @@ import { standings } from './zone-standings';
 import { createHash, randomBytes } from 'node:crypto';
 import type { ProgramScenarioDto } from './program-scenario.dto';
 import { simulateProgram } from './program-scenario';
-import { readMatchResultPhoto, removeMatchResultPhoto, storeMatchPhotoBuffer } from './match-result-photo-storage';
+import { removeMatchResultPhoto, storeMatchPhotoBuffer } from './match-result-photo-storage';
 import { planTournamentDistribution, validCrossVenueSemifinalZones, type DistributionRegistration } from './tournament-distribution';
 import { TournamentRegistrationAttendance } from './tournament-registration-attendance.entity';
 import { TournamentZoneVenuePlan } from './tournament-zone-venue-plan.entity';
 import { preservedProgramAssignments } from './distribution-program';
 import { inferredKnockoutStage, zoneMatchDefinitions, ZoneMethodology, type ZoneParticipantDefinition } from './tournament-methodology';
-import { normalizeMatchPhoto, renderMatchLogoWatermark, renderMatchResultCard } from './match-result-card';
+import { normalizeMatchPhoto } from './match-result-card';
+import { generateCleanPhoto, readPublishedPhoto } from './match-photo-publication';
 import { PlayerPortalService } from './player-portal.service';
 
 @Injectable()
@@ -1112,7 +1113,7 @@ export class TournamentsService {
         await repository.save(match);
         return { ...match, resultPhotoStoredName: undefined, resultPhotoAvailable: true };
       });
-      await this.playerPortal?.notifyCourtProgress(slot.tournamentId, slot.courtId);
+      this.notifyProgressAfterSave(slot);
       return saved;
     } catch (error) {
       await removeMatchResultPhoto(storedName);
@@ -1208,8 +1209,6 @@ export class TournamentsService {
     }
     if (![MatchStatus.IN_PROGRESS, MatchStatus.PLAYED].includes(initial.status)) throw new BadRequestException('Primero cargá la foto inicial para marcar el partido como en juego.');
     if (!initial.resultPhotoStoredName || !initial.homeRegistration || !initial.awayRegistration) throw new BadRequestException('El partido no tiene la foto inicial o sus parejas completas.');
-    let decoratedName: string | null = null;
-    let cleanName: string | null = null;
     let replacementSourceName: string | null = null;
     const previousResultName = initial.resultPhotoStoredName;
     const previousSourceName = initial.resultSourcePhotoStoredName;
@@ -1221,15 +1220,6 @@ export class TournamentsService {
       }
       const sourceName = replacementSourceName ?? initial.resultSourcePhotoStoredName ?? (initial.status === MatchStatus.IN_PROGRESS ? initial.resultPhotoStoredName : null);
       if (!sourceName) throw new BadRequestException('Para corregir este resultado anterior, seleccioná nuevamente la foto original sin la placa.');
-      const sourcePhoto = await readMatchResultPhoto(sourceName);
-      const [decorated, clean] = await Promise.all([
-        renderMatchResultCard(sourcePhoto, {
-          home: { team: teamLabel(initial.homeRegistration), players: playerLabel(initial.homeRegistration), score: homeScore },
-          away: { team: teamLabel(initial.awayRegistration), players: playerLabel(initial.awayRegistration), score: awayScore },
-        }),
-        renderMatchLogoWatermark(sourcePhoto),
-      ]);
-      [decoratedName, cleanName] = await Promise.all([storeMatchPhotoBuffer(decorated, '.jpg'), storeMatchPhotoBuffer(clean, '.jpg')]);
       const saved = await this.withLockedMatch(initial, async (manager) => {
         const repository = manager.getRepository(TournamentMatch);
         const match = await repository.findOneBy({ id });
@@ -1240,11 +1230,12 @@ export class TournamentsService {
         match.winnerRegistrationId = homeScore > awayScore ? match.homeRegistrationId : match.awayRegistrationId;
         match.status = MatchStatus.PLAYED;
         match.resultSourcePhotoStoredName = sourceName;
-        match.resultPhotoStoredName = decoratedName;
-        match.resultCleanPhotoStoredName = cleanName;
+        if (match.resultPhotoStoredName !== previousResultName) throw new BadRequestException('La foto cambió. Actualizá el partido.');
+        match.resultPhotoStoredName = sourceName;
+        match.resultCleanPhotoStoredName = null;
         match.resultPhotoOriginalName = `resultado-p${id}.jpg`;
         match.resultPhotoMimeType = 'image/jpeg';
-        match.resultPhotoSize = decorated.length;
+        match.resultPhotoSize = null;
         match.resultSubmittedById = user.sub;
         match.resultSubmittedAt = new Date();
         await repository.save(match);
@@ -1252,14 +1243,17 @@ export class TournamentsService {
         if (match.zoneId) await this.resolveQualifiers(manager, match.zoneId);
         return { ...match, resultPhotoStoredName: undefined, resultCleanPhotoStoredName: undefined, resultPhotoAvailable: true, resultCleanPhotoAvailable: true };
       });
-      if (previousResultName !== sourceName && previousResultName !== decoratedName) await removeMatchResultPhoto(previousResultName);
-      if (replacementSourceName && previousSourceName && previousSourceName !== replacementSourceName) await removeMatchResultPhoto(previousSourceName);
-      if (previousCleanName && previousCleanName !== cleanName) await removeMatchResultPhoto(previousCleanName);
-      await this.playerPortal?.notifyCourtProgress(slot.tournamentId, slot.courtId);
+      const publication = { ...initial, homeScore, awayScore, resultSourcePhotoStoredName: sourceName,
+        resultPhotoStoredName: sourceName, resultCleanPhotoStoredName: null };
+      void readPublishedPhoto(this.m, publication).catch((error) => Logger.warn('Error al generar placa', error));
+      void generateCleanPhoto(this.m, publication).catch((error) => Logger.warn('Error al generar foto con logo', error));
+      const obsolete = new Set([previousResultName, previousSourceName, previousCleanName]);
+      for (const name of obsolete) {
+        if (name && name !== sourceName) void removeMatchResultPhoto(name).catch((error) => Logger.warn('Error al limpiar foto', error));
+      }
+      this.notifyProgressAfterSave(slot);
       return saved;
     } catch (error) {
-      if (decoratedName) await removeMatchResultPhoto(decoratedName);
-      if (cleanName) await removeMatchResultPhoto(cleanName);
       if (replacementSourceName) await removeMatchResultPhoto(replacementSourceName);
       throw error;
     }
@@ -1267,10 +1261,10 @@ export class TournamentsService {
 
   async resultPhoto(id: number, user: AuthenticatedUser) {
     await this.assertMatchAccess(user, id);
-    const match = await this.m.findOneBy({ id });
+    const match = await this.matchWithZone(id);
     if (!match?.resultPhotoStoredName || !match.resultPhotoMimeType) throw new NotFoundException('El partido no tiene foto de resultado.');
     try {
-      return { content: await readMatchResultPhoto(match.resultPhotoStoredName), contentType: match.resultPhotoMimeType, filename: match.resultPhotoOriginalName ?? `resultado-${id}` };
+      return { content: await readPublishedPhoto(this.m, match), contentType: match.resultPhotoMimeType, filename: match.resultPhotoOriginalName ?? `resultado-${id}` };
     } catch {
       throw new NotFoundException('No se encontró la foto del partido.');
     }
@@ -1291,6 +1285,12 @@ export class TournamentsService {
   }
 
   matches(zoneId: number) { return this.fixture(zoneId); }
+
+  private notifyProgressAfterSave(slot: TournamentScheduleSlot) {
+    void this.playerPortal?.notifyCourtProgress(slot.tournamentId, slot.courtId).catch((error) => {
+      Logger.warn('Falló el aviso de avance de cancha', error, 'TournamentsService');
+    });
+  }
 
   private async withLockedMatch<T>(match: TournamentMatch, action: (manager: EntityManager) => Promise<T>) {
     if (match.zoneId) return this.withLockedZone(match.zoneId, action);
@@ -1386,14 +1386,6 @@ function registrationRoster(players: Player[]) {
     playerThreeInstagram: three?.instagram ?? null,
     playerThreeShirtSize: three?.shirtSize ?? null,
   };
-}
-
-function teamLabel(registration: PairRegistration) {
-  return registration.representingText?.trim() || registration.locality?.name || 'Pareja';
-}
-
-function playerLabel(registration: PairRegistration) {
-  return [registration.playerOneName, registration.playerTwoName, registration.playerThreeName].filter(Boolean).join(' / ');
 }
 
 function currentLocalityLabel(locality: Pick<Locality, 'name' | 'provinceName'>) {

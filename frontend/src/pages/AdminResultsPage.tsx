@@ -143,7 +143,7 @@ export function AdminResultsPage() {
       // committed the photo and start. Verify the authoritative state before
       // asking the leader to retry an operation that may already be complete.
       try {
-        const refreshed = await getTournamentOperations();
+        const refreshed = await getTournamentOperations(selectedTournamentId ?? undefined);
         const match = refreshed.slots.find((slot) => slot.matchId === matchId)?.match;
         if (match?.status === 'IN_PROGRESS' || match?.status === 'PLAYED') {
           finishStart(matchId, sequence, refreshed);
@@ -166,7 +166,10 @@ export function AdminResultsPage() {
     setBusy(true); setError(null);
     try {
       await saveMatchResult(editing.matchId, Number(scores.home), Number(scores.away), correctionPhoto ?? undefined);
-      setEditing(null); setCorrectionPhoto(null); await load();
+      setEditing(null);
+      setCorrectionPhoto(null);
+      setNotice(`P${editing.sequence} · Resultado guardado. La placa se genera en segundo plano.`);
+      void load().catch(() => setError('Resultado guardado. Actualizá la lista para ver los cambios.'));
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudo guardar el resultado.'); }
     finally { setBusy(false); }
   };

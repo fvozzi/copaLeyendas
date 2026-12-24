@@ -753,36 +753,6 @@ function PlayerFields(props: {
 
 function FieldError({ message }: { message?: string }) { return message ? <small className="field-error">{message}</small> : null; }
 
-async function optimizePhoto(file: File) {
-  const image = await loadImage(file);
-  let maxSide = 1600;
-  for (const quality of [0.84, 0.74, 0.64]) {
-    const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.width * scale));
-    canvas.height = Math.max(1, Math.round(image.height * scale));
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('No se pudo crear la imagen optimizada');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
-    if (!blob) throw new Error('No se pudo comprimir la imagen');
-    if (blob.size <= 8 * 1024 * 1024 || quality === 0.64) return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.webp`, { type: 'image/webp' });
-    maxSide = 1280;
-  }
-  return file;
-}
-
-async function loadImage(file: File) {
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    return image;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
 
 function formatFileSize(bytes: number) { return `${(bytes / 1024 / 1024).toFixed(bytes < 1024 * 1024 ? 2 : 1)} MB`; }
 
@@ -835,3 +805,4 @@ function validCuilForDni(value: string, dniValue: string) {
   const verifier = remainder === 0 ? 0 : remainder === 1 ? 9 : 11 - remainder;
   return Number(cuil[10]) === verifier;
 }
+import { optimizePhoto } from '../lib/optimize-photo';

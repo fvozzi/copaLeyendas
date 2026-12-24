@@ -400,7 +400,13 @@ function setup(capacity = 4, methodology = ZoneMethodology.PROVINCE) {
     find: vi.fn(async ({ where }: any) => matches.filter((match) => (Array.isArray(where) ? where : [where]).some((condition) => Object.entries(condition).every(([key, value]) => match[key] === value)))),
     findOne: vi.fn(async ({ where }: any) => hydrateMatch(matches.find((match) => match.id === where.id) ?? null)),
     findOneBy: vi.fn(async ({ id }: any) => matches.find((match) => match.id === id) ?? null),
-    update: vi.fn(async (id: number, value: any) => Object.assign(matches.find((match) => match.id === id), value)),
+    update: vi.fn(async (criteria: number | Partial<TournamentMatch>, value: any) => {
+      const id = typeof criteria === 'number' ? criteria : criteria.id;
+      const match = matches.find((item) => item.id === id);
+      if (!match) return { affected: 0 };
+      Object.assign(match, value);
+      return { affected: 1 };
+    }),
     create: vi.fn((value) => ({ homeRegistrationId: null, awayRegistrationId: null, homeScore: null, awayScore: null, homeSource: ParticipantSource.DIRECT, awaySource: ParticipantSource.DIRECT, ...value })),
     save: vi.fn(async (value: any): Promise<any> => {
       if (Array.isArray(value)) return Promise.all(value.map((item) => matchRepository.save(item)));
@@ -696,6 +702,7 @@ describe('fixtures with unassigned places', () => {
     await service.assignPlace(1, 30, 3);
     await startFixtureMatch(service, matches[0].id);
     await service.result(matches[0].id, 25, 10, director);
+    await vi.waitFor(() => expect(matches[0].resultCleanPhotoStoredName).toBe('match.jpg'));
     vi.mocked(renderMatchResultCard).mockClear();
 
     await service.replaceMatchPhoto(matches[0].id, director, testPhoto);
