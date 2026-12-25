@@ -20,7 +20,8 @@ export function ProgramScenarioPreviewTable({ preview, config, courts, venues, b
   const summaries = new Map<string, { count: number; first: string; end: string }>();
   for (const slot of preview.slots) if (slot.scheduledAt && slot.court?.venue) {
     const key = `${datePart(slot.scheduledAt)} · ${slot.court.venue.name}`;
-    const end = new Date(new Date(slot.scheduledAt).getTime() + (slot.tournamentCategory.category.matchDurationMinutes ?? slot.court.venue.matchDurationMinutes) * 60_000).toISOString();
+    const minutes = slot.tournamentCategory.category.matchDurationMinutes ?? slot.court.venue.matchDurationMinutes ?? 40;
+    const end = new Date(Date.parse(slot.scheduledAt) + minutes * 60_000).toISOString();
     const summary = summaries.get(key) ?? { count: 0, first: slot.scheduledAt, end };
     summary.count++; if (slot.scheduledAt < summary.first) summary.first = slot.scheduledAt; if (end > summary.end) summary.end = end;
     summaries.set(key, summary);
