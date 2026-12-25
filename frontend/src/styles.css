@@ -5086,6 +5086,11 @@ textarea {
     gap: 2rem;
   }
 
+  .hero-shell > .hero-edition {
+    grid-row: 1;
+    gap: 0.75rem;
+  }
+
   .hero-brand {
     width: 100%;
   }
