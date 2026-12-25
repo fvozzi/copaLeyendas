@@ -70,9 +70,13 @@ export function simulateProgram(slots: TournamentScheduleSlot[], zones: Zone[], 
     const court = courts.find((item) => item.id === override.courtId && item.active && item.venue?.active);
     const start = Date.parse(override.scheduledAt);
     if (!slot || !court || !Number.isFinite(start) || manual.has(slot.id)) throw new BadRequestException('Revisá el partido, la cancha y la fecha del horario manual.');
-    manual.set(slot.id, { court, start, end: start + matchMinutes(slot) * 60_000 });
+    manual.set(slot.id, { court, start, end: start + matchMinutes(slot, court.venue) * 60_000 });
   }
-  const durationOf = (slot: TournamentScheduleSlot) => matchMinutes(slot) * 60_000;
+  const durationOf = (slot: TournamentScheduleSlot) => {
+    const rule = ruleFor(slot);
+    const venue = manual.get(slot.id)?.court.venue ?? courts.find(c => c.venueId === rule.venueId && c.active && c.venue.active)?.venue;
+    return matchMinutes(slot, venue) * 60_000;
+  };
 
   // Leave enough time for every manually fixed downstream match.
   const deadlines = new Map<number, number>();

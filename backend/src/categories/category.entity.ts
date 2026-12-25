@@ -12,8 +12,8 @@ export class Category {
   @Column({ unique: true })
   name: string;
 
-  @Column({ type: 'integer', default: 40 })
-  matchDurationMinutes: number;
+  @Column({ type: 'integer', nullable: true })
+  matchDurationMinutes: number | null;
 
   @Column({ type: 'boolean', default: true })
   active: boolean;

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Category } from './category.entity';
 
-export interface CategoryInput { name: string; active?: boolean; sortOrder?: number; matchDurationMinutes?: number; }
+export interface CategoryInput { name: string; active?: boolean; sortOrder?: number; matchDurationMinutes?: number | null; }
 
 @Injectable()
 export class CategoriesService {

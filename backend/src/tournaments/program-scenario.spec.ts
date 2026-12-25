@@ -23,6 +23,14 @@ it('starts each category immediately after the previous one ends on a shared cou
   expect(times.map(time => (time - times[0]) / 60000)).toEqual([0, 25, 80, 105, 160, 185]);
 });
 
+it('inherits the venue duration when the category has no duration', () => {
+  const { slots, zones, courts, config } = fixture();
+  courts[0].venue.matchDurationMinutes = 55;
+  const result = simulateProgram(slots, zones, courts, config);
+  const times = result.slots.map(slot => slot.scheduledAt!.getTime()).sort((a, b) => a - b);
+  expect(times[1] - times[0]).toBe(55 * 60_000);
+});
+
 it('interleaves categories on a shared court, preserves inputs, and supports contiguous categories', () => {
   const { slots, zones, courts, config } = fixture();
   const before = structuredClone(slots);

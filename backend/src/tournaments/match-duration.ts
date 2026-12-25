@@ -1,5 +1,5 @@
 import type { TournamentScheduleSlot } from './tournament-schedule-slot.entity';
 
-export function matchMinutes(slot: TournamentScheduleSlot) {
-  return slot.tournamentCategory?.category?.matchDurationMinutes ?? slot.court?.venue?.matchDurationMinutes ?? 40;
+export function matchMinutes(slot: TournamentScheduleSlot, venue = slot.court?.venue) {
+  return slot.tournamentCategory?.category?.matchDurationMinutes ?? venue?.matchDurationMinutes ?? 40;
 }

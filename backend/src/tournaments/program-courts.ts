@@ -52,11 +52,11 @@ export function redistributeExistingCourts(slots: TournamentScheduleSlot[], zone
     counts.set(court.id, (counts.get(court.id) ?? 0) + 1);
     if (slot.scheduledAt && court.venue) {
       const start = slot.scheduledAt.getTime();
-      occupied.set(court.id, [...(occupied.get(court.id) ?? []), { start, end: start + matchMinutes(slot) * 60_000 }]);
+      occupied.set(court.id, [...(occupied.get(court.id) ?? []), { start, end: start + matchMinutes(slot, court.venue) * 60_000 }]);
       const zone = zones.find((item) => item.id === slot.match?.zoneId);
       if (moveConflicts && zone) {
         const ends = zoneEnds.get(zone.id) ?? new Map<number, number>();
-        ends.set(slot.matchOrder, start + matchMinutes(slot) * 60_000);
+        ends.set(slot.matchOrder, start + matchMinutes(slot, court.venue) * 60_000);
         zoneEnds.set(zone.id, ends);
       }
     }
@@ -71,7 +71,7 @@ export function redistributeExistingCourts(slots: TournamentScheduleSlot[], zone
       : slot.matchOrder > 2 ? [1, 2] : [];
     const priorEnds = moveConflicts && zone ? priorOrders.map(order => zoneEnds.get(zone.id)?.get(order) ?? 0) : [];
     const start = slot.scheduledAt ? Math.max(slot.scheduledAt.getTime(), ...priorEnds) : undefined;
-    const duration = matchMinutes(slot) * 60_000;
+    const duration = matchMinutes(slot, venue) * 60_000;
     const available = courts.filter((court) => court.active && court.venueId === venue.id);
     const options = available.flatMap((court) => {
       if (start === undefined) return [{ court, start: undefined as number | undefined }];
@@ -112,7 +112,7 @@ export function distributeProgramCourts(
   const occupied = new Map<number, { start: number; end: number }[]>();
   for (const slot of fixedSlots) {
     const court = courts.find((item) => item.id === slot.courtId);
-    const end = slot.scheduledAt && court?.venue ? slot.scheduledAt.getTime() + matchMinutes(slot) * 60_000 : null;
+    const end = slot.scheduledAt && court?.venue ? slot.scheduledAt.getTime() + matchMinutes(slot, court.venue) * 60_000 : null;
     ends.set(slot, end);
     if (court && end !== null) occupied.set(court.id, [...(occupied.get(court.id) ?? []), { start: slot.scheduledAt!.getTime(), end }]);
   }
@@ -126,7 +126,7 @@ export function distributeProgramCourts(
       : categoryGames.filter((item) => item.stage === priorStage);
     const blocked = dependencies.some((item) => ends.get(item) == null);
     const earliest = Math.max(0, ...dependencies.map((item) => ends.get(item) ?? 0));
-    const duration = matchMinutes(slot) * 60_000;
+    const duration = matchMinutes(slot, venue) * 60_000;
     const candidates = available.map((court) => {
       let index = nextIndex.get(court.id) ?? 0;
       let date = blocked ? null : dateAt(venue!, index);
