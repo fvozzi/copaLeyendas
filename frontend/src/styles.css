@@ -5088,8 +5088,6 @@ textarea {
     padding: 1rem 1.25rem;
   }
 
-  .admin-sidebar.is-open { max-height: 100dvh; }
-
   .admin-sidebar h1 { margin: 0; font-size: 2rem; }
 }
 
@@ -5135,6 +5133,10 @@ textarea {
 
   .site-nav.is-open {
     display: grid;
+    max-height: calc(100vh - 8rem);
+    max-height: calc(100dvh - 8rem);
+    overflow-y: auto;
+    touch-action: pan-y pinch-zoom;
   }
 
   .site-language-switcher {
@@ -5209,8 +5211,17 @@ textarea {
     display: none;
   }
 
+  .admin-sidebar.is-open {
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    touch-action: pan-y pinch-zoom;
+  }
+
   .admin-sidebar.is-open .admin-nav {
     display: grid;
+    flex: none;
+    overflow: visible;
     margin-top: 1.25rem;
     padding-top: 1.25rem;
     border-top: 1px solid rgba(255, 255, 255, 0.2);
