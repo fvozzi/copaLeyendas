@@ -16,7 +16,7 @@ afterEach(async () => {
   vi.resetAllMocks();
 });
 
-it('announces the tentative 2027 edition without exposing registration', async () => {
+it('announces the Ángel Armas edition with a registration link below the banner', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.mocked(getPublicPosts).mockResolvedValue([]);
   vi.mocked(getPublicAgenda).mockResolvedValue([]);
@@ -33,7 +33,8 @@ it('announces the tentative 2027 edition without exposing registration', async (
   expect(container.textContent).toContain('Pelota a Paleta federal');
   expect(container.textContent).toContain('Ediciones de Copa Leyendas y torneos amigos');
   expect(container.textContent).not.toContain('Cimadamore');
-  expect(container.querySelector('a[href="/inscripcion"]')).toBeNull();
+  expect(container.querySelector('.hero-edition img')?.getAttribute('alt')).toContain('Ángel Armas');
+  expect(container.querySelector('.hero-edition img + a[href="/inscripcion"]')?.textContent).toBe('Inscripción');
   expect(container.querySelector('a[href="/preguntas-frecuentes"]')).not.toBeNull();
   expect([...container.querySelectorAll('.hero-actions a')].find((item) => item.textContent?.trim() === 'Mapa de Canchas')?.getAttribute('href')).toBe('/canchas');
   expect([...container.querySelectorAll('.hero-actions a')].find((item) => item.textContent?.trim() === 'Calendario')?.getAttribute('href')).toBe('/agenda');

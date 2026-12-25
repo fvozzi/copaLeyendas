@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { getPublicAgenda, getPublicPosts } from '../lib/api';
 import { publicSectionKeys, sectionMeta, tournamentHighlights, tournamentStory } from '../lib/content';
 import type { AnnualAgenda, ContentPost } from '../types';
-import copaLeyendasLogos from '../assets/copa-leyendas-logos.png';
+import angelArmasBanner from '../assets/angel-armas-2027.webp';
 import { AnnualCalendar } from '../components/AnnualCalendar';
 
 export function HomePage() {
@@ -41,12 +41,15 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="hero-brand">
+          <div className="hero-brand hero-edition">
             <img
-              className="hero-logos-strip"
-              src={copaLeyendasLogos}
-              alt="Logos de Yo Pelotari, Museo Pelotari, Copa Leyendas, Ramallo Club de Pelota y Mezcladito Solidario"
+              className="hero-edition-banner"
+              src={angelArmasBanner}
+              width={1672}
+              height={941}
+              alt="Copa Leyendas, edición Ángel Armas 2027, 26, 27 y 28 de febrero"
             />
+            <Link to="/inscripcion" className="primary-button">Inscripción</Link>
           </div>
         </div>
       </section>
