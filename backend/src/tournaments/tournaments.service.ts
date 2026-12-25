@@ -126,7 +126,7 @@ export class TournamentsService {
       const repository = manager.getRepository(TournamentScheduleSlot);
       // The tournament lock also serializes zone edits and redistribution.
       await repository.createQueryBuilder('slot').where('slot.tournamentId = :tournamentId', { tournamentId: category!.tournamentId }).setLock('pessimistic_write').getMany();
-      const slots = await repository.find({ where: { tournamentId: category!.tournamentId }, relations: { match: true } });
+      const slots = await repository.find({ where: { tournamentId: category!.tournamentId }, relations: { match: true, tournamentCategory: { category: true } } });
       const zoneSlots = slots.filter((slot) => slot.stage === 'ZONE' && (slot.match?.zoneId === zone.id || (!slot.matchId && slot.tournamentCategoryId === zone.tournamentCategoryId && slot.zoneName === originalName && slot.matchOrder <= zone.capacity)));
       const pending = zoneSlots.filter((slot) => ![MatchStatus.IN_PROGRESS, MatchStatus.PLAYED].includes(slot.match?.status as MatchStatus));
       if (dto.venueId !== undefined && pending.length) {
@@ -743,7 +743,7 @@ export class TournamentsService {
     const zonesRepository = manager.getRepository(Zone);
     const tournament = await manager.getRepository(Tournament).findOneBy({ id: tournamentId });
     if (!tournament) throw new NotFoundException('Torneo no encontrado');
-    const [zones, courts] = await Promise.all([zonesRepository.find({ where: { tournamentCategory: { tournamentId } }, relations: { venue: true, tournamentCategory: true }, order: { tournamentCategoryId: 'ASC', name: 'ASC' } }), manager.getRepository(Court).find({ where: { active: true }, relations: { venue: true }, order: { id: 'ASC' } })]);
+    const [zones, courts] = await Promise.all([zonesRepository.find({ where: { tournamentCategory: { tournamentId } }, relations: { venue: true, tournamentCategory: { category: true } }, order: { tournamentCategoryId: 'ASC', name: 'ASC' } }), manager.getRepository(Court).find({ where: { active: true }, relations: { venue: true }, order: { id: 'ASC' } })]);
     const existing = await slotsRepository.find({ where: { tournamentId }, order: { sequence: 'ASC' } });
     const days = this.programDays(tournament);
     const generated: TournamentScheduleSlot[] = [];
@@ -781,7 +781,11 @@ export class TournamentsService {
         generated.push(slotsRepository.create({ tournamentId, tournamentCategoryId: category.categoryId, zoneName: knockoutStage.label, matchOrder, stage: knockoutStage.stage, sequence, courtId: null, scheduledAt: null }));
       }
       // Automatic scheduling only for a brand-new program. Later additions remain available for scheduling without moving existing games.
-      if (!existing.length) distributeProgramCourts(generated, zones, courts, (venue, index) => this.programDate(days, venue.startsAt, venue.matchDurationMinutes, venue.matchesPerDay, index));
+      if (!existing.length) {
+        const categories = new Map(zones.map(zone => [zone.tournamentCategoryId, zone.tournamentCategory]));
+        for (const slot of generated) slot.tournamentCategory = categories.get(slot.tournamentCategoryId)!;
+        distributeProgramCourts(generated, zones, courts, (venue, day) => this.programDate(days, venue.startsAt, day));
+      }
       if (generated.length) await slotsRepository.save(generated);
     }
     for (const zone of zones) await this.fixtureInManager(manager, zone);
@@ -805,13 +809,17 @@ export class TournamentsService {
       if (played) throw new BadRequestException('El torneo ya tiene resultados cargados. Cambiá las canchas de los partidos pendientes individualmente.');
       const zones = await manager.getRepository(Zone).find({ where: { tournamentCategory: { tournamentId } }, relations: { venue: true }, order: { tournamentCategoryId: 'ASC', name: 'ASC' } });
       const courts = await manager.getRepository(Court).find({ relations: { venue: true }, order: { id: 'ASC' } });
-      const linked = await repository.find({ where: { tournamentId }, relations: { match: true } });
-      for (const slot of slots) slot.match = linked.find((item) => item.id === slot.id)?.match ?? null;
+      const linked = await repository.find({ where: { tournamentId }, relations: { match: true, tournamentCategory: { category: true } } });
+      for (const slot of slots) {
+        const loaded = linked.find((item) => item.id === slot.id);
+        slot.match = loaded?.match ?? null;
+        if (loaded) slot.tournamentCategory = loaded.tournamentCategory;
+      }
       redistributeExistingCourts(slots, zones, courts);
       const undated = slots.filter((slot) => !slot.scheduledAt);
       if (undated.length) {
         const days = this.programDays(tournament);
-        distributeProgramCourts(undated, zones, courts, (venue, index) => this.programDate(days, venue.startsAt, venue.matchDurationMinutes, venue.matchesPerDay, index), slots.filter((slot) => slot.scheduledAt));
+        distributeProgramCourts(undated, zones, courts, (venue, day) => this.programDate(days, venue.startsAt, day), slots.filter((slot) => slot.scheduledAt));
       }
       // Existing dates remain untouched; fill only dates that were missing.
       const undatedIds = new Set(undated.map((slot) => slot.id));
@@ -828,7 +836,7 @@ export class TournamentsService {
       const tournament = await manager.getRepository(Tournament).findOne({ where: { id: tournamentId }, lock: { mode: 'pessimistic_write' } });
       if (!tournament) throw new NotFoundException('Torneo no encontrado');
       const zoneRepo = manager.getRepository(Zone), slotRepo = manager.getRepository(TournamentScheduleSlot);
-      const zones = await zoneRepo.find({ where: { tournamentCategory: { tournamentId } }, relations: { venue: true, tournamentCategory: true }, order: { id: 'ASC' } });
+      const zones = await zoneRepo.find({ where: { tournamentCategory: { tournamentId } }, relations: { venue: true, tournamentCategory: { category: true } }, order: { id: 'ASC' } });
       for (const zone of zones) await zoneRepo.findOne({ where: { id: zone.id }, lock: { mode: 'pessimistic_write' } });
       const courts = await manager.getRepository(Court).find({ relations: { venue: true }, order: { id: 'ASC' } });
       await slotRepo.createQueryBuilder('slot').where('slot.tournamentId = :tournamentId', { tournamentId }).setLock('pessimistic_write').getMany();
@@ -956,11 +964,11 @@ export class TournamentsService {
     }
   }
 
-  private programDate(days: string[], startsAt: string, duration: number, matchesPerDay: number, index: number) {
-    const day = days[Math.floor(index / matchesPerDay)];
+  private programDate(days: string[], startsAt: string, index: number) {
+    const day = days[index];
     if (!day) return null;
     const [hour, minute] = startsAt.slice(0, 5).split(':').map(Number);
-    const totalMinutes = hour * 60 + minute + (index % matchesPerDay) * duration;
+    const totalMinutes = hour * 60 + minute;
     const date = new Date(`${day}T00:00:00-03:00`);
     date.setUTCHours(Math.floor(totalMinutes / 60) + 3, totalMinutes % 60, 0, 0);
     return date;

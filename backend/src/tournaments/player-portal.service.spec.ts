@@ -37,7 +37,7 @@ describe('PlayerPortalService', () => {
     const earlier = {
       id: 1, tournamentId: 1, sequence: 1, courtId: 8, court, scheduledAt: new Date('2027-02-26T13:00:00Z'),
       match: { id: 10, status: MatchStatus.IN_PROGRESS, homeRegistrationId: 50, awayRegistrationId: 60 },
-      tournamentCategory: { category: { name: 'Damas A' } }, stage: 'ZONE', zoneName: 'Zona A',
+      tournamentCategory: { category: { name: 'Damas A', matchDurationMinutes: 55 } }, stage: 'ZONE', zoneName: 'Zona A',
     };
     const own = {
       id: 2, tournamentId: 1, sequence: 2, courtId: 8, court, scheduledAt: new Date('2027-02-26T13:40:00Z'),
@@ -63,7 +63,7 @@ describe('PlayerPortalService', () => {
     expect(tournamentRepository.findOneBy).toHaveBeenCalledWith({ id: 1 });
     expect(tournamentRepository.findOne).not.toHaveBeenCalled();
     expect(dashboard.player).toMatchObject({ fullName: 'Ana Pérez', documentNumber: '••••345X' });
-    expect(dashboard.nextMatch).toMatchObject({ id: 11, matchesAhead: 1, estimatedAt: '2027-02-26T14:40:00.000Z' });
+    expect(dashboard.nextMatch).toMatchObject({ id: 11, matchesAhead: 1, estimatedAt: '2027-02-26T14:55:00.000Z' });
     expect(dashboard.nextMatch?.opponent).toMatchObject({ name: 'Rosario' });
     expect(dashboard.zones).toMatchObject([{
       id: 5,

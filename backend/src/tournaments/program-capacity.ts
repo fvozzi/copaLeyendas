@@ -1,3 +1,4 @@
+import { matchMinutes } from './match-duration';
 import type { TournamentScheduleSlot } from './tournament-schedule-slot.entity';
 
 // Recomputed from saved times too, so the warning remains visible after applying/reloading.
@@ -14,7 +15,7 @@ export function programCapacityWarnings(slots: TournamentScheduleSlot[]) {
     const count = (counts.get(key) ?? 0) + 1; counts.set(key, count);
     const opening = Date.parse(`${day}T${venue.startsAt.slice(0, 5)}:00-03:00`);
     const closing = opening + venue.matchesPerDay * venue.matchDurationMinutes * 60_000;
-    if (count > venue.matchesPerDay || start < opening || start + venue.matchDurationMinutes * 60_000 > closing) warnings.push({ sequence: slot.sequence, message: `Fuera de los ${venue.matchesPerDay} turnos previstos por cancha en ${venue.name} el ${day}. Revisá la hora de cierre.` });
+    if (count > venue.matchesPerDay || start < opening || start + matchMinutes(slot) * 60_000 > closing) warnings.push({ sequence: slot.sequence, message: `Fuera de los ${venue.matchesPerDay} turnos previstos por cancha en ${venue.name} el ${day}. Revisá la hora de cierre.` });
   }
   return warnings;
 }

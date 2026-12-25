@@ -5,11 +5,12 @@ import type { Venue } from '../courts/venue.entity';
 import type { Zone } from './zone.entity';
 import type { TournamentScheduleSlot } from './tournament-schedule-slot.entity';
 
-const venue = { id: 1, active: true, matchDurationMinutes: 40 } as Venue;
+const venue = { id: 1, active: true, matchDurationMinutes: 40, matchesPerDay: 20 } as Venue;
 const zones = [{ id: 1, name: 'A', capacity: 4, tournamentCategoryId: 1, venueId: 1, venue }] as Zone[];
 const courts = [{ id: 1, venueId: 1, active: true }, { id: 2, venueId: 1, active: true }, { id: 3, venueId: 1, active: false }, { id: 4, venueId: 2, active: true }] as Court[];
 const start = Date.parse('2026-11-20T13:00:00Z');
 const dateAt = (_venue: Venue, index: number) => new Date(start + index * 40 * 60_000);
+const opening = (_venue: Venue, day: number) => day === 0 ? new Date(start) : null;
 const games = () => [1, 2, 3, 4].map((matchOrder) => ({ matchOrder, zoneName: 'A', tournamentCategoryId: 1, stage: 'ZONE' } as TournamentScheduleSlot));
 
 describe('existing program redistribution', () => {
@@ -66,35 +67,45 @@ describe('existing program redistribution', () => {
 });
 
 describe('program court allocation', () => {
+  it('uses each category duration on a shared court and respects the closing time', () => {
+    const slots = [25, 55, 30].map((matchDurationMinutes, index) => ({
+      ...games()[0], tournamentCategoryId: index + 1,
+      tournamentCategory: { category: { matchDurationMinutes } },
+    } as TournamentScheduleSlot));
+    const shared = slots.map(slot => ({ ...zones[0], tournamentCategoryId: slot.tournamentCategoryId,
+      venue: { ...venue, matchesPerDay: 2 } }));
+    distributeProgramCourts(slots, shared, [courts[0]], opening);
+    expect(slots.map(slot => slot.scheduledAt?.getTime())).toEqual([start, start + 25 * 60_000, undefined]);
+  });
   it('fills new games around existing reservations, including partial time overlaps', () => {
     const fixed = [{ ...games()[0], tournamentCategoryId: 2, courtId: 1, scheduledAt: new Date(start + 600_000) }, { ...games()[0], tournamentCategoryId: 2, courtId: 2, scheduledAt: new Date(start) }];
     const before = structuredClone(fixed);
     const slots = games().slice(0, 3);
-    distributeProgramCourts(slots, [{ ...zones[0], capacity: 3 }], courts.map((court) => ({ ...court, venue })), dateAt, fixed);
+    distributeProgramCourts(slots, [{ ...zones[0], capacity: 3 }], courts.map((court) => ({ ...court, venue })), opening, fixed);
     expect(slots.map((slot) => slot.scheduledAt?.getTime())).toEqual([1, 2, 3].map((i) => start + i * 2_400_000));
     expect(slots[0].courtId).toBe(2);
     expect(fixed).toEqual(before);
   });
   it('uses both active courts concurrently and waits for both opening games before dependent games', () => {
     const slots = games();
-    distributeProgramCourts(slots, zones, courts, dateAt);
+    distributeProgramCourts(slots, zones, courts, opening);
     expect(slots.map((slot) => slot.courtId)).toEqual([1, 2, 1, 2]);
     expect(slots.map((slot) => slot.scheduledAt?.getTime())).toEqual([start, start, start + 2_400_000, start + 2_400_000]);
   });
   it('never double books a court and rolls each court over to the next playing day', () => {
     const slots = games();
-    distributeProgramCourts(slots, zones, courts, (_venue, index) => new Date(start + Math.floor(index / 1) * 86_400_000));
+    distributeProgramCourts(slots, [{ ...zones[0], venue: { ...venue, matchesPerDay: 1 } }], courts, (_venue, day) => new Date(start + day * 86_400_000));
     expect(slots.map((slot) => slot.scheduledAt?.getTime())).toEqual([start, start, start + 86_400_000, start + 86_400_000]);
     expect(new Set(slots.map((slot) => `${slot.courtId}:${slot.scheduledAt?.toISOString()}`)).size).toBe(4);
   });
   it('leaves games without dates when capacity is exhausted, including later rounds', () => {
     const slots = [...games(), { stage: 'QUARTERFINAL', tournamentCategoryId: 1, matchOrder: 1 } as TournamentScheduleSlot];
-    distributeProgramCourts(slots, zones, courts, (_venue, index) => index === 0 ? new Date(start) : null);
+    distributeProgramCourts(slots, [{ ...zones[0], venue: { ...venue, matchesPerDay: 1 } }], courts, opening);
     expect(slots.map((slot) => Boolean(slot.scheduledAt))).toEqual([true, true, false, false, false]);
   });
   it('waits for the previous knockout stage and serializes a three-pair zone', () => {
     const slots = [...games(), ...['QUARTERFINAL', 'SEMIFINAL', 'FINAL'].map((stage) => ({ stage, tournamentCategoryId: 1, matchOrder: 1 } as TournamentScheduleSlot))];
-    distributeProgramCourts(slots, [{ ...zones[0], capacity: 3 }], courts, dateAt);
+    distributeProgramCourts(slots, [{ ...zones[0], capacity: 3 }], courts, opening);
     expect(slots.map((slot) => slot.scheduledAt?.getTime())).toEqual([0, 1, 2, 3, 4, 5, 6].map((index) => start + index * 2_400_000));
   });
   it('schedules two-zone semifinals after both zones and their final afterward', () => {
@@ -105,7 +116,7 @@ describe('program court allocation', () => {
       ...[1, 2].map((matchOrder) => ({ stage: 'SEMIFINAL', tournamentCategoryId: 1, matchOrder } as TournamentScheduleSlot)),
       { stage: 'FINAL', tournamentCategoryId: 1, matchOrder: 1 } as TournamentScheduleSlot,
     ];
-    distributeProgramCourts(slots, [zones[0], otherZone], courts.map((court) => ({ ...court, venue })), dateAt);
+    distributeProgramCourts(slots, [zones[0], otherZone], courts.map((court) => ({ ...court, venue })), opening);
     const latestZone = Math.max(...slots.filter((slot) => slot.stage === 'ZONE').map((slot) => slot.scheduledAt!.getTime()));
     const semifinals = slots.filter((slot) => slot.stage === 'SEMIFINAL');
     expect(semifinals.every((slot) => slot.scheduledAt!.getTime() > latestZone)).toBe(true);
@@ -129,7 +140,7 @@ describe('program court allocation', () => {
       ...[1, 2, 3, 4].map((matchOrder) => ({ stage: 'QUARTERFINAL', tournamentCategoryId: 1, matchOrder } as TournamentScheduleSlot)),
       ...[1, 2].map((matchOrder) => ({ stage: 'SEMIFINAL', tournamentCategoryId: 1, matchOrder } as TournamentScheduleSlot)),
     ];
-    distributeProgramCourts(slots, branchZones, branchCourts, dateAt);
+    distributeProgramCourts(slots, branchZones, branchCourts, opening);
     expect(slots.map((slot) => slot.courtId)).toEqual([1, 2, 4, 5, 1, 4]);
   });
 });

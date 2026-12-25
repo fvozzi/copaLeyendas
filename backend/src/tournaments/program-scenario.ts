@@ -4,6 +4,7 @@ import type { TournamentScheduleSlot } from './tournament-schedule-slot.entity';
 import type { Zone } from './zone.entity';
 import type { Court } from '../courts/court.entity';
 import { programCapacityWarnings } from './program-capacity';
+import { matchMinutes } from './match-duration';
 
 const stages = ['ZONE', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'];
 export const scenarioRuleKey = (rule: Pick<ProgramScenarioRuleDto, 'categoryId' | 'stage' | 'zoneId' | 'matchOrder'>) => `${rule.categoryId}:${rule.stage}:${rule.stage === 'ZONE' ? rule.zoneId : rule.matchOrder ?? ''}`;
@@ -69,15 +70,10 @@ export function simulateProgram(slots: TournamentScheduleSlot[], zones: Zone[], 
     const court = courts.find((item) => item.id === override.courtId && item.active && item.venue?.active);
     const start = Date.parse(override.scheduledAt);
     if (!slot || !court || !Number.isFinite(start) || manual.has(slot.id)) throw new BadRequestException('Revisá el partido, la cancha y la fecha del horario manual.');
-    manual.set(slot.id, { court, start, end: start + court.venue.matchDurationMinutes * 60_000 });
+    manual.set(slot.id, { court, start, end: start + matchMinutes(slot) * 60_000 });
   }
-  const durationOf = (slot: TournamentScheduleSlot) => {
-    const rule = ruleFor(slot);
-    const venue = manual.get(slot.id)?.court.venue ?? courts.find((c) => c.venueId === rule.venueId && c.active && c.venue.active)!.venue;
-    if (!Number.isInteger(venue.matchDurationMinutes) || venue.matchDurationMinutes < 1) throw new BadRequestException(`Revisá la duración de los partidos de ${venue.name}.`);
-    return venue.matchDurationMinutes * 60_000;
-  };
-  items.forEach(durationOf);
+  const durationOf = (slot: TournamentScheduleSlot) => matchMinutes(slot) * 60_000;
+
   // Leave enough time for every manually fixed downstream match.
   const deadlines = new Map<number, number>();
   const latestEnd = (slot: TournamentScheduleSlot, path = new Set<number>()): number => {
@@ -119,7 +115,7 @@ export function simulateProgram(slots: TournamentScheduleSlot[], zones: Zone[], 
     const earliest = Math.max(0, ...deps.map((d) => ends.get(d.id) ?? Infinity));
     const startOfDay = Date.parse(`${day}T${venue.startsAt.slice(0, 5)}:00-03:00`);
     if (!Number.isFinite(startOfDay)) throw new BadRequestException(`Revisá la hora de inicio de ${venue.name}.`);
-    const duration = venue.matchDurationMinutes * 60_000;
+    const duration = durationOf(chosen);
     const wrongDay = !fixed && deps.some((dep) => {
       const depRule = ruleFor(dep);
       const plannedDay = manual.has(dep.id) ? new Date(manual.get(dep.id)!.start - 3 * 3_600_000).toISOString().slice(0, 10) : depRule.day === 'MAIN' ? config.mainDay : config.finalsDay;
@@ -134,12 +130,12 @@ export function simulateProgram(slots: TournamentScheduleSlot[], zones: Zone[], 
       if (!Number.isFinite(earliest) || wrongDay) return null;
       // Planned turns are a reference, not a hard stop. Extend the schedule, jumping
       // over reservations, while preserving dependencies and any fixed downstream time.
-      let start = startOfDay + Math.max(0, Math.ceil((earliest - startOfDay) / duration)) * duration;
+      let start = Math.max(startOfDay, earliest);
       while (start + duration <= latestEnd(chosen)) {
         const end = start + duration;
         const collisions = clashes(court, start, end);
         if (!collisions.length) return { court, start, end };
-        start = startOfDay + Math.ceil((Math.max(...collisions.map((r) => r.end)) - startOfDay) / duration) * duration;
+        start = Math.max(...collisions.map((r) => r.end));
       }
       return null;
     }).filter((c): c is NonNullable<typeof c> => c !== null).sort((a, b) => a.start - b.start || courtLoad(a.court, a.start) - courtLoad(b.court, b.start) || a.court.id - b.court.id);
@@ -149,7 +145,7 @@ export function simulateProgram(slots: TournamentScheduleSlot[], zones: Zone[], 
       ends.set(chosen.id, candidate.end);
       if (!fixed) occupied.set(candidate.court.id, [...(occupied.get(candidate.court.id) ?? []), { start: candidate.start, end: candidate.end, id: chosen.id }]);
       const plannedDay = fixed ? new Date(candidate.start - 3 * 3_600_000).toISOString().slice(0, 10) : day;
-      const plannedEnd = Date.parse(`${plannedDay}T${venue.startsAt.slice(0, 5)}:00-03:00`) + venue.matchesPerDay * duration;
+      const plannedEnd = Date.parse(`${plannedDay}T${venue.startsAt.slice(0, 5)}:00-03:00`) + venue.matchesPerDay * venue.matchDurationMinutes * 60_000;
       if (candidate.end > plannedEnd) capacityWarnings.push({ sequence: chosen.sequence, message: `Supera los ${venue.matchesPerDay} turnos previstos por cancha en ${venue.name} para el ${plannedDay}. Se asignó horario igualmente; revisá la hora de cierre.` });
     } else {
       // Keep the chosen court visible even when it has no valid time yet.

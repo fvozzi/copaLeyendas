@@ -12,6 +12,7 @@ import { Tournament } from './tournament.entity';
 import { TournamentCategory } from './tournament-category.entity';
 import { TournamentScheduleSlot } from './tournament-schedule-slot.entity';
 import { programRelations } from './program-view';
+import { matchMinutes } from './match-duration';
 import { PlayerPushSubscription } from './player-push-subscription.entity';
 import type { PlayerPushSubscriptionDto } from './player-portal.dto';
 import { ZoneEntry } from './zone-entry.entity';
@@ -198,9 +199,9 @@ export class PlayerPortalService {
       && !finalStatuses.has(candidate.match.status)
       && comesBefore(candidate, slot)) : [];
     const matchesAhead = match.status === MatchStatus.IN_PROGRESS ? 0 : sameCourtPending.length;
-    const durationMinutes = slot.court?.venue?.matchDurationMinutes ?? 40;
+    const waitMinutes = sameCourtPending.reduce((sum, prior) => sum + matchMinutes(prior), 0);
     const scheduledAt = slot.scheduledAt?.toISOString() ?? null;
-    const queuedEstimate = new Date(now.getTime() + matchesAhead * durationMinutes * 60_000);
+    const queuedEstimate = new Date(now.getTime() + waitMinutes * 60_000);
     const estimatedAt = match.status === MatchStatus.IN_PROGRESS
       ? (match.startedAt ?? now).toISOString()
       : slot.scheduledAt ? new Date(Math.max(slot.scheduledAt.getTime(), queuedEstimate.getTime())).toISOString() : null;

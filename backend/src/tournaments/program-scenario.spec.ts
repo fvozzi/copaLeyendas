@@ -13,6 +13,16 @@ function fixture() {
   const config: ProgramScenarioDto = { mainDay: '2026-11-20', finalsDay: '2026-11-21', interleaveCategories: true, interleaveZones: true, rules: zones.map((zone) => ({ categoryId: zone.tournamentCategoryId, stage: 'ZONE', zoneId: zone.id, venueId: 1, courtId: 1, day: 'MAIN' })) };
   return { courts, zones, slots, config };
 }
+it('starts each category immediately after the previous one ends on a shared court', () => {
+  const { slots, zones, courts, config } = fixture();
+  for (const slot of slots) {
+    slot.tournamentCategory = { category: { matchDurationMinutes: slot.tournamentCategoryId === 1 ? 25 : 55 } } as TournamentScheduleSlot['tournamentCategory'];
+  }
+  const result = simulateProgram(slots, zones, courts, config);
+  const times = result.slots.map(slot => slot.scheduledAt!.getTime()).sort((a,b) => a - b);
+  expect(times.map(time => (time - times[0]) / 60000)).toEqual([0, 25, 80, 105, 160, 185]);
+});
+
 it('interleaves categories on a shared court, preserves inputs, and supports contiguous categories', () => {
   const { slots, zones, courts, config } = fixture();
   const before = structuredClone(slots);

@@ -570,8 +570,8 @@ export interface LocalityPayload {
   categoryId?: number | null;
 }
 
-export interface Category { id: number; name: string; active: boolean; sortOrder: number; }
-export interface CategoryPayload { name: string; active?: boolean; sortOrder?: number; }
+export interface Category { id: number; name: string; active: boolean; sortOrder: number; matchDurationMinutes?: number; }
+export interface CategoryPayload { name: string; active?: boolean; sortOrder?: number; matchDurationMinutes?: number; }
 export interface VenueLeader { id: number; name: string; email: string; }
 export interface Venue { id: number; name: string; address: string | null; city: string | null; provinceName: string | null; startsAt: string; matchDurationMinutes: number; matchesPerDay: number; active: boolean; leaderIds: number[]; leaders: VenueLeader[]; }
 export interface VenuePayload { name: string; address?: string; city?: string; provinceName?: string; startsAt?: string; matchDurationMinutes?: number; matchesPerDay?: number; active?: boolean; }

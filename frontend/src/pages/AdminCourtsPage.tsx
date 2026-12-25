@@ -68,7 +68,7 @@ export function AdminCourtsPage() {
       { label: 'Sede', render: (item) => <strong>{item.name}</strong> },
       { label: 'Líderes', render: (item) => item.leaders?.map((leader) => leader.name).join(', ') || 'Sin asignar' },
       { label: 'Horario inicial', render: (item) => item.startsAt.slice(0, 5) },
-      { label: 'Duración', render: (item) => `${item.matchDurationMinutes} min.` },
+      { label: 'Turno de referencia', render: (item) => `${item.matchDurationMinutes} min.` },
       { label: 'Partidos por cancha/día', render: (item) => item.matchesPerDay },
       { label: 'Ciudad', render: (item) => item.city ?? '-' },
       { label: 'Estado', render: (item) => <span className={`status-chip ${item.active ? 'status-live' : 'status-draft'}`}>{item.active ? 'Activa' : 'Inactiva'}</span> },
@@ -77,7 +77,7 @@ export function AdminCourtsPage() {
       {modalError && <div className="inline-state span-2" role="alert">{modalError}</div>}
       <label>Nombre de la sede<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
       <label>Horario de inicio<input type="time" value={form.startsAt ?? '10:00'} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} required /></label>
-      <label>Duración por partido (minutos)<input type="number" min="1" max="240" value={form.matchDurationMinutes ?? 40} onChange={(event) => setForm({ ...form, matchDurationMinutes: Number(event.target.value) })} required /></label>
+      <label>Minutos por turno para calcular el cierre de la sede<input type="number" min="1" max="240" value={form.matchDurationMinutes ?? 40} onChange={(event) => setForm({ ...form, matchDurationMinutes: Number(event.target.value) })} required /></label>
       <label>Partidos por cancha/día<input type="number" min="1" max="200" value={form.matchesPerDay ?? 16} onChange={(event) => setForm({ ...form, matchesPerDay: Number(event.target.value) })} required /></label>
       <small className="field-hint span-2">El Programa usará estos valores para calcular los horarios de cada cancha de esta sede en cada día de juego.</small>
       <label>Dirección<input value={form.address ?? ''} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
