@@ -28,7 +28,10 @@ describe('annual agenda', () => {
     ];
     const result = await service.publicCalendar(2027);
     expect(result[0].entries).toHaveLength(1);
-    expect(result[0].entries[0]).toMatchObject({ title: 'Abierto', flyerUrl: '/api/public/agenda/entries/1/flyer', friendlyTournament: { slug: 'abierto' } });
+    expect(result[0].entries[0]).toMatchObject({ title: 'Abierto', flyerUrl: '/api/public/agenda/entries/1/flyer?v=flyer.jpg', friendlyTournament: { slug: 'abierto' } });
+    calendar.entries[0].flyerStoredName = 'replacement.jpg';
+    const updated = await service.publicCalendar(2027);
+    expect(updated[0].entries[0].flyerUrl).toBe('/api/public/agenda/entries/1/flyer?v=replacement.jpg');
   });
 
   it('creates the friendly tournament and its photo log from an agenda entry', async () => {
